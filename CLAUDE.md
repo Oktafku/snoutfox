@@ -11,7 +11,8 @@ Code, docs, examples and commit messages use only public data. Maintainer-only c
 - The engine uses the Python standard library only (design log, 2026-12-15). A new runtime dependency needs its own
   design-log entry first.
 - Clause mappings are informative, not legal advice. Cite the primary source (EUR-Lex) for every clause.
-- Before every commit: `pytest -q`, plus the checks in `CLAUDE.local.md` if you have it.
+- Builds and runs use uv (`uv sync`, `uv run`, `uv build`; lockfile `uv.lock` is committed).
+- Before every commit: `uv run pytest -q`, plus the checks in `CLAUDE.local.md` if you have it.
 - Work on a branch and open a PR. The owner merges.
 
 ## Skills in `.claude/skills/`
