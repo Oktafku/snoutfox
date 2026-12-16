@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Illustrative: a runner without the pytest plugin; the requirement ID is in the test name. -->
+<testsuite name="estimator" tests="2" failures="1">
+  <testcase classname="estimator" name="SRS-102 rejects out-of-range input"/>
+  <testcase classname="estimator" name="SRS-102 rejects NaN input"><failure message="NaN accepted"/></testcase>
+</testsuite>

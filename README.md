@@ -3,34 +3,76 @@
 **Proof of concept, private, not for use yet.**
 
 The tool turns a component's written requirements and its test results into dated, requirement-traced evidence. Each
-requirement has a metric, a threshold and the reason for that threshold, plus a risk score. The tool shows what passed,
-what failed and what has no result yet, ranked by risk, and which regulation or standard clause each item supports.
+requirement can carry a metric, a threshold and the reason for that threshold, plus a risk score. The tool shows what
+passed, what failed and what has no evidence yet, ranked by risk, and which regulation or standard clause each item
+supports.
 
 It is domain-neutral. The first demo uses public vehicle telemetry
 ([vehicle-telemetry-evidence](https://github.com/Oktafku/vehicle-telemetry-evidence)).
 
-## Status
+## How it works
 
-| Milestone | What | State |
-|---|---|---|
-| 1 | File formats v0, loaders, `evidence validate`, CI | this PR |
-| 2 | Judge results against thresholds, rank gaps by risk, read JUnit XML | next |
-| 3 | Report (Markdown + JSON) with provenance, diff between releases | |
-| 4 | Check helpers: metric per data slice, robustness, drift | |
-| 5 | Clause packs: AI Act, CRA | |
-| 6 | Demo, legal review, decision on open source | |
+```mermaid
+flowchart LR
+    A["Your requirements<br/>(CSV, or an export from<br/>DOORS, codebeamer, Jira...)"] --> E
+    B["Your test run<br/>(JUnit XML from pytest<br/>or any runner)"] --> E
+    C["Measured values<br/>(accuracy, drift, latency...<br/>as results JSON)"] --> E
+    D["Clause pack<br/>(AI Act, CRA...)"] --> E
+    E{{"evidence check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
+    E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
+    E --> H["Exit code for CI:<br/>0 clean, 1 gaps, 2 bad input"]
+```
+
+1. **Requirements** say what must hold. A *measured* requirement has a metric, a threshold and the reason for it
+   (e.g. "p99 latency <= 100 ms, because the control loop runs at 100 ms"). A *test-verified* requirement has none
+   and passes when its linked tests pass. The report flags those as having no acceptance criterion.
+2. **Tests** link to requirements with `@pytest.mark.req("REQ-1")`, or by putting the ID in the test name for other
+   runners.
+3. **Measured values** come from your own evaluation code. The engine only judges them.
+4. **`evidence check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
 
 ## Try it
 
 ```bash
 uv sync                 # or: pip install -e . (then install pytest yourself)
 uv run pytest -q
+
+# Check the input files only
 uv run evidence validate --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/results.json --pack packs/example-ai-act.toml
+
+# Judge a requirements-tool export with a column mapping
+uv run evidence check --requirements examples/rm-export/requirements-export.csv \
+  --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json \
+  --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml
 ```
 
-Input formats: [`docs/formats.md`](docs/formats.md). Why things are the way they are, with sources:
-[`docs/design-log.md`](docs/design-log.md).
+Output of the second command (exit code 1, because there are gaps):
+
+```text
+1 pass, 1 fail, 0 no result, 1 untested
+
+Gaps, highest risk first:
+   3  fail       SRS-102: 1 of 2 linked test(s) failed
+   1  untested   SRS-103: no metric and no linked test
+```
+
+## Status
+
+| Milestone | What | State |
+|---|---|---|
+| 1 | File formats v0, loaders, `evidence validate`, CI | done |
+| 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | this PR |
+| 3 | Report (Markdown + JSON) with provenance, diff between releases | next |
+| 4 | Check helpers: metric per data slice, robustness, drift | |
+| 5 | Clause packs: AI Act, CRA | |
+| 6 | Demo, legal review, decision on open source | |
+
+## Docs
+
+- [`docs/formats.md`](docs/formats.md): the input files
+- [`docs/design.md`](docs/design.md): components and the rules the judge applies
+- [`docs/design-log.md`](docs/design-log.md): decisions and their sources
 
 Clause mappings are informative, not legal advice.
 

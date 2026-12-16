@@ -42,7 +42,7 @@ def test_requirement_problems_are_all_reported(tmp_path):
         load_requirements(p)
     text = " ".join(e.value.problems)
     for expected in ("comparator", "threshold is not a number", "rationale is empty",
-                     "impact must be", "duplicate id", "metric is empty"):
+                     "impact must be", "duplicate id", "all or none"):
         assert expected in text
 
 
@@ -91,6 +91,6 @@ def test_pack_needs_clauses(tmp_path):
 def test_cli_validate(capsys, tmp_path):
     assert main(["validate", "--requirements", str(REQS), "--results", str(RESULTS),
                  "--pack", str(PACK)]) == 0
-    assert "ok: 11 requirements, 5 results, 1 clause pack(s)" in capsys.readouterr().out
+    assert "ok: 11 requirements, 5 results, 0 tests, 1 clause pack(s)" in capsys.readouterr().out
     bad = write(tmp_path, "r.csv", HEADER + "R-1,s,m,<=,1,,1,1,1,\n")
     assert main(["validate", "--requirements", str(bad)]) == 2

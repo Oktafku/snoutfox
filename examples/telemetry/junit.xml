@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Illustrative JUnit output in the shape pytest writes with the evidence plugin; not a measured run. -->
+<testsuites>
+  <testsuite name="pytest" tests="4" failures="0" errors="0" skipped="0">
+    <testcase classname="tests.test_checks" name="test_identity_fields_present">
+      <properties><property name="req" value="REQ-DQ-01"/></properties>
+    </testcase>
+    <testcase classname="tests.test_checks" name="test_stuck_rpm_detected">
+      <properties><property name="req" value="REQ-DQ-06"/></properties>
+    </testcase>
+    <testcase classname="tests.test_model_validation" name="test_maf_holdout_accuracy">
+      <properties><property name="req" value="REQ-ML-01"/></properties>
+    </testcase>
+    <testcase classname="tests.test_drift" name="test_psi_reference_week" />
+  </testsuite>
+</testsuites>

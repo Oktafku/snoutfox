@@ -18,3 +18,8 @@ jobs:
       - run: uv run pytest -q
       - run: uv build
       - run: uv run evidence validate --requirements examples/telemetry/requirements.csv --results examples/telemetry/results.json --pack packs/example-ai-act.toml
+      - name: evidence check finds the gaps in the example export
+        run: |
+          set +e
+          uv run evidence check --requirements examples/rm-export/requirements-export.csv --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml
+          test $? -eq 1

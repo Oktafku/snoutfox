@@ -14,6 +14,7 @@ REQUIREMENT_COLUMNS = [
     "id", "statement", "metric", "comparator", "threshold", "rationale",
     "impact", "likelihood", "change", "clauses",
 ]
+OPTIONAL_COLUMNS = {"metric", "comparator", "threshold", "rationale", "statement", "clauses"}
 RESULTS_SCHEMA = "evidence-results/0"
 PACK_SCHEMA = "evidence-pack/0"
 
@@ -30,9 +31,9 @@ class FormatError(ValueError):
 class Requirement:
     id: str
     statement: str
-    metric: str
-    comparator: str
-    threshold: float
+    metric: str | None  # None: verified by linked tests passing, no measured value
+    comparator: str | None
+    threshold: float | None
     rationale: str
     impact: int
     likelihood: int
@@ -42,6 +43,10 @@ class Requirement:
     @property
     def risk(self) -> int:
         return self.impact * self.likelihood * self.change
+
+    @property
+    def measured(self) -> bool:
+        return self.metric is not None
 
 
 @dataclass(frozen=True)
@@ -86,42 +91,66 @@ def _score(raw: str, field: str, row: str, problems: list[str]) -> int:
     return int(raw)
 
 
-def load_requirements(path: str | Path) -> list[Requirement]:
+def load_mapping(path: str | Path) -> dict:
+    """Column mapping for a tool export (DOORS, codebeamer, Jira CSV, ...). Spec: docs/formats.md section 4."""
     path = Path(path)
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as e:
+        raise FormatError(path, [f"not valid TOML: {e}"]) from None
+    columns, defaults = data.get("columns", {}), data.get("defaults", {})
+    problems = [f"unknown field {k!r}" for k in [*columns, *defaults] if k not in REQUIREMENT_COLUMNS]
+    if not isinstance(data.get("clause_separator", ";"), str):
+        problems.append("clause_separator must be text")
+    if problems:
+        raise FormatError(path, problems)
+    return {"columns": columns, "defaults": {k: str(v) for k, v in defaults.items()},
+            "clause_separator": data.get("clause_separator", ";")}
+
+
+def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Requirement]:
+    path = Path(path)
+    mapping = mapping or {"columns": {}, "defaults": {}, "clause_separator": ";"}
+    source = {f: mapping["columns"].get(f, f) for f in REQUIREMENT_COLUMNS}
     problems: list[str] = []
-    with path.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
-        missing = [c for c in REQUIREMENT_COLUMNS if c not in (reader.fieldnames or [])]
+        header = reader.fieldnames or []
+        required = [c for c in REQUIREMENT_COLUMNS if c not in mapping["defaults"]
+                    and c not in OPTIONAL_COLUMNS]
+        missing = [source[c] for c in required if source[c] not in header]
         if missing:
             raise FormatError(path, [f"missing columns: {', '.join(missing)}"])
-        rows = list(reader)
+        rows = [{f: (raw.get(source[f]) if source[f] in header else mapping["defaults"].get(f)) or ""
+                 for f in REQUIREMENT_COLUMNS} for raw in reader]
     reqs, seen = [], set()
     for n, r in enumerate(rows, start=2):
-        rid = (r["id"] or "").strip()
+        r = {k: v.strip() for k, v in r.items()}
+        rid = r["id"]
         where = f"line {n} ({rid or 'no id'})"
         if not rid:
             problems.append(f"{where}: id is empty")
         elif rid in seen:
             problems.append(f"{where}: duplicate id")
         seen.add(rid)
-        if not (r["metric"] or "").strip():
-            problems.append(f"{where}: metric is empty")
-        if r["comparator"] not in COMPARATORS:
-            problems.append(f"{where}: comparator must be one of {sorted(COMPARATORS)}")
-        try:
-            threshold = float(r["threshold"])
-            if not math.isfinite(threshold):
-                raise ValueError
-        except (TypeError, ValueError):
-            problems.append(f"{where}: threshold is not a number")
-            threshold = math.nan
-        if not (r["rationale"] or "").strip():
-            problems.append(f"{where}: rationale is empty (every threshold needs a reason)")
-        scores = [_score((r[k] or "").strip(), k, where, problems)
-                  for k in ("impact", "likelihood", "change")]
-        clauses = tuple(c.strip() for c in (r["clauses"] or "").split(";") if c.strip())
-        reqs.append(Requirement(rid, (r["statement"] or "").strip(), (r["metric"] or "").strip(),
-                                r["comparator"], threshold, (r["rationale"] or "").strip(),
+        metric, comparator, threshold = r["metric"] or None, r["comparator"] or None, None
+        given = [x for x in (r["metric"], r["comparator"], r["threshold"]) if x]
+        if given and len(given) < 3:
+            problems.append(f"{where}: metric, comparator and threshold go together (all or none)")
+        elif given:
+            if comparator not in COMPARATORS:
+                problems.append(f"{where}: comparator must be one of {sorted(COMPARATORS)}")
+            try:
+                threshold = float(r["threshold"])
+                if not math.isfinite(threshold):
+                    raise ValueError
+            except ValueError:
+                problems.append(f"{where}: threshold is not a number")
+            if not r["rationale"]:
+                problems.append(f"{where}: rationale is empty (every threshold needs a reason)")
+        scores = [_score(r[k], k, where, problems) for k in ("impact", "likelihood", "change")]
+        clauses = tuple(c.strip() for c in r["clauses"].split(mapping["clause_separator"]) if c.strip())
+        reqs.append(Requirement(rid, r["statement"], metric, comparator, threshold, r["rationale"],
                                 *scores, clauses))
     if not rows:
         problems.append("no requirements")
@@ -204,9 +233,14 @@ def cross_check(reqs: list[Requirement], results: Results | None, packs: list[Pa
             req = by_id.get(res.requirement)
             if req is None:
                 problems.append(f"result for unknown requirement {res.requirement}")
+            elif not req.measured:
+                problems.append(f"{res.requirement}: has a result but no metric in the requirements")
             elif req.metric != res.metric:
                 problems.append(f"{res.requirement}: result metric {res.metric!r} "
                                 f"does not match requirement metric {req.metric!r}")
+        ids = [res.requirement for res in results.results]
+        for dup in sorted({i for i in ids if ids.count(i) > 1}):
+            problems.append(f"{dup}: more than one result in the same run")
     if packs:
         known = set().union(*(p.clause_ids() for p in packs))
         for r in reqs:

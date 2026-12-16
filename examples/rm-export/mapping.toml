@@ -1,0 +1,13 @@
+# Maps the columns of a requirements-tool export onto the engine's fields (docs/formats.md section 4).
+# Column names here follow a DOORS-style export; any tool's CSV export works the same way.
+[columns]
+id = "Absolute Number"
+statement = "Object Text"
+metric = "Acceptance Metric"
+comparator = "Op"
+threshold = "Limit"
+rationale = "Limit Reason"
+impact = "Severity"
+likelihood = "Probability"
+change = "Volatility"
+clauses = "Regulation"

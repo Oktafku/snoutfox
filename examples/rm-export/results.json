@@ -1,0 +1,7 @@
+{
+  "schema": "evidence-results/0",
+  "release": "example-1.0.0",
+  "generated_at": "2026-12-16T12:00:00Z",
+  "note": "Illustrative values, not a measured run.",
+  "results": [{"requirement": "SRS-101", "metric": "latency_p99_ms", "value": 84}]
+}

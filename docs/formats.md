@@ -9,14 +9,15 @@ version in the `schema` field (or adds a column version for the CSV).
 |---|---|---|
 | `id` | text | Unique, not empty. Used to link tests and results |
 | `statement` | text | What the component must do, in one sentence |
-| `metric` | text | Name of the measured value, e.g. `maf_mae_current` |
+| `metric` | text | Name of the measured value, e.g. `maf_mae_current`. Empty: the requirement is verified by its linked tests |
 | `comparator` | `<=` `>=` `<` `>` `==` | How the value is judged against the threshold |
 | `threshold` | number | Finite number |
-| `rationale` | text | **Required.** Why this threshold: a declared value, a reference measurement, a standard |
+| `rationale` | text | **Required when there is a threshold.** Why this threshold: a declared value, a reference measurement, a standard |
 | `impact`, `likelihood`, `change` | 1, 2 or 3 | Risk score = impact × likelihood × change (1 to 27) |
 | `clauses` | text | Clause IDs separated by `;`, written `<pack id>:<clause id>`, e.g. `aia:art15`. May be empty |
 
-Extra columns are allowed and ignored.
+`metric`, `comparator` and `threshold` are given together or not at all. Required columns: `id`, `impact`,
+`likelihood`, `change` (or defaults for them in a mapping file). Extra columns are allowed and ignored.
 
 ## 2. Results: JSON, one file per run
 
@@ -55,12 +56,38 @@ title = "Accuracy, robustness and cybersecurity"
 
 Packs are data, so a new regulation needs no code change. `packs/example-ai-act.toml` is a format example only.
 
-## Cross-checks (`evidence validate`)
+## 4. Column mapping for tool exports: TOML (optional, `--mapping`)
+
+Requirements tools (DOORS, codebeamer, Polarion, PTC Integrity, Jira) export CSV with their own column names. A mapping
+file renames them, so no export needs editing:
+
+```toml
+clause_separator = ";"          # optional
+
+[columns]                       # engine field = column name in the export
+id = "Absolute Number"
+statement = "Object Text"
+
+[defaults]                      # constant value when the export has no such column
+impact = 2
+likelihood = 2
+change = 1
+```
+
+Unknown field names are rejected. Example: `examples/rm-export/`.
+
+## 5. JUnit XML (`--junit`, repeatable)
+
+Standard JUnit XML from any runner. A test case links to requirements through `<property name="req" value="ID"/>`
+(the pytest plugin writes this for `@pytest.mark.req("ID")`), or, if it has no such property, through a known
+requirement ID in its class or test name. Failure and error count as failed, skipped as not run.
+
+## Cross-checks (`evidence validate` and `evidence check`)
 
 - every result points to a known requirement and the same metric;
+- results exist only for requirements with a metric, at most one per requirement per run;
+- tests name only known requirement IDs;
 - every clause ID in the requirements exists in a loaded pack (only when at least one pack is given).
 
-Exit code 0 when valid, 2 when not. Every problem in a file is listed, not only the first.
-
-Milestone 2 adds JUnit XML: tests carry the requirement ID (pytest marker `@pytest.mark.req("REQ-ML-01")`, or the ID in
-the test name for other runners).
+`validate` exits 0 when valid, 2 when not. `check` also exits 1 when any requirement fails or lacks evidence. Every
+problem in a file is listed, not only the first.
