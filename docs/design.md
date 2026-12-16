@@ -25,7 +25,10 @@ flowchart LR
     CLI[cli] --> FMT
     CLI --> JUNIT
     CLI --> JUDGE
-    JUDGE --> OUT[verdicts and<br/>risk-ranked gaps]
+    CLI --> REP[report]
+    JUDGE --> REP
+    PREV[previous report JSON] -.-> REP
+    REP --> OUT[evidence-release.json<br/>evidence-release.md]
 ```
 
 | Module | Job | Reads | Gives |
@@ -33,8 +36,9 @@ flowchart LR
 | `formats` | Load and validate requirements (with an optional column mapping), results and clause packs; cross-check them | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`; a list of every problem found |
 | `junit` | Read JUnit XML and link each test case to requirement IDs (property `req`, else a known ID in the test name) | JUnit XML | `TestCase` (name, outcome, requirement IDs) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
+| `report` | Build the report: verdicts, ranked gaps, clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report; render Markdown | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json` and `.md` |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
-| `cli` | `evidence validate` and `evidence check`; exit codes for CI | command-line arguments | text summary; exit 0 / 1 / 2 |
+| `cli` | `evidence validate` and `evidence check` (with `--report-dir`, `--previous`); exit codes for CI | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
 
 ## Rules the judge applies
 
@@ -55,4 +59,5 @@ then by ID.
 - Standard library only (csv, json, tomllib, xml.etree). XML is parsed with `xml.etree`, which does not fetch
   external entities.
 - No network access and no ALM or issue-tracker connectors. The engine reads exported files.
-- Reports (Markdown, JSON, release diff) are milestone 3.
+- The report JSON is the evidence record and the input for the next release's diff; the Markdown is a rendering of
+  it. The report records which inputs it was built from, by hash, so a reviewer can re-run and compare.

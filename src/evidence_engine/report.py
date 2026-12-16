@@ -1,0 +1,150 @@
+"""Evidence report: JSON (machine-readable, input to the next diff) and Markdown (for people)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+from .formats import FormatError, Pack, Results
+from .judge import GAPS, Verdict, ranked_gaps
+
+REPORT_SCHEMA = "evidence-report/0"
+STATUSES = ("pass", *GAPS)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _tool_version() -> str:
+    try:
+        return version("evidence-engine")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def build_report(verdicts: list[Verdict], results: Results | None, packs: list[Pack],
+                 inputs: list[tuple[str, Path]], previous: dict | None = None) -> dict:
+    report = {
+        "schema": REPORT_SCHEMA,
+        "tool": {"name": "evidence-engine", "version": _tool_version()},
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "release": results.release if results else "unversioned",
+        "results_generated_at": results.generated_at if results else None,
+        "commit": results.commit if results else None,
+        "inputs": [{"role": role, "path": str(p), "sha256": _sha256(p)} for role, p in inputs],
+        "summary": {s: sum(v.status == s for v in verdicts) for s in STATUSES},
+        "requirements": [{
+            "id": v.requirement.id, "statement": v.requirement.statement, "status": v.status,
+            "value": v.value, "metric": v.requirement.metric, "comparator": v.requirement.comparator,
+            "threshold": v.requirement.threshold, "rationale": v.requirement.rationale,
+            "risk": v.requirement.risk, "clauses": list(v.requirement.clauses),
+            "tests_passed": v.tests_passed, "tests_failed": v.tests_failed, "reason": v.reason,
+        } for v in verdicts],
+        "gaps": [v.requirement.id for v in ranked_gaps(verdicts)],
+        "clauses": [{
+            "id": f"{p.id}:{c.id}", "ref": c.ref, "title": c.title, "pack": p.title,
+            "pack_status": p.status,
+            "requirements": [{"id": v.requirement.id, "status": v.status} for v in verdicts
+                             if f"{p.id}:{c.id}" in v.requirement.clauses],
+        } for p in packs for c in p.clauses],
+    }
+    report["diff"] = diff(previous, report) if previous else None
+    return report
+
+
+def load_previous(path: str | Path) -> dict:
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise FormatError(path, [f"not valid JSON: {e}"]) from None
+    if not isinstance(data, dict) or data.get("schema") != REPORT_SCHEMA:
+        raise FormatError(path, [f"not an {REPORT_SCHEMA!r} report"])
+    return data
+
+
+def diff(previous: dict, current: dict) -> dict:
+    before = {r["id"]: r for r in previous["requirements"]}
+    after = {r["id"]: r for r in current["requirements"]}
+    return {
+        "previous_release": previous.get("release"),
+        "previous_generated_at": previous.get("generated_at"),
+        "changed": [{"id": i, "from": before[i]["status"], "to": after[i]["status"],
+                     "value_from": before[i]["value"], "value_to": after[i]["value"]}
+                    for i in after if i in before and before[i]["status"] != after[i]["status"]],
+        "added": [i for i in after if i not in before],
+        "removed": [i for i in before if i not in after],
+    }
+
+
+def _fmt(value) -> str:
+    return "" if value is None else f"{value:g}" if isinstance(value, float) else str(value)
+
+
+def _cell(text) -> str:
+    return _fmt(text).replace("|", "\\|").replace("\n", " ")
+
+
+def render_markdown(r: dict) -> str:
+    s = r["summary"]
+    lines = [
+        f"# Evidence report: {r['release']}",
+        "",
+        f"Generated {r['generated_at']} by {r['tool']['name']} {r['tool']['version']}"
+        + (f" · commit `{r['commit']}`" if r["commit"] else "")
+        + (f" · results from {r['results_generated_at']}" if r["results_generated_at"] else ""),
+        "",
+        f"**{s['pass']} pass · {s['fail']} fail · {s['no result']} no result · {s['untested']} untested**",
+        "",
+    ]
+    by_id = {q["id"]: q for q in r["requirements"]}
+    lines += ["## Gaps, highest risk first", ""]
+    if r["gaps"]:
+        lines += ["| Risk | Status | Requirement | Why |", "|---:|---|---|---|"]
+        lines += [f"| {by_id[i]['risk']} | {by_id[i]['status']} | {_cell(i)} | {_cell(by_id[i]['reason'])} |"
+                  for i in r["gaps"]]
+    else:
+        lines.append("None.")
+    if r["diff"]:
+        d = r["diff"]
+        lines += ["", f"## Changes since {d['previous_release']}", ""]
+        if not (d["changed"] or d["added"] or d["removed"]):
+            lines.append("No status changes.")
+        lines += [f"- {_cell(c['id'])}: {c['from']} → {c['to']}" for c in d["changed"]]
+        lines += [f"- {_cell(i)}: new requirement" for i in d["added"]]
+        lines += [f"- {_cell(i)}: removed" for i in d["removed"]]
+    lines += ["", "## All requirements", "",
+              "| Requirement | Statement | Criterion | Reason for threshold | Value | Tests (pass/fail) | Risk | Status |",
+              "|---|---|---|---|---:|---|---:|---|"]
+    for q in r["requirements"]:
+        crit = (f"{q['metric']} {q['comparator']} {_fmt(q['threshold'])}" if q["metric"]
+                else "linked tests pass (no acceptance criterion)")
+        lines.append(f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(crit)} | {_cell(q['rationale'])} "
+                     f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']} | {q['risk']} "
+                     f"| {q['status']} |")
+    if r["clauses"]:
+        lines += ["", "## Clause coverage", "",
+                  "Informative mapping, not legal advice.", "",
+                  "| Clause | Title | Requirements | Gaps |", "|---|---|---|---|"]
+        for c in r["clauses"]:
+            reqs = ", ".join(f"{q['id']} ({q['status']})" for q in c["requirements"]) or "none mapped"
+            gaps = sum(q["status"] in GAPS for q in c["requirements"])
+            lines.append(f"| {_cell(c['ref'])} | {_cell(c['title'])} | {_cell(reqs)} | {gaps} |")
+    lines += ["", "## Provenance", "", "| Input | File | SHA-256 |", "|---|---|---|"]
+    lines += [f"| {i['role']} | {_cell(i['path'])} | `{i['sha256']}` |" for i in r["inputs"]]
+    return "\n".join(lines) + "\n"
+
+
+def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path]:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    stem = "evidence-" + (re.sub(r"[^A-Za-z0-9._-]+", "_", report["release"]) or "unversioned")
+    json_path, md_path = out / f"{stem}.json", out / f"{stem}.md"
+    json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    md_path.write_text(render_markdown(report), encoding="utf-8")
+    return json_path, md_path

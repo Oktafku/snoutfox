@@ -21,6 +21,8 @@ flowchart LR
     E{{"evidence check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
     E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
     E --> H["Exit code for CI:<br/>0 clean, 1 gaps, 2 bad input"]
+    E --> R["Dated report (Markdown + JSON):<br/>clause coverage, input hashes,<br/>changes since the last release"]
+    P["Last release's report"] -.-> E
 ```
 
 1. **Requirements** say what must hold. A *measured* requirement has a metric, a threshold and the reason for it
@@ -30,6 +32,9 @@ flowchart LR
    runners.
 3. **Measured values** come from your own evaluation code. The engine only judges them.
 4. **`evidence check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
+5. **The report** (`--report-dir`) is the evidence record for the release: every requirement with its criterion,
+   reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
+   with `--previous` to list what changed.
 
 ## Try it
 
@@ -44,12 +49,15 @@ uv run evidence validate --requirements examples/telemetry/requirements.csv \
 # Judge a requirements-tool export with a column mapping
 uv run evidence check --requirements examples/rm-export/requirements-export.csv \
   --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json \
-  --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml
+  --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml \
+  --report-dir reports
 ```
 
 Output of the second command (exit code 1, because there are gaps):
 
 ```text
+wrote reports/evidence-example-1.0.0.json
+wrote reports/evidence-example-1.0.0.md
 1 pass, 1 fail, 0 no result, 1 untested
 
 Gaps, highest risk first:
@@ -62,9 +70,9 @@ Gaps, highest risk first:
 | Milestone | What | State |
 |---|---|---|
 | 1 | File formats v0, loaders, `evidence validate`, CI | done |
-| 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | this PR |
-| 3 | Report (Markdown + JSON) with provenance, diff between releases | next |
-| 4 | Check helpers: metric per data slice, robustness, drift | |
+| 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
+| 3 | Report (Markdown + JSON) with provenance, diff between releases | this PR |
+| 4 | Check helpers: metric per data slice, robustness, drift | next |
 | 5 | Clause packs: AI Act, CRA | |
 | 6 | Demo, legal review, decision on open source | |
 

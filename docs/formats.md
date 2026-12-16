@@ -82,6 +82,14 @@ Standard JUnit XML from any runner. A test case links to requirements through `<
 (the pytest plugin writes this for `@pytest.mark.req("ID")`), or, if it has no such property, through a known
 requirement ID in its class or test name. Failure and error count as failed, skipped as not run.
 
+## 6. Report (output of `evidence check --report-dir DIR`)
+
+`evidence-<release>.json` (schema `evidence-report/0`) and `evidence-<release>.md` with the same content. JSON keys:
+`tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
+`requirements` (criterion, reason, value, tests passed/failed, risk, status, reason), `gaps` (IDs, highest risk first),
+`clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status
+changes, added and removed requirements; `null` without `--previous`).
+
 ## Cross-checks (`evidence validate` and `evidence check`)
 
 - every result points to a known requirement and the same metric;

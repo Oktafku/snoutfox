@@ -21,5 +21,9 @@ jobs:
       - name: evidence check finds the gaps in the example export
         run: |
           set +e
-          uv run evidence check --requirements examples/rm-export/requirements-export.csv --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml
+          uv run evidence check --requirements examples/rm-export/requirements-export.csv --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml --report-dir reports
           test $? -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-report-py${{ matrix.python }}
+          path: reports/
