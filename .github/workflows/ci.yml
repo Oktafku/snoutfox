@@ -29,6 +29,8 @@ jobs:
           set +e
           uv run evidence check --requirements examples/ml-component/requirements.csv --results examples/ml-component/results.json --pack packs/example-ai-act.toml --report-dir reports
           test $? -eq 1
+      - name: real telemetry demo, clean week passes
+        run: uv run evidence check --requirements examples/telemetry/requirements.csv --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml --pack packs/example-ai-act.toml --report-dir reports
       - uses: actions/upload-artifact@v4
         with:
           name: evidence-report-py${{ matrix.python }}

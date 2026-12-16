@@ -94,3 +94,12 @@ def test_cli_validate(capsys, tmp_path):
     assert "ok: 11 requirements, 5 results, 0 tests, 1 clause pack(s)" in capsys.readouterr().out
     bad = write(tmp_path, "r.csv", HEADER + "R-1,s,m,<=,1,,1,1,1,\n")
     assert main(["validate", "--requirements", str(bad)]) == 2
+
+
+def test_shipped_packs_load():
+    from evidence_engine.formats import load_pack
+    root = Path(__file__).resolve().parents[1] / "packs"
+    aia, cra = load_pack(root / "ai-act.toml"), load_pack(root / "cra.toml")
+    assert {"aia:art15", "aia:art15.4", "aia:art9.8", "aia:annex4.2"} <= aia.clause_ids()
+    assert {"cra:annex1.p1.2a", "cra:annex1.p2.3", "cra:annex7.6"} <= cra.clause_ids()
+    assert len(cra.clauses) == 31

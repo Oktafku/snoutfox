@@ -1,0 +1,203 @@
+{
+  "context": {
+    "generated_at": "2026-12-16 21:44",
+    "commit": "15847ea",
+    "requirements_file": "requirements/telemetry_requirements.csv",
+    "requirements_sha256": "5bba9d9abdb8a4726f08dd99435793f519e826594974ec92fdad66b88ca5d831",
+    "reference": "ved_171101_week.csv.gz",
+    "current": "ved_171108_week.csv.gz",
+    "reference_window": "2017-11-01 to 2017-11-07",
+    "current_window": "2017-11-08 to 2017-11-14",
+    "fault": null,
+    "quarantined": "283 of 75769 records"
+  },
+  "results": [
+    {
+      "requirement": {
+        "id": "REQ-DQ-01",
+        "statement": "Every record carries vehicle ID trip ID and timestamp",
+        "metric": "identity_missing_share",
+        "comparator": "<=",
+        "threshold": 0.0,
+        "rationale": "A record that cannot be traced to a vehicle and trip cannot be used as evidence for anything",
+        "impact": 3,
+        "likelihood": 1,
+        "change": 1
+      },
+      "measured": 0.0,
+      "passed": true,
+      "detail": "75769 records",
+      "risk": 3
+    },
+    {
+      "requirement": {
+        "id": "REQ-DQ-02",
+        "statement": "Vehicle speed is present",
+        "metric": "speed_completeness",
+        "comparator": ">=",
+        "threshold": 0.99,
+        "rationale": "Speed is the base signal for every downstream use; reference weeks show 100 %",
+        "impact": 3,
+        "likelihood": 1,
+        "change": 2
+      },
+      "measured": 1.0,
+      "passed": true,
+      "detail": "all vehicles",
+      "risk": 6
+    },
+    {
+      "requirement": {
+        "id": "REQ-DQ-03",
+        "statement": "Engine RPM is present for combustion and hybrid vehicles",
+        "metric": "rpm_completeness_combustion",
+        "comparator": ">=",
+        "threshold": 0.99,
+        "rationale": "The MAF estimator needs RPM; PHEV/EV records may legitimately have none so they are out of scope",
+        "impact": 3,
+        "likelihood": 2,
+        "change": 2
+      },
+      "measured": 1.0,
+      "passed": true,
+      "detail": "ICE and HEV vehicles (PHEV/EV may report no RPM)",
+      "risk": 12
+    },
+    {
+      "requirement": {
+        "id": "REQ-DQ-04",
+        "statement": "Speed RPM and absolute load stay within physical limits",
+        "metric": "out_of_range_share",
+        "comparator": "<=",
+        "threshold": 0.001,
+        "rationale": "Out-of-range values point to decoding or unit errors; rows are quarantined; limits in src/checks.py are proposals per engine family",
+        "impact": 2,
+        "likelihood": 2,
+        "change": 2
+      },
+      "measured": 0.0,
+      "passed": true,
+      "detail": "speed_kmh 0-250, rpm 0-8000, load_pct 0-300",
+      "risk": 8
+    },
+    {
+      "requirement": {
+        "id": "REQ-DQ-05",
+        "statement": "Speed changes are physically possible (<= 40 km/h per s for steps > 10 km/h)",
+        "metric": "implausible_accel_share",
+        "comparator": "<=",
+        "threshold": 0.005,
+        "rationale": "About 1.1 g; reference weeks show 0.15-0.37 % so above 0.5 % points to a logger or timestamp fault",
+        "impact": 2,
+        "likelihood": 2,
+        "change": 2
+      },
+      "measured": 0.0037350367564571263,
+      "passed": true,
+      "detail": "per sample",
+      "risk": 8
+    },
+    {
+      "requirement": {
+        "id": "REQ-DQ-06",
+        "statement": "No RPM signal freezes while the car changes speed",
+        "metric": "stuck_rpm_trips",
+        "comparator": "<=",
+        "threshold": 0.0,
+        "rationale": "A frozen sensor feeds the estimator a constant; reference weeks show none (RPM 0 while moving is excluded: engine off in hybrids)",
+        "impact": 3,
+        "likelihood": 2,
+        "change": 2
+      },
+      "measured": 0.0,
+      "passed": true,
+      "detail": "trips with a stuck RPM run",
+      "risk": 12
+    },
+    {
+      "requirement": {
+        "id": "REQ-DQ-07",
+        "statement": "Sampling has no long gaps within a trip",
+        "metric": "gap_share",
+        "comparator": "<=",
+        "threshold": 0.01,
+        "rationale": "Gaps > 5 s break rate-of-change checks; reference weeks show 0.1-0.2 %",
+        "impact": 1,
+        "likelihood": 2,
+        "change": 1
+      },
+      "measured": 0.001123684627994289,
+      "passed": true,
+      "detail": "intervals > 5 s within a trip",
+      "risk": 2
+    },
+    {
+      "requirement": {
+        "id": "REQ-MON-01",
+        "statement": "Model input distributions stay close to the reference batch",
+        "metric": "input_drift_max_psi",
+        "comparator": "<=",
+        "threshold": 0.2,
+        "rationale": "PSI rule of thumb; weeks 1 and 2 and a July week all stay under 0.06 on speed rpm and load (outside temperature is excluded: it drifts with the season by design)",
+        "impact": 3,
+        "likelihood": 2,
+        "change": 3
+      },
+      "measured": 0.024867499136227877,
+      "passed": true,
+      "detail": "speed_kmh 0.010, rpm 0.012, load_pct 0.025",
+      "risk": 18
+    },
+    {
+      "requirement": {
+        "id": "REQ-MON-02",
+        "statement": "No group of vehicles changes its speed scale",
+        "metric": "speed_scale_outlier_share",
+        "comparator": "<=",
+        "threshold": 0.1,
+        "rationale": "A unit or scaling change after a fleet update hits many vehicles at once and fleet-level PSI misses it (demo fault with part of the fleet in mph: fleet PSI 0.07); single vehicles outside the band are listed for review",
+        "impact": 3,
+        "likelihood": 2,
+        "change": 3
+      },
+      "measured": 0.038461538461538464,
+      "passed": true,
+      "detail": "vehicles outside (0.75, 1.33): [155]",
+      "risk": 18
+    },
+    {
+      "requirement": {
+        "id": "REQ-ML-01",
+        "statement": "MAF estimator meets its declared accuracy before release",
+        "metric": "maf_mae_reference_holdout",
+        "comparator": "<=",
+        "threshold": 5.0,
+        "rationale": "Declared value: hold-out MAE 4.5 g/s on the reference week rounded up to 5.0",
+        "impact": 3,
+        "likelihood": 1,
+        "change": 2
+      },
+      "measured": 4.522884287587151,
+      "passed": true,
+      "detail": "random forest on rpm + load, 20 % reference hold-out",
+      "risk": 6
+    },
+    {
+      "requirement": {
+        "id": "REQ-ML-02",
+        "statement": "MAF estimator keeps its declared accuracy on field data",
+        "metric": "maf_mae_current",
+        "comparator": "<=",
+        "threshold": 6.25,
+        "rationale": "1.25 x declared MAE (5.0); post-release monitoring of the declared accuracy",
+        "impact": 3,
+        "likelihood": 2,
+        "change": 3
+      },
+      "measured": 4.305714928830464,
+      "passed": true,
+      "detail": "current batch, quarantined rows excluded",
+      "risk": 18
+    }
+  ]
+}

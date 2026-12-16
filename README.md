@@ -55,6 +55,9 @@ uv run evidence check --requirements examples/rm-export/requirements-export.csv 
   --report-dir reports
 ```
 
+Real data: a clean week of public vehicle telemetry passes, then a simulated unit change fails one
+requirement and the report shows what changed. Walkthrough: [examples/telemetry/README.md](examples/telemetry/README.md).
+
 A worked ML example, from evaluation code to a failing drift requirement:
 
 ```bash
@@ -83,9 +86,9 @@ Gaps, highest risk first:
 | 1 | File formats v0, loaders, `evidence validate`, CI | done |
 | 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
 | 3 | Report (Markdown + JSON) with provenance, diff between releases | done |
-| 4 | Check helpers: metric per data slice, robustness, drift; results writer | this PR |
-| 5 | Clause packs: AI Act, CRA | next |
-| 6 | Demo, legal review, decision on open source | |
+| 4 | Check helpers: metric per data slice, robustness, drift; results writer | done |
+| 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft: this PR |
+| 6 | Demo, legal review, decision on open source | demo on real telemetry: this PR |
 
 ## Docs
 

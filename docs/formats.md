@@ -52,9 +52,19 @@ source = "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
 id = "art15"
 ref = "Article 15"
 title = "Accuracy, robustness and cybersecurity"
+text = "1. High-risk AI systems shall be designed ..."   # optional: verbatim wording, for reviewers
 ```
 
-Packs are data, so a new regulation needs no code change. `packs/example-ai-act.toml` is a format example only.
+Packs are data, so a new regulation needs no code change. `text` is optional and the engine does not read it; it
+lets a reviewer check the mapping without opening the regulation. Shipped packs:
+
+| File | Pack id | Scope | Status |
+|---|---|---|---|
+| `packs/ai-act.toml` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft, OJ 2024 text, later amendments not applied |
+| `packs/cra.toml` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft, OJ 2024 text |
+| `packs/example-ai-act.toml` | `aia` | three article titles | format example only |
+
+`ai-act.toml` and `example-ai-act.toml` share the id `aia`, so load one of them, not both.
 
 ## 4. Column mapping for tool exports: TOML (optional, `--mapping`)
 
