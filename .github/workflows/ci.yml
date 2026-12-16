@@ -23,6 +23,12 @@ jobs:
           set +e
           uv run evidence check --requirements examples/rm-export/requirements-export.csv --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml --report-dir reports
           test $? -eq 1
+      - name: worked ML example finds the drift
+        run: |
+          uv run python examples/ml-component/evaluate.py
+          set +e
+          uv run evidence check --requirements examples/ml-component/requirements.csv --results examples/ml-component/results.json --pack packs/example-ai-act.toml --report-dir reports
+          test $? -eq 1
       - uses: actions/upload-artifact@v4
         with:
           name: evidence-report-py${{ matrix.python }}

@@ -1,0 +1,32 @@
+{
+  "schema": "evidence-results/0",
+  "release": "example-0.1.0",
+  "generated_at": "2026-12-16T14:38:46Z",
+  "commit": null,
+  "results": [
+    {
+      "requirement": "EST-01",
+      "metric": "mae_holdout",
+      "value": 0.1728,
+      "source": "examples/ml-component/evaluate.py"
+    },
+    {
+      "requirement": "EST-02",
+      "metric": "mae_worst_slice",
+      "value": 0.9,
+      "source": "examples/ml-component/evaluate.py (worst slice: cold)"
+    },
+    {
+      "requirement": "EST-03",
+      "metric": "mae_drop_gain_5pct",
+      "value": 0.47990324564200143,
+      "source": "examples/ml-component/evaluate.py"
+    },
+    {
+      "requirement": "EST-04",
+      "metric": "input_psi",
+      "value": 1.5846069463621506,
+      "source": "examples/ml-component/evaluate.py"
+    }
+  ]
+}

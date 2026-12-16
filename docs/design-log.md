@@ -25,3 +25,9 @@ comes from client or employer work.
 | 2026-12-16 | Provenance by SHA-256 of every input file, plus release, results time, commit and tool version | Evidence is only re-checkable if it says exactly which inputs it came from. Same idea as the requirements hash in vehicle-telemetry-evidence |
 | 2026-12-16 | Diff by requirement status (changed, added, removed), values shown for changed ones | A reviewer's first question between releases is "what got worse or is new"; full value diffs can come later if asked |
 | 2026-12-16 | Clause coverage lists every clause in the loaded packs, including those with no mapped requirement | Unmapped clauses are a gap a reviewer should see, not hide |
+| 2026-12-16 | Check helpers return numbers only; pass/fail stays with the judge and the requirement's threshold | One place decides, and the threshold keeps its written reason |
+| 2026-12-16 | Worst-slice metric next to the average | An average can hide one bad operating condition; per-slice evaluation is standard ML practice. Same lesson as the per-vehicle check in vehicle-telemetry-evidence, where fleet-level PSI missed a unit change |
+| 2026-12-16 | Robustness = metric change under a perturbation the caller declares (e.g. 5 % sensor gain) | The requirement names the perturbation and its reason (e.g. a datasheet tolerance), so the result is traceable. No built-in perturbation library |
+| 2026-12-16 | PSI with reference-quantile bins and a 1e-4 floor for empty bins | Same method as the public vehicle-telemetry-evidence `src/drift.py` (same author, MIT). The 0.2 rule of thumb comes from credit-scorecard monitoring; the docstring says it must be set per feature |
+| 2026-12-16 | Standard library only for the helpers; plain sequences in | Keeps the engine free of numpy/pandas; users convert arrays with `list(...)` |
+| 2026-12-16 | Worked example uses synthetic data with a fixed seed | Reproducible numbers in CI; no real component or client data |

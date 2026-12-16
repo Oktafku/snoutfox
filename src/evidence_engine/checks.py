@@ -1,0 +1,84 @@
+"""Small metric helpers for ML components. Standard library only; plain sequences in, one number out.
+
+Each helper returns a value the engine can judge against a requirement's threshold. They don't decide pass or fail.
+"""
+
+from __future__ import annotations
+
+import bisect
+import math
+from collections.abc import Callable, Hashable, Sequence
+
+Metric = Callable[[Sequence, Sequence], float]
+_EMPTY_BIN_FLOOR = 1e-4
+
+
+def mae(y_true: Sequence[float], y_pred: Sequence[float]) -> float:
+    """Mean absolute error."""
+    _same_length(y_true, y_pred)
+    return sum(abs(t - p) for t, p in zip(y_true, y_pred)) / len(y_true)
+
+
+def accuracy(y_true: Sequence, y_pred: Sequence) -> float:
+    """Share of exact matches."""
+    _same_length(y_true, y_pred)
+    return sum(t == p for t, p in zip(y_true, y_pred)) / len(y_true)
+
+
+def per_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable],
+              metric: Metric) -> dict[Hashable, float]:
+    """The metric computed separately for each slice label (e.g. vehicle type, weather, sensor model)."""
+    _same_length(y_true, y_pred, slices)
+    groups: dict[Hashable, tuple[list, list]] = {}
+    for t, p, s in zip(y_true, y_pred, slices):
+        groups.setdefault(s, ([], []))
+        groups[s][0].append(t)
+        groups[s][1].append(p)
+    return {s: metric(t, p) for s, (t, p) in groups.items()}
+
+
+def worst_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable], metric: Metric,
+                higher_is_better: bool) -> tuple[Hashable, float]:
+    """The slice with the worst metric value, and that value. An average can hide one bad slice; this can't."""
+    values = per_slice(y_true, y_pred, slices, metric)
+    pick = min if higher_is_better else max
+    label = pick(values, key=values.get)
+    return label, values[label]
+
+
+def robustness_drop(predict: Callable[[Sequence], Sequence], inputs: Sequence, y_true: Sequence,
+                    perturb: Callable[[object], object], metric: Metric, higher_is_better: bool) -> float:
+    """How much the metric gets worse when each input is perturbed (noise, offset, dropped signal...).
+
+    Positive means worse. The perturbation is declared by the caller, so the requirement can name it.
+    """
+    clean = metric(y_true, predict(inputs))
+    perturbed = metric(y_true, predict([perturb(x) for x in inputs]))
+    return clean - perturbed if higher_is_better else perturbed - clean
+
+
+def psi(reference: Sequence[float], current: Sequence[float], bins: int = 10) -> float:
+    """Population Stability Index of `current` against `reference`.
+
+    Bin edges are reference quantiles, so each reference bin holds about the same share; empty bins get a small
+    floor so the log stays finite. 0 means the same distribution. With few rows per window (around 100 with 10 bins)
+    sampling noise alone can push PSI past common thresholds such as 0.2.
+    """
+    if not reference or not current:
+        raise ValueError("reference and current must not be empty")
+    ref = sorted(reference)
+    edges = sorted({ref[min(len(ref) - 1, int(len(ref) * i / bins))] for i in range(1, bins)})
+
+    def shares(values: Sequence[float]) -> list[float]:
+        counts = [0] * (len(edges) + 1)
+        for v in values:
+            counts[bisect.bisect_right(edges, v)] += 1
+        return [max(c / len(values), _EMPTY_BIN_FLOOR) for c in counts]
+
+    return sum((c - r) * math.log(c / r) for r, c in zip(shares(reference), shares(current)))
+
+
+def _same_length(*seqs: Sequence) -> None:
+    lengths = {len(s) for s in seqs}
+    if len(lengths) != 1 or 0 in lengths:
+        raise ValueError(f"inputs must be non-empty and the same length, got {sorted(lengths)}")

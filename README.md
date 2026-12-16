@@ -30,7 +30,9 @@ flowchart LR
    and passes when its linked tests pass. The report flags those as having no acceptance criterion.
 2. **Tests** link to requirements with `@pytest.mark.req("REQ-1")`, or by putting the ID in the test name for other
    runners.
-3. **Measured values** come from your own evaluation code. The engine only judges them.
+3. **Measured values** come from your own evaluation code. Helpers in `evidence_engine.checks` cover the usual ML
+   ones (metric per data slice and the worst slice, robustness under a declared perturbation, PSI drift), and
+   `ResultsWriter` writes the results file. The engine only judges the numbers.
 4. **`evidence check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
 5. **The report** (`--report-dir`) is the evidence record for the release: every requirement with its criterion,
    reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
@@ -53,6 +55,15 @@ uv run evidence check --requirements examples/rm-export/requirements-export.csv 
   --report-dir reports
 ```
 
+A worked ML example, from evaluation code to a failing drift requirement:
+
+```bash
+uv run python examples/ml-component/evaluate.py
+uv run evidence check --requirements examples/ml-component/requirements.csv \
+  --results examples/ml-component/results.json --pack packs/example-ai-act.toml
+# 3 pass, 1 fail ... EST-04: 1.58461 is not <= 0.2  (field inputs drifted)
+```
+
 Output of the second command (exit code 1, because there are gaps):
 
 ```text
@@ -71,9 +82,9 @@ Gaps, highest risk first:
 |---|---|---|
 | 1 | File formats v0, loaders, `evidence validate`, CI | done |
 | 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
-| 3 | Report (Markdown + JSON) with provenance, diff between releases | this PR |
-| 4 | Check helpers: metric per data slice, robustness, drift | next |
-| 5 | Clause packs: AI Act, CRA | |
+| 3 | Report (Markdown + JSON) with provenance, diff between releases | done |
+| 4 | Check helpers: metric per data slice, robustness, drift; results writer | this PR |
+| 5 | Clause packs: AI Act, CRA | next |
 | 6 | Demo, legal review, decision on open source | |
 
 ## Docs
