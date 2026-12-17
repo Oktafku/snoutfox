@@ -2,7 +2,8 @@
 
 This example runs the engine on output from
 [vehicle-telemetry-evidence](https://github.com/Oktafku/vehicle-telemetry-evidence) (public, MIT), which checks
-11 written requirements on the public Vehicle Energy Dataset (VED). The telemetry repo measures; this engine judges,
+11 written requirements on the public Vehicle Energy Dataset (VED). VED: University of Michigan,
+https://github.com/gsoh/VED, Apache License 2.0. The telemetry repo measures; this engine judges,
 traces and reports.
 
 | File | What it is |
@@ -11,7 +12,7 @@ traces and reports.
 | `results.json`, `junit.xml` | Small illustrative inputs used by `evidence validate` |
 | `real/telemetry-report-*.json` | Real reports from the telemetry repo at commit `15847ea`: reference week 2017-11-01..07, current week 2017-11-08..14 |
 | `real/results-*.json` | The same reports converted with `from_telemetry_report.py` |
-| `real/junit.xml` | The telemetry repo's own pytest run with this engine's plugin: 22 passed. The 2 Great Expectations contract tests error because that run did not build their Spark input file; they link to no requirement, so the engine ignores them |
+| `real/junit.xml` | The telemetry repo's own pytest run with this engine's plugin: 22 passed. The 2 Great Expectations contract tests error because that run did not build their Spark input file; they link to no requirement, so the engine ignores them. Edited for publication: hostname and timestamp removed, and the two error tracebacks (local paths) replaced by a one-line message |
 
 ## Walkthrough (about 5 minutes)
 

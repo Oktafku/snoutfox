@@ -7,7 +7,7 @@ Dataset. Clause mappings are informative, not legal advice.
 
 | Minute | Step | Show |
 |---|---|---|
-| 0-1 | The problem | A technical file needs dated, traceable test evidence per requirement (CRA Annex VII point 6, AI Act Annex IV point 2(g)). Teams have requirements in one tool and results in CI, and stitch them by hand |
+| 0-1 | The problem | A technical file must contain test reports (CRA Annex VII point 6; AI Act Annex IV point 2(g) asks for test logs and reports dated and signed by the responsible persons). The engine dates and traces evidence; it does not sign it. Teams have requirements in one tool and results in CI, and stitch them by hand |
 | 1-3 | Requirements | `examples/telemetry/requirements.csv` |
 | 3-4 | Tests and results | a test with `@pytest.mark.req`, `examples/telemetry/real/results-clean.json` |
 | 4-5 | Clean run | `evidence check`, exit 0 |
@@ -77,3 +77,4 @@ Open `reports/evidence-2017-11-08_2017-11-14-fault-speed-mph.md` and walk down i
 - Not legal advice, not a conformity assessment, not a certificate.
 - The packs are drafts from the Official Journal texts as first published; later amendments are not applied.
 - "Requirements by component" shows what the requirements name; it is not an architecture description.
+- The telemetry mapping is illustrative: the MAF estimator is not claimed to be a high-risk AI system.

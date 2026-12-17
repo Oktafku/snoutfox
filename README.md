@@ -1,6 +1,6 @@
 # evidence-engine (working name)
 
-**Proof of concept, private, not for use yet.**
+**Proof of concept. Not for production use. The clause packs are drafts: informative, not legal advice.**
 
 The tool turns a component's written requirements and its test results into dated, requirement-traced evidence. Each
 requirement can carry a metric, a threshold and the reason for that threshold, plus a risk score. The tool shows what
@@ -87,8 +87,8 @@ Gaps, highest risk first:
 | 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
 | 3 | Report (Markdown + JSON) with provenance, diff between releases | done |
 | 4 | Check helpers: metric per data slice, robustness, drift; results writer | done |
-| 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft: this PR |
-| 6 | Demo, legal review, decision on open source | demo on real telemetry: this PR |
+| 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text as first published; later amendments, incl. Regulation (EU) 2026/1744, not applied) |
+| 6 | Demo, legal review, decision on open source | demo on real telemetry done; open-source decision pending |
 
 ## Docs
 
@@ -98,5 +98,8 @@ Gaps, highest risk first:
 - [`docs/walkthrough.md`](docs/walkthrough.md): a 10-minute demo script on the telemetry example
 
 Clause mappings are informative, not legal advice.
+
+DOORS, codebeamer, Polarion, PTC Integrity and Jira are trademarks of their owners; this project is not
+affiliated with them.
 
 Maintained by Bug Zapper. MIT licence.
