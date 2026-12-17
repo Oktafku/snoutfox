@@ -73,3 +73,23 @@ def test_markdown_escapes_pipes(tmp_path):
     main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
     md = (tmp_path / "o/evidence-unversioned.md").read_text()
     assert "a \\| b" in md
+
+
+def test_requirements_by_component(tmp_path):
+    tel = ROOT / "examples/telemetry"
+    out = tmp_path / "out"
+    code = main(["check", "--requirements", str(tel / "requirements.csv"),
+                 "--results", str(tel / "real/results-speed-mph.json"), "--report-dir", str(out)])
+    assert code == 1
+    rep = json.loads(next(out.glob("*.json")).read_text())
+    mon2 = next(q for q in rep["requirements"] if q["id"] == "REQ-MON-02")
+    assert mon2["components"] == ["Speed signal"]
+    md = next(out.glob("*.md")).read_text()
+    assert "## Requirements by component" in md and "```mermaid" in md
+    assert '("REQ-MON-02"):::gap' in md
+    assert "| Speed signal | REQ-DQ-02 (pass), REQ-DQ-04 (pass), REQ-DQ-05 (pass), REQ-MON-01 (pass), REQ-MON-02 (fail) | 1 |" in md
+
+
+def test_no_component_section_without_components(tmp_path):
+    _, _, md = run(tmp_path, 84, "1.0.0")
+    assert "Requirements by component" not in md

@@ -15,6 +15,7 @@ version in the `schema` field (or adds a column version for the CSV).
 | `rationale` | text | **Required when there is a threshold.** Why this threshold: a declared value, a reference measurement, a standard |
 | `impact`, `likelihood`, `change` | 1, 2 or 3 | Risk score = impact × likelihood × change (1 to 27) |
 | `clauses` | text | Clause IDs separated by `;`, written `<pack id>:<clause id>`, e.g. `aia:art15`. May be empty |
+| `component` | text | Optional. The parts of the system the requirement applies to, separated by `;`, e.g. `Speed signal;RPM signal`. The report groups requirements by component |
 
 `metric`, `comparator` and `threshold` are given together or not at all. Required columns: `id`, `impact`,
 `likelihood`, `change` (or defaults for them in a mapping file). Extra columns are allowed and ignored.
@@ -96,9 +97,12 @@ requirement ID in its class or test name. Failure and error count as failed, ski
 
 `evidence-<release>.json` (schema `evidence-report/0`) and `evidence-<release>.md` with the same content. JSON keys:
 `tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
-`requirements` (criterion, reason, value, tests passed/failed, risk, status, reason), `gaps` (IDs, highest risk first),
+`requirements` (criterion, reason, value, tests passed/failed, risk, status, reason, components), `gaps` (IDs, highest risk first),
 `clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status
-changes, added and removed requirements; `null` without `--previous`).
+changes, added and removed requirements; `null` without `--previous`). When any requirement names a component, the
+Markdown adds "Requirements by component": a Mermaid diagram (one box per component with its requirements inside, gaps in red, no connecting lines; GitHub renders
+it) and the same data as a table. It helps with the architecture parts of a technical file (CRA Annex VII point 2(a),
+AI Act Annex IV point 2) but is not an architecture description: it shows only what the requirements name.
 
 ## Cross-checks (`evidence validate` and `evidence check`)
 

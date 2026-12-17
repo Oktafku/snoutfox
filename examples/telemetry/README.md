@@ -7,7 +7,7 @@ traces and reports.
 
 | File | What it is |
 |---|---|
-| `requirements.csv` | The 11 telemetry requirements, with an AI Act article mapping in `clauses` (example pack, titles only) |
+| `requirements.csv` | The 11 telemetry requirements, with an AI Act article mapping in `clauses` (example pack, titles only) and the system part each one covers in `component` |
 | `results.json`, `junit.xml` | Small illustrative inputs used by `evidence validate` |
 | `real/telemetry-report-*.json` | Real reports from the telemetry repo at commit `15847ea`: reference week 2017-11-01..07, current week 2017-11-08..14 |
 | `real/results-*.json` | The same reports converted with `from_telemetry_report.py` |
@@ -35,6 +35,8 @@ Open `reports/evidence-2017-11-08_2017-11-14-fault-speed-mph.md`. It shows:
 
 - the gap, ranked by risk: REQ-MON-02 (per-vehicle speed ratio) fails: 30 % of the checked vehicles are outside the speed-scale band, and the source line lists their IDs;
 - "Changes since 2017-11-08_2017-11-14": REQ-MON-02 went from pass to fail;
+- "Requirements by component": a diagram of which requirements cover the data logger, the speed, RPM and load
+  signals and the MAF estimator, with the failing one in red on the speed signal (from the `component` column);
 - fleet-level drift (REQ-MON-01) still passes. The unit error only shows up per vehicle, which is why the
   requirement exists;
 - which AI Act articles each requirement is mapped to (informative, not legal advice);

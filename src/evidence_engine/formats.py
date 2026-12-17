@@ -12,9 +12,9 @@ from pathlib import Path
 COMPARATORS = {"<=", ">=", "<", ">", "=="}
 REQUIREMENT_COLUMNS = [
     "id", "statement", "metric", "comparator", "threshold", "rationale",
-    "impact", "likelihood", "change", "clauses",
+    "impact", "likelihood", "change", "clauses", "component",
 ]
-OPTIONAL_COLUMNS = {"metric", "comparator", "threshold", "rationale", "statement", "clauses"}
+OPTIONAL_COLUMNS = {"metric", "comparator", "threshold", "rationale", "statement", "clauses", "component"}
 RESULTS_SCHEMA = "evidence-results/0"
 PACK_SCHEMA = "evidence-pack/0"
 
@@ -39,6 +39,7 @@ class Requirement:
     likelihood: int
     change: int
     clauses: tuple[str, ...]
+    components: tuple[str, ...] = ()  # parts of the system the requirement applies to
 
     @property
     def risk(self) -> int:
@@ -149,9 +150,11 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
             if not r["rationale"]:
                 problems.append(f"{where}: rationale is empty (every threshold needs a reason)")
         scores = [_score(r[k], k, where, problems) for k in ("impact", "likelihood", "change")]
-        clauses = tuple(c.strip() for c in r["clauses"].split(mapping["clause_separator"]) if c.strip())
+        sep = mapping["clause_separator"]
+        clauses = tuple(c.strip() for c in r["clauses"].split(sep) if c.strip())
+        components = tuple(c.strip() for c in r["component"].split(sep) if c.strip())
         reqs.append(Requirement(rid, r["statement"], metric, comparator, threshold, r["rationale"],
-                                *scores, clauses))
+                                *scores, clauses, components))
     if not rows:
         problems.append("no requirements")
     if problems:

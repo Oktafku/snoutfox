@@ -40,7 +40,7 @@ flowchart LR
 | `formats` | Load and validate requirements (with an optional column mapping), results and clause packs; cross-check them | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`; a list of every problem found |
 | `junit` | Read JUnit XML and link each test case to requirement IDs (property `req`, else a known ID in the test name) | JUnit XML | `TestCase` (name, outcome, requirement IDs) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
-| `report` | Build the report: verdicts, ranked gaps, clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report; render Markdown | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json` and `.md` |
+| `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report; render Markdown | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json` and `.md` |
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
 | `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/0` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |

@@ -43,6 +43,7 @@ def build_report(verdicts: list[Verdict], results: Results | None, packs: list[P
             "value": v.value, "metric": v.requirement.metric, "comparator": v.requirement.comparator,
             "threshold": v.requirement.threshold, "rationale": v.requirement.rationale,
             "risk": v.requirement.risk, "clauses": list(v.requirement.clauses),
+            "components": list(v.requirement.components),
             "tests_passed": v.tests_passed, "tests_failed": v.tests_failed, "reason": v.reason,
         } for v in verdicts],
         "gaps": [v.requirement.id for v in ranked_gaps(verdicts)],
@@ -127,6 +128,7 @@ def render_markdown(r: dict) -> str:
         lines.append(f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(crit)} | {_cell(q['rationale'])} "
                      f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']} | {q['risk']} "
                      f"| {q['status']} |")
+    lines += _components(r["requirements"])
     if r["clauses"]:
         lines += ["", "## Clause coverage", "",
                   "Informative mapping, not legal advice.", "",
@@ -138,6 +140,33 @@ def render_markdown(r: dict) -> str:
     lines += ["", "## Provenance", "", "| Input | File | SHA-256 |", "|---|---|---|"]
     lines += [f"| {i['role']} | {_cell(i['path'])} | `{i['sha256']}` |" for i in r["inputs"]]
     return "\n".join(lines) + "\n"
+
+
+def _mermaid(text: str) -> str:
+    return text.replace('"', "#quot;")
+
+
+def _components(reqs: list[dict]) -> list[str]:
+    """Requirements grouped by component: a Mermaid diagram (GitHub renders it) plus the same data as a table."""
+    comps = list(dict.fromkeys(c for q in reqs for c in q.get("components", [])))
+    if not comps:
+        return []
+    lines = ["", "## Requirements by component", "", "```mermaid", "flowchart TB"]
+    # One box per component, its requirements inside: no crossing lines. Mermaid lays out unlinked
+    # subgraphs right to left, so emit them reversed to read in table order.
+    for i, c in reversed(list(enumerate(comps))):
+        lines.append(f'  subgraph c{i}["{_mermaid(c)}"]')
+        mine = [q for q in reqs if c in q.get("components", [])]
+        lines += [f'    c{i}r{j}("{_mermaid(q["id"])}"):::{"pass" if q["status"] == "pass" else "gap"}'
+                  for j, q in enumerate(mine)]
+        lines += ["  end", f"  style c{i} fill:#f7f9fc,stroke:#0e1a2b"]
+    lines += ["  classDef pass fill:#e6f4ea,stroke:#1e7e34", "  classDef gap fill:#fde8e8,stroke:#c62828",
+              "```", "", "| Component | Requirements | Gaps |", "|---|---|---|"]
+    for c in comps:
+        mine = [q for q in reqs if c in q.get("components", [])]
+        listed = ", ".join(f"{q['id']} ({q['status']})" for q in mine)
+        lines.append(f"| {_cell(c)} | {_cell(listed)} | {sum(q['status'] in GAPS for q in mine)} |")
+    return lines
 
 
 def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path]:
