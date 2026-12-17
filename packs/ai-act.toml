@@ -1,14 +1,18 @@
 # AI Act clause pack, format evidence-pack/0. Informative mapping aid, NOT legal advice.
 # Scope: requirements for high-risk AI systems (Chapter III, Section 2: Articles 9-15), post-market
 # monitoring (Article 72) and the technical documentation (Annex IV).
-# Wording: copied from Regulation (EU) 2024/1689 as published in OJ L, 12.7.2024 (EN). Amendments made
-# after publication (including Regulation (EU) 2026/1744) are NOT applied: check the consolidated text
-# on EUR-Lex before relying on a paragraph. Footnote markers and page headers removed; text otherwise verbatim.
+# Wording: copied from Regulation (EU) 2024/1689 as published in OJ L, 12.7.2024 (EN), with the changes
+# Regulation (EU) 2026/1744 (Digital Omnibus on AI, OJ L, 24.7.2026) makes to the entries in this pack applied
+# by hand: Art. 10(1) and 10(6) replaced, Art. 10(5) deleted (entry removed), Art. 11(1) second subparagraph
+# replaced, Art. 72(3) replaced. Art. 9, 12-15 and Annex IV are not amended by 2026/1744. Not covered here:
+# the new Art. 4a (referred to in Art. 10(1) and 10(6)) and the new Art. 42(3) (high-risk AI systems that meet
+# Regulation (EU) 2024/2847 under its Art. 12(1) are deemed to meet the Art. 15 cybersecurity requirements).
+# Hand consolidation, not the EUR-Lex consolidated text. Footnote markers and page headers removed.
 # Each article has an article-level entry (e.g. "aia:art15") and one entry per numbered paragraph
 # ("aia:art15.4"). Annex IV has one entry per numbered point.
 schema = "evidence-pack/0"
 id = "aia"
-title = "EU AI Act, Regulation (EU) 2024/1689: high-risk requirements, Art. 72, Annex IV"
+title = "EU AI Act, Regulation (EU) 2024/1689 as amended by (EU) 2026/1744: high-risk requirements, Art. 72, Annex IV"
 status = "draft"
 source = "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
 
@@ -86,7 +90,7 @@ title = "Data and data governance"
 id = "art10.1"
 ref = "Article 10(1)"
 title = "Data and data governance"
-text = "1. High-risk AI systems which make use of techniques involving the training of AI models with data shall be developed on the basis of training, validation and testing data sets that meet the quality criteria referred to in paragraphs 2 to 5 whenever such data sets are used."
+text = "1. High-risk AI systems which make use of techniques involving the training of AI models with data shall be developed on the basis of training, validation and testing data sets that meet the quality criteria referred to in paragraphs 2, 3 and 4 of this Article and in Article 4a(1) whenever such data sets are used."
 
 [[clauses]]
 id = "art10.2"
@@ -107,16 +111,10 @@ title = "Data and data governance"
 text = "4. Data sets shall take into account, to the extent required by the intended purpose, the characteristics or elements that are particular to the specific geographical, contextual, behavioural or functional setting within which the high-risk AI system is intended to be used."
 
 [[clauses]]
-id = "art10.5"
-ref = "Article 10(5)"
-title = "Data and data governance"
-text = "5. To the extent that it is strictly necessary for the purpose of ensuring bias detection and correction in relation to the high-risk AI systems in accordance with paragraph (2), points (f) and (g) of this Article, the providers of such systems may exceptionally process special categories of personal data, subject to appropriate safeguards for the fundamental rights and freedoms of natural persons. In addition to the provisions set out in Regulations (EU) 2016/679 and (EU) 2018/1725 and Directive (EU) 2016/680, all the following conditions must be met in order for such processing to occur: (a) the bias detection and correction cannot be effectively fulfilled by processing other data, including synthetic or anonymised data; (b) the special categories of personal data are subject to technical limitations on the re-use of the personal data, and state-of-the-art security and privacy-preserving measures, including pseudonymisation; (c) the special categories of personal data are subject to measures to ensure that the personal data processed are secured, protected, subject to suitable safeguards, including strict controls and documentation of the access, to avoid misuse and ensure that only authorised persons have access to those personal data with appropriate confidentiality obligations; (d) the special categories of personal data are not to be transmitted, transferred or otherwise accessed by other parties; (e) the special categories of personal data are deleted once the bias has been corrected or the personal data has reached the end of its retention period, whichever comes first; (f) the records of processing activities pursuant to Regulations (EU) 2016/679 and (EU) 2018/1725 and Directive (EU) 2016/680 include the reasons why the processing of special categories of personal data was strictly necessary to detect and correct biases, and why that objective could not be achieved by processing other data."
-
-[[clauses]]
 id = "art10.6"
 ref = "Article 10(6)"
 title = "Data and data governance"
-text = "6. For the development of high-risk AI systems not using techniques involving the training of AI models, paragraphs 2 to 5 apply only to the testing data sets."
+text = "6. For the development of high-risk AI systems not using techniques involving the training of AI models, paragraphs 2, 3 and 4 of this Article and Article 4a(1) shall apply only to the testing data sets."
 
 [[clauses]]
 id = "art11"
@@ -127,7 +125,7 @@ title = "Technical documentation"
 id = "art11.1"
 ref = "Article 11(1)"
 title = "Technical documentation"
-text = "1. The technical documentation of a high-risk AI system shall be drawn up before that system is placed on the market or put into service and shall be kept up-to date. The technical documentation shall be drawn up in such a way as to demonstrate that the high-risk AI system complies with the requirements set out in this Section and to provide national competent authorities and notified bodies with the necessary information in a clear and comprehensive form to assess the compliance of the AI system with those requirements. It shall contain, at a minimum, the elements set out in Annex IV. SMEs, including start-ups, may provide the elements of the technical documentation specified in Annex IV in a simplified manner. To that end, the Commission shall establish a simplified technical documentation form targeted at the needs of small and microenterprises. Where an SME, including a start-up, opts to provide the information required in Annex IV in a simplified manner, it shall use the form referred to in this paragraph. Notified bodies shall accept the form for the purposes of the conformity assessment."
+text = "1. The technical documentation of a high-risk AI system shall be drawn up before that system is placed on the market or put into service and shall be kept up-to date. That technical documentation shall be drawn up in such a way as to demonstrate that the high-risk AI system complies with the requirements set out in this Section and to provide national competent authorities and notified bodies with the necessary information in a clear and comprehensive form to assess the compliance of the AI system with those requirements. It shall contain, at a minimum, the elements set out in Annex IV. SMEs, including start-ups, and SMCs, may provide the elements of the technical documentation specified in Annex IV in a simplified manner. To that end, the Commission shall establish a simplified technical documentation form targeted at the needs of SMEs, including start-ups, and SMCs. Where an SME, including a start-up, or an SMC, opts to provide the information required in Annex IV in a simplified manner, it shall use the form referred to in this paragraph. Notified bodies shall accept the form for the purposes of the conformity assessment."
 
 [[clauses]]
 id = "art11.2"
@@ -278,7 +276,7 @@ text = "2. The post-market monitoring system shall actively and systematically c
 id = "art72.3"
 ref = "Article 72(3)"
 title = "Post-market monitoring by providers and post-market monitoring plan for high-risk AI systems"
-text = "3. The post-market monitoring system shall be based on a post-market monitoring plan. The post-market monitoring plan shall be part of the technical documentation referred to in Annex IV. The Commission shall adopt an implementing act laying down detailed provisions establishing a template for the post-market monitoring plan and the list of elements to be included in the plan by 2 February 2026. That implementing act shall be adopted in accordance with the examination procedure referred to in Article 98(2)."
+text = "3. The post-market monitoring system shall be based on a post-market monitoring plan. The post-market monitoring plan shall be part of the technical documentation referred to in Annex IV. The Commission, taking utmost account of the opinion of the Board, shall adopt guidance, including a template, on the post-market monitoring plan by 2 September 2027."
 
 [[clauses]]
 id = "art72.4"

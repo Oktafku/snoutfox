@@ -87,7 +87,7 @@ Gaps, highest risk first:
 | 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
 | 3 | Report (Markdown + JSON) with provenance, diff between releases | done |
 | 4 | Check helpers: metric per data slice, robustness, drift; results writer | done |
-| 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text as first published; later amendments, incl. Regulation (EU) 2026/1744, not applied) |
+| 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text; AI Act entries include the Regulation (EU) 2026/1744 changes, applied by hand) |
 | 6 | Demo, legal review, decision on open source | demo on real telemetry done; open-source decision pending |
 
 ## Docs

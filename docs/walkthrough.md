@@ -75,6 +75,6 @@ Open `reports/evidence-2017-11-08_2017-11-14-fault-speed-mph.md` and walk down i
 ## What not to claim
 
 - Not legal advice, not a conformity assessment, not a certificate.
-- The packs are drafts from the Official Journal texts as first published; later amendments are not applied.
+- The packs are drafts from the Official Journal texts; the AI Act pack includes the Regulation (EU) 2026/1744 changes, applied by hand, not the EUR-Lex consolidated text.
 - "Requirements by component" shows what the requirements name; it is not an architecture description.
 - The telemetry mapping is illustrative: the MAF estimator is not claimed to be a high-risk AI system.
