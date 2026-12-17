@@ -3,7 +3,7 @@ name = "evidence-engine"
 version = "0.0.1"
 description = "Proof of concept: requirement-traced test evidence for ML and safety-related software components"
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = []
 

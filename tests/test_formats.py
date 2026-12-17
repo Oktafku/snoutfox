@@ -103,3 +103,4 @@ def test_shipped_packs_load():
     assert {"aia:art15", "aia:art15.4", "aia:art9.8", "aia:annex4.2"} <= aia.clause_ids()
     assert {"cra:annex1.p1.2a", "cra:annex1.p2.3", "cra:annex7.6"} <= cra.clause_ids()
     assert len(cra.clauses) == 31
+    assert "aia:art10.5" not in aia.clause_ids()  # deleted by Regulation (EU) 2026/1744

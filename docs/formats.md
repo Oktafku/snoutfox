@@ -61,7 +61,7 @@ lets a reviewer check the mapping without opening the regulation. Shipped packs:
 
 | File | Pack id | Scope | Status |
 |---|---|---|---|
-| `packs/ai-act.toml` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft, OJ 2024 text, later amendments not applied |
+| `packs/ai-act.toml` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft, OJ 2024 text with the Regulation (EU) 2026/1744 changes to these entries applied by hand |
 | `packs/cra.toml` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft, OJ 2024 text |
 | `packs/example-ai-act.toml` | `aia` | three article titles | format example only |
 
