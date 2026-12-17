@@ -95,6 +95,7 @@ Gaps, highest risk first:
 - [`docs/formats.md`](docs/formats.md): the input files
 - [`docs/design.md`](docs/design.md): components and the rules the judge applies
 - [`docs/design-log.md`](docs/design-log.md): decisions and their sources
+- [`docs/walkthrough.md`](docs/walkthrough.md): a 10-minute demo script on the telemetry example
 
 Clause mappings are informative, not legal advice.
 
