@@ -113,4 +113,4 @@ Clause mappings are informative, not legal advice.
 DOORS, codebeamer, Polarion, PTC Integrity and Jira are trademarks of their owners; this project is not
 affiliated with them.
 
-Maintained by Bug Zapper. Apache-2.0 licence (`LICENSE`, `NOTICE`).
+Maintained by Bug Zapper. Apache-2.0 licence (`LICENSE`, `NOTICE`). How to contribute: [`CONTRIBUTING.md`](CONTRIBUTING.md).
