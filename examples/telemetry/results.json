@@ -1,0 +1,14 @@
+{
+  "schema": "evidence-results/0",
+  "release": "example-2017-11-08",
+  "generated_at": "2026-12-15T21:30:00Z",
+  "commit": null,
+  "note": "Illustrative values in the shape vehicle-telemetry-evidence produces; not a measured run.",
+  "results": [
+    {"requirement": "REQ-DQ-01", "metric": "identity_missing_share", "value": 0},
+    {"requirement": "REQ-DQ-02", "metric": "speed_completeness", "value": 1.0},
+    {"requirement": "REQ-MON-01", "metric": "input_drift_max_psi", "value": 0.05},
+    {"requirement": "REQ-MON-02", "metric": "speed_scale_outlier_share", "value": 0.0},
+    {"requirement": "REQ-ML-01", "metric": "maf_mae_reference_holdout", "value": 4.5, "source": "tests/test_model_validation.py"}
+  ]
+}

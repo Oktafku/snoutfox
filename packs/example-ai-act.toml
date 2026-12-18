@@ -1,0 +1,23 @@
+# Example clause pack in format evidence-pack/0. NOT the milestone 5 pack and not legal advice:
+# it only lists article numbers and titles so the format can be tested. The real pack cites each
+# paragraph from the Official Journal text and records its source in docs/design-log.md.
+schema = "evidence-pack/0"
+id = "aia"
+title = "EU AI Act, Regulation (EU) 2024/1689 (example subset)"
+status = "example"
+source = "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
+
+[[clauses]]
+id = "art9"
+ref = "Article 9"
+title = "Risk management system"
+
+[[clauses]]
+id = "art10"
+ref = "Article 10"
+title = "Data and data governance"
+
+[[clauses]]
+id = "art15"
+ref = "Article 15"
+title = "Accuracy, robustness and cybersecurity"

@@ -1,0 +1,37 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run pytest -q
+      - run: uv build
+      - run: uv run snoutfox validate --requirements examples/telemetry/requirements.csv --results examples/telemetry/results.json --pack packs/example-ai-act.toml
+      - name: snoutfox check finds the gaps in the example export
+        run: |
+          set +e
+          uv run snoutfox check --requirements examples/rm-export/requirements-export.csv --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml --report-dir reports
+          test $? -eq 1
+      - name: worked ML example finds the drift
+        run: |
+          uv run python examples/ml-component/evaluate.py
+          set +e
+          uv run snoutfox check --requirements examples/ml-component/requirements.csv --results examples/ml-component/results.json --pack packs/example-ai-act.toml --report-dir reports
+          test $? -eq 1
+      - name: real telemetry demo, clean week passes
+        run: uv run snoutfox check --requirements examples/telemetry/requirements.csv --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml --pack packs/example-ai-act.toml --report-dir reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-report-py${{ matrix.python }}
+          path: reports/

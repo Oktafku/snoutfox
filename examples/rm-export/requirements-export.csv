@@ -1,0 +1,4 @@
+Absolute Number,Object Text,Acceptance Metric,Op,Limit,Limit Reason,Severity,Probability,Volatility,Regulation
+SRS-101,The estimator output is available within 100 ms of a new sample,latency_p99_ms,<=,100,Control loop period is 100 ms,3,2,2,aia:art15
+SRS-102,The estimator rejects inputs outside the calibrated range,,,,,3,1,1,aia:art15
+SRS-103,The model card lists the training data period,,,,,1,1,1,

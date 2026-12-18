@@ -1,0 +1,5 @@
+id,statement,metric,comparator,threshold,rationale,impact,likelihood,change,clauses
+EST-01,The estimator meets its declared accuracy on the hold-out set,mae_holdout,<=,1.0,Declared accuracy of the component; downstream control tolerates 1.0 units,3,1,2,aia:art15
+EST-02,No operating condition is much worse than the average,mae_worst_slice,<=,1.5,1.5 x declared MAE; an average can hide one bad condition,3,2,2,aia:art15
+EST-03,A 5 % sensor gain error does not degrade accuracy by more than 0.5 units,mae_drop_gain_5pct,<=,0.5,Sensor datasheet allows +/- 5 % gain error over lifetime,2,2,2,aia:art15
+EST-04,Field inputs stay close to the training distribution,input_psi,<=,0.2,PSI rule of thumb (< 0.1 stable; 0.1-0.25 moderate shift); set per feature from the cost of a missed shift,2,2,3,aia:art15

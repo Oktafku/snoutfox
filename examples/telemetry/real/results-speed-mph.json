@@ -1,0 +1,74 @@
+{
+  "schema": "evidence-results/0",
+  "release": "2017-11-08_2017-11-14-fault-speed-mph",
+  "generated_at": "2026-12-16T21:47:06Z",
+  "commit": "15847ea",
+  "results": [
+    {
+      "requirement": "REQ-DQ-01",
+      "metric": "identity_missing_share",
+      "value": 0.0,
+      "source": "vehicle-telemetry-evidence 15847ea: 75769 records"
+    },
+    {
+      "requirement": "REQ-DQ-02",
+      "metric": "speed_completeness",
+      "value": 1.0,
+      "source": "vehicle-telemetry-evidence 15847ea: all vehicles"
+    },
+    {
+      "requirement": "REQ-DQ-03",
+      "metric": "rpm_completeness_combustion",
+      "value": 1.0,
+      "source": "vehicle-telemetry-evidence 15847ea: ICE and HEV vehicles (PHEV/EV may report no RPM)"
+    },
+    {
+      "requirement": "REQ-DQ-04",
+      "metric": "out_of_range_share",
+      "value": 0.0,
+      "source": "vehicle-telemetry-evidence 15847ea: speed_kmh 0-250, rpm 0-8000, load_pct 0-300"
+    },
+    {
+      "requirement": "REQ-DQ-05",
+      "metric": "implausible_accel_share",
+      "value": 0.0024944238408847945,
+      "source": "vehicle-telemetry-evidence 15847ea: per sample"
+    },
+    {
+      "requirement": "REQ-DQ-06",
+      "metric": "stuck_rpm_trips",
+      "value": 0.0,
+      "source": "vehicle-telemetry-evidence 15847ea: trips with a stuck RPM run"
+    },
+    {
+      "requirement": "REQ-DQ-07",
+      "metric": "gap_share",
+      "value": 0.001123684627994289,
+      "source": "vehicle-telemetry-evidence 15847ea: intervals > 5 s within a trip"
+    },
+    {
+      "requirement": "REQ-MON-01",
+      "metric": "input_drift_max_psi",
+      "value": 0.06570647056937226,
+      "source": "vehicle-telemetry-evidence 15847ea: speed_kmh 0.066, rpm 0.012, load_pct 0.025"
+    },
+    {
+      "requirement": "REQ-MON-02",
+      "metric": "speed_scale_outlier_share",
+      "value": 0.3,
+      "source": "vehicle-telemetry-evidence 15847ea: vehicles outside (0.75, 1.33): [128, 155, 181, 203, 259, 282]"
+    },
+    {
+      "requirement": "REQ-ML-01",
+      "metric": "maf_mae_reference_holdout",
+      "value": 4.522884287587151,
+      "source": "vehicle-telemetry-evidence 15847ea: random forest on rpm + load, 20 % reference hold-out"
+    },
+    {
+      "requirement": "REQ-ML-02",
+      "metric": "maf_mae_current",
+      "value": 4.305340085667006,
+      "source": "vehicle-telemetry-evidence 15847ea: current batch, quarantined rows excluded"
+    }
+  ]
+}

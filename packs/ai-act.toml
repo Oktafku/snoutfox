@@ -1,0 +1,344 @@
+# AI Act clause pack, format evidence-pack/0. Informative mapping aid, NOT legal advice.
+# Scope: requirements for high-risk AI systems (Chapter III, Section 2: Articles 9-15), post-market
+# monitoring (Article 72) and the technical documentation (Annex IV).
+# Wording: copied from Regulation (EU) 2024/1689 as published in OJ L, 12.7.2024 (EN), with the changes
+# Regulation (EU) 2026/1744 (Digital Omnibus on AI, OJ L, 24.7.2026) makes to the entries in this pack applied
+# by hand: Art. 10(1) and 10(6) replaced, Art. 10(5) deleted (entry removed), Art. 11(1) second subparagraph
+# replaced, Art. 72(3) replaced. Art. 9, 12-15 and Annex IV are not amended by 2026/1744. Not covered here:
+# the new Art. 4a (referred to in Art. 10(1) and 10(6)) and the new Art. 42(3) (high-risk AI systems that meet
+# Regulation (EU) 2024/2847 under its Art. 12(1) are deemed to meet the Art. 15 cybersecurity requirements).
+# Hand consolidation, not the EUR-Lex consolidated text. Footnote markers and page headers removed.
+# Each article has an article-level entry (e.g. "aia:art15") and one entry per numbered paragraph
+# ("aia:art15.4"). Annex IV has one entry per numbered point.
+schema = "evidence-pack/0"
+id = "aia"
+title = "EU AI Act, Regulation (EU) 2024/1689 as amended by (EU) 2026/1744: high-risk requirements, Art. 72, Annex IV"
+status = "draft"
+source = "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
+
+[[clauses]]
+id = "art9"
+ref = "Article 9"
+title = "Risk management system"
+
+[[clauses]]
+id = "art9.1"
+ref = "Article 9(1)"
+title = "Risk management system"
+text = "1. A risk management system shall be established, implemented, documented and maintained in relation to high-risk AI systems."
+
+[[clauses]]
+id = "art9.2"
+ref = "Article 9(2)"
+title = "Risk management system"
+text = "2. The risk management system shall be understood as a continuous iterative process planned and run throughout the entire lifecycle of a high-risk AI system, requiring regular systematic review and updating. It shall comprise the following steps: (a) the identification and analysis of the known and the reasonably foreseeable risks that the high-risk AI system can pose to health, safety or fundamental rights when the high-risk AI system is used in accordance with its intended purpose; (b) the estimation and evaluation of the risks that may emerge when the high-risk AI system is used in accordance with its intended purpose, and under conditions of reasonably foreseeable misuse; (c) the evaluation of other risks possibly arising, based on the analysis of data gathered from the post-market monitoring system referred to in Article 72; (d) the adoption of appropriate and targeted risk management measures designed to address the risks identified pursuant to point (a)."
+
+[[clauses]]
+id = "art9.3"
+ref = "Article 9(3)"
+title = "Risk management system"
+text = "3. The risks referred to in this Article shall concern only those which may be reasonably mitigated or eliminated through the development or design of the high-risk AI system, or the provision of adequate technical information."
+
+[[clauses]]
+id = "art9.4"
+ref = "Article 9(4)"
+title = "Risk management system"
+text = "4. The risk management measures referred to in paragraph 2, point (d), shall give due consideration to the effects and possible interaction resulting from the combined application of the requirements set out in this Section, with a view to minimising risks more effectively while achieving an appropriate balance in implementing the measures to fulfil those requirements."
+
+[[clauses]]
+id = "art9.5"
+ref = "Article 9(5)"
+title = "Risk management system"
+text = "5. The risk management measures referred to in paragraph 2, point (d), shall be such that the relevant residual risk associated with each hazard, as well as the overall residual risk of the high-risk AI systems is judged to be acceptable. In identifying the most appropriate risk management measures, the following shall be ensured: (a) elimination or reduction of risks identified and evaluated pursuant to paragraph 2 in as far as technically feasible through adequate design and development of the high-risk AI system; (b) where appropriate, implementation of adequate mitigation and control measures addressing risks that cannot be eliminated; (c) provision of information required pursuant to Article 13 and, where appropriate, training to deployers. With a view to eliminating or reducing risks related to the use of the high-risk AI system, due consideration shall be given to the technical knowledge, experience, education, the training to be expected by the deployer, and the presumable context in which the system is intended to be used."
+
+[[clauses]]
+id = "art9.6"
+ref = "Article 9(6)"
+title = "Risk management system"
+text = "6. High-risk AI systems shall be tested for the purpose of identifying the most appropriate and targeted risk management measures. Testing shall ensure that high-risk AI systems perform consistently for their intended purpose and that they are in compliance with the requirements set out in this Section."
+
+[[clauses]]
+id = "art9.7"
+ref = "Article 9(7)"
+title = "Risk management system"
+text = "7. Testing procedures may include testing in real-world conditions in accordance with Article 60."
+
+[[clauses]]
+id = "art9.8"
+ref = "Article 9(8)"
+title = "Risk management system"
+text = "8. The testing of high-risk AI systems shall be performed, as appropriate, at any time throughout the development process, and, in any event, prior to their being placed on the market or put into service. Testing shall be carried out against prior defined metrics and probabilistic thresholds that are appropriate to the intended purpose of the high-risk AI system."
+
+[[clauses]]
+id = "art9.9"
+ref = "Article 9(9)"
+title = "Risk management system"
+text = "9. When implementing the risk management system as provided for in paragraphs 1 to 7, providers shall give consideration to whether in view of its intended purpose the high-risk AI system is likely to have an adverse impact on persons under the age of 18 and, as appropriate, other vulnerable groups."
+
+[[clauses]]
+id = "art9.10"
+ref = "Article 9(10)"
+title = "Risk management system"
+text = "10. For providers of high-risk AI systems that are subject to requirements regarding internal risk management processes under other relevant provisions of Union law, the aspects provided in paragraphs 1 to 9 may be part of, or combined with, the risk management procedures established pursuant to that law."
+
+[[clauses]]
+id = "art10"
+ref = "Article 10"
+title = "Data and data governance"
+
+[[clauses]]
+id = "art10.1"
+ref = "Article 10(1)"
+title = "Data and data governance"
+text = "1. High-risk AI systems which make use of techniques involving the training of AI models with data shall be developed on the basis of training, validation and testing data sets that meet the quality criteria referred to in paragraphs 2, 3 and 4 of this Article and in Article 4a(1) whenever such data sets are used."
+
+[[clauses]]
+id = "art10.2"
+ref = "Article 10(2)"
+title = "Data and data governance"
+text = "2. Training, validation and testing data sets shall be subject to data governance and management practices appropriate for the intended purpose of the high-risk AI system. Those practices shall concern in particular: (a) the relevant design choices; (b) data collection processes and the origin of data, and in the case of personal data, the original purpose of the data collection; (c) relevant data-preparation processing operations, such as annotation, labelling, cleaning, updating, enrichment and aggregation; (d) the formulation of assumptions, in particular with respect to the information that the data are supposed to measure and represent; (e) an assessment of the availability, quantity and suitability of the data sets that are needed; (f) examination in view of possible biases that are likely to affect the health and safety of persons, have a negative impact on fundamental rights or lead to discrimination prohibited under Union law, especially where data outputs influence inputs for future operations; (g) appropriate measures to detect, prevent and mitigate possible biases identified according to point (f); (h) the identification of relevant data gaps or shortcomings that prevent compliance with this Regulation, and how those gaps and shortcomings can be addressed."
+
+[[clauses]]
+id = "art10.3"
+ref = "Article 10(3)"
+title = "Data and data governance"
+text = "3. Training, validation and testing data sets shall be relevant, sufficiently representative, and to the best extent possible, free of errors and complete in view of the intended purpose. They shall have the appropriate statistical properties, including, where applicable, as regards the persons or groups of persons in relation to whom the high-risk AI system is intended to be used. Those characteristics of the data sets may be met at the level of individual data sets or at the level of a combination thereof."
+
+[[clauses]]
+id = "art10.4"
+ref = "Article 10(4)"
+title = "Data and data governance"
+text = "4. Data sets shall take into account, to the extent required by the intended purpose, the characteristics or elements that are particular to the specific geographical, contextual, behavioural or functional setting within which the high-risk AI system is intended to be used."
+
+[[clauses]]
+id = "art10.6"
+ref = "Article 10(6)"
+title = "Data and data governance"
+text = "6. For the development of high-risk AI systems not using techniques involving the training of AI models, paragraphs 2, 3 and 4 of this Article and Article 4a(1) shall apply only to the testing data sets."
+
+[[clauses]]
+id = "art11"
+ref = "Article 11"
+title = "Technical documentation"
+
+[[clauses]]
+id = "art11.1"
+ref = "Article 11(1)"
+title = "Technical documentation"
+text = "1. The technical documentation of a high-risk AI system shall be drawn up before that system is placed on the market or put into service and shall be kept up-to date. That technical documentation shall be drawn up in such a way as to demonstrate that the high-risk AI system complies with the requirements set out in this Section and to provide national competent authorities and notified bodies with the necessary information in a clear and comprehensive form to assess the compliance of the AI system with those requirements. It shall contain, at a minimum, the elements set out in Annex IV. SMEs, including start-ups, and SMCs, may provide the elements of the technical documentation specified in Annex IV in a simplified manner. To that end, the Commission shall establish a simplified technical documentation form targeted at the needs of SMEs, including start-ups, and SMCs. Where an SME, including a start-up, or an SMC, opts to provide the information required in Annex IV in a simplified manner, it shall use the form referred to in this paragraph. Notified bodies shall accept the form for the purposes of the conformity assessment."
+
+[[clauses]]
+id = "art11.2"
+ref = "Article 11(2)"
+title = "Technical documentation"
+text = "2. Where a high-risk AI system related to a product covered by the Union harmonisation legislation listed in Section A of Annex I is placed on the market or put into service, a single set of technical documentation shall be drawn up containing all the information set out in paragraph 1, as well as the information required under those legal acts."
+
+[[clauses]]
+id = "art11.3"
+ref = "Article 11(3)"
+title = "Technical documentation"
+text = "3. The Commission is empowered to adopt delegated acts in accordance with Article 97 in order to amend Annex IV, where necessary, to ensure that, in light of technical progress, the technical documentation provides all the information necessary to assess the compliance of the system with the requirements set out in this Section."
+
+[[clauses]]
+id = "art12"
+ref = "Article 12"
+title = "Record-keeping"
+
+[[clauses]]
+id = "art12.1"
+ref = "Article 12(1)"
+title = "Record-keeping"
+text = "1. High-risk AI systems shall technically allow for the automatic recording of events (logs) over the lifetime of the system."
+
+[[clauses]]
+id = "art12.2"
+ref = "Article 12(2)"
+title = "Record-keeping"
+text = "2. In order to ensure a level of traceability of the functioning of a high-risk AI system that is appropriate to the intended purpose of the system, logging capabilities shall enable the recording of events relevant for: (a) identifying situations that may result in the high-risk AI system presenting a risk within the meaning of Article 79(1) or in a substantial modification; (b) facilitating the post-market monitoring referred to in Article 72; and (c) monitoring the operation of high-risk AI systems referred to in Article 26(5)."
+
+[[clauses]]
+id = "art12.3"
+ref = "Article 12(3)"
+title = "Record-keeping"
+text = "3. For high-risk AI systems referred to in point 1 (a), of Annex III, the logging capabilities shall provide, at a minimum: (a) recording of the period of each use of the system (start date and time and end date and time of each use); (b) the reference database against which input data has been checked by the system; (c) the input data for which the search has led to a match; (d) the identification of the natural persons involved in the verification of the results, as referred to in Article 14(5)."
+
+[[clauses]]
+id = "art13"
+ref = "Article 13"
+title = "Transparency and provision of information to deployers"
+
+[[clauses]]
+id = "art13.1"
+ref = "Article 13(1)"
+title = "Transparency and provision of information to deployers"
+text = "1. High-risk AI systems shall be designed and developed in such a way as to ensure that their operation is sufficiently transparent to enable deployers to interpret a system’s output and use it appropriately. An appropriate type and degree of transparency shall be ensured with a view to achieving compliance with the relevant obligations of the provider and deployer set out in Section 3."
+
+[[clauses]]
+id = "art13.2"
+ref = "Article 13(2)"
+title = "Transparency and provision of information to deployers"
+text = "2. High-risk AI systems shall be accompanied by instructions for use in an appropriate digital format or otherwise that include concise, complete, correct and clear information that is relevant, accessible and comprehensible to deployers."
+
+[[clauses]]
+id = "art13.3"
+ref = "Article 13(3)"
+title = "Transparency and provision of information to deployers"
+text = "3. The instructions for use shall contain at least the following information: (a) the identity and the contact details of the provider and, where applicable, of its authorised representative; (b) the characteristics, capabilities and limitations of performance of the high-risk AI system, including: (i) its intended purpose; (ii) the level of accuracy, including its metrics, robustness and cybersecurity referred to in Article 15 against which the high-risk AI system has been tested and validated and which can be expected, and any known and foreseeable circumstances that may have an impact on that expected level of accuracy, robustness and cybersecurity; (iii) any known or foreseeable circumstance, related to the use of the high-risk AI system in accordance with its intended purpose or under conditions of reasonably foreseeable misuse, which may lead to risks to the health and safety or fundamental rights referred to in Article 9(2); (iv) where applicable, the technical capabilities and characteristics of the high-risk AI system to provide information that is relevant to explain its output; (v) when appropriate, its performance regarding specific persons or groups of persons on which the system is intended to be used; (vi) when appropriate, specifications for the input data, or any other relevant information in terms of the training, validation and testing data sets used, taking into account the intended purpose of the high-risk AI system; (vii) where applicable, information to enable deployers to interpret the output of the high-risk AI system and use it appropriately; (c) the changes to the high-risk AI system and its performance which have been pre-determined by the provider at the moment of the initial conformity assessment, if any; (d) the human oversight measures referred to in Article 14, including the technical measures put in place to facilitate the interpretation of the outputs of the high-risk AI systems by the deployers; (e) the computational and hardware resources needed, the expected lifetime of the high-risk AI system and any necessary maintenance and care measures, including their frequency, to ensure the proper functioning of that AI system, including as regards software updates; (f) where relevant, a description of the mechanisms included within the high-risk AI system that allows deployers to properly collect, store and interpret the logs in accordance with Article 12."
+
+[[clauses]]
+id = "art14"
+ref = "Article 14"
+title = "Human oversight"
+
+[[clauses]]
+id = "art14.1"
+ref = "Article 14(1)"
+title = "Human oversight"
+text = "1. High-risk AI systems shall be designed and developed in such a way, including with appropriate human-machine interface tools, that they can be effectively overseen by natural persons during the period in which they are in use."
+
+[[clauses]]
+id = "art14.2"
+ref = "Article 14(2)"
+title = "Human oversight"
+text = "2. Human oversight shall aim to prevent or minimise the risks to health, safety or fundamental rights that may emerge when a high-risk AI system is used in accordance with its intended purpose or under conditions of reasonably foreseeable misuse, in particular where such risks persist despite the application of other requirements set out in this Section."
+
+[[clauses]]
+id = "art14.3"
+ref = "Article 14(3)"
+title = "Human oversight"
+text = "3. The oversight measures shall be commensurate with the risks, level of autonomy and context of use of the high-risk AI system, and shall be ensured through either one or both of the following types of measures: (a) measures identified and built, when technically feasible, into the high-risk AI system by the provider before it is placed on the market or put into service; (b) measures identified by the provider before placing the high-risk AI system on the market or putting it into service and that are appropriate to be implemented by the deployer."
+
+[[clauses]]
+id = "art14.4"
+ref = "Article 14(4)"
+title = "Human oversight"
+text = "4. For the purpose of implementing paragraphs 1, 2 and 3, the high-risk AI system shall be provided to the deployer in such a way that natural persons to whom human oversight is assigned are enabled, as appropriate and proportionate: (a) to properly understand the relevant capacities and limitations of the high-risk AI system and be able to duly monitor its operation, including in view of detecting and addressing anomalies, dysfunctions and unexpected performance; (b) to remain aware of the possible tendency of automatically relying or over-relying on the output produced by a high-risk AI system (automation bias), in particular for high-risk AI systems used to provide information or recommendations for decisions to be taken by natural persons; (c) to correctly interpret the high-risk AI system’s output, taking into account, for example, the interpretation tools and methods available; (d) to decide, in any particular situation, not to use the high-risk AI system or to otherwise disregard, override or reverse the output of the high-risk AI system; (e) to intervene in the operation of the high-risk AI system or interrupt the system through a ‘stop’ button or a similar procedure that allows the system to come to a halt in a safe state."
+
+[[clauses]]
+id = "art14.5"
+ref = "Article 14(5)"
+title = "Human oversight"
+text = "5. For high-risk AI systems referred to in point 1(a) of Annex III, the measures referred to in paragraph 3 of this Article shall be such as to ensure that, in addition, no action or decision is taken by the deployer on the basis of the identification resulting from the system unless that identification has been separately verified and confirmed by at least two natural persons with the necessary competence, training and authority. The requirement for a separate verification by at least two natural persons shall not apply to high-risk AI systems used for the purposes of law enforcement, migration, border control or asylum, where Union or national law considers the application of this requirement to be disproportionate."
+
+[[clauses]]
+id = "art15"
+ref = "Article 15"
+title = "Accuracy, robustness and cybersecurity"
+
+[[clauses]]
+id = "art15.1"
+ref = "Article 15(1)"
+title = "Accuracy, robustness and cybersecurity"
+text = "1. High-risk AI systems shall be designed and developed in such a way that they achieve an appropriate level of accuracy, robustness, and cybersecurity, and that they perform consistently in those respects throughout their lifecycle."
+
+[[clauses]]
+id = "art15.2"
+ref = "Article 15(2)"
+title = "Accuracy, robustness and cybersecurity"
+text = "2. To address the technical aspects of how to measure the appropriate levels of accuracy and robustness set out in paragraph 1 and any other relevant performance metrics, the Commission shall, in cooperation with relevant stakeholders and organisations such as metrology and benchmarking authorities, encourage, as appropriate, the development of benchmarks and measurement methodologies."
+
+[[clauses]]
+id = "art15.3"
+ref = "Article 15(3)"
+title = "Accuracy, robustness and cybersecurity"
+text = "3. The levels of accuracy and the relevant accuracy metrics of high-risk AI systems shall be declared in the accompanying instructions of use."
+
+[[clauses]]
+id = "art15.4"
+ref = "Article 15(4)"
+title = "Accuracy, robustness and cybersecurity"
+text = "4. High-risk AI systems shall be as resilient as possible regarding errors, faults or inconsistencies that may occur within the system or the environment in which the system operates, in particular due to their interaction with natural persons or other systems. Technical and organisational measures shall be taken in this regard. The robustness of high-risk AI systems may be achieved through technical redundancy solutions, which may include backup or fail-safe plans. High-risk AI systems that continue to learn after being placed on the market or put into service shall be developed in such a way as to eliminate or reduce as far as possible the risk of possibly biased outputs influencing input for future operations (feedback loops), and as to ensure that any such feedback loops are duly addressed with appropriate mitigation measures."
+
+[[clauses]]
+id = "art15.5"
+ref = "Article 15(5)"
+title = "Accuracy, robustness and cybersecurity"
+text = "5. High-risk AI systems shall be resilient against attempts by unauthorised third parties to alter their use, outputs or performance by exploiting system vulnerabilities. The technical solutions aiming to ensure the cybersecurity of high-risk AI systems shall be appropriate to the relevant circumstances and the risks. The technical solutions to address AI specific vulnerabilities shall include, where appropriate, measures to prevent, detect, respond to, resolve and control for attacks trying to manipulate the training data set (data poisoning), or pre-trained components used in training (model poisoning), inputs designed to cause the AI model to make a mistake (adversarial examples or model evasion), confidentiality attacks or model flaws."
+
+[[clauses]]
+id = "art72"
+ref = "Article 72"
+title = "Post-market monitoring by providers and post-market monitoring plan for high-risk AI systems"
+
+[[clauses]]
+id = "art72.1"
+ref = "Article 72(1)"
+title = "Post-market monitoring by providers and post-market monitoring plan for high-risk AI systems"
+text = "1. Providers shall establish and document a post-market monitoring system in a manner that is proportionate to the nature of the AI technologies and the risks of the high-risk AI system."
+
+[[clauses]]
+id = "art72.2"
+ref = "Article 72(2)"
+title = "Post-market monitoring by providers and post-market monitoring plan for high-risk AI systems"
+text = "2. The post-market monitoring system shall actively and systematically collect, document and analyse relevant data which may be provided by deployers or which may be collected through other sources on the performance of high-risk AI systems throughout their lifetime, and which allow the provider to evaluate the continuous compliance of AI systems with the requirements set out in Chapter III, Section 2. Where relevant, post-market monitoring shall include an analysis of the interaction with other AI systems. This obligation shall not cover sensitive operational data of deployers which are law-enforcement authorities."
+
+[[clauses]]
+id = "art72.3"
+ref = "Article 72(3)"
+title = "Post-market monitoring by providers and post-market monitoring plan for high-risk AI systems"
+text = "3. The post-market monitoring system shall be based on a post-market monitoring plan. The post-market monitoring plan shall be part of the technical documentation referred to in Annex IV. The Commission, taking utmost account of the opinion of the Board, shall adopt guidance, including a template, on the post-market monitoring plan by 2 September 2027."
+
+[[clauses]]
+id = "art72.4"
+ref = "Article 72(4)"
+title = "Post-market monitoring by providers and post-market monitoring plan for high-risk AI systems"
+text = "4. For high-risk AI systems covered by the Union harmonisation legislation listed in Section A of Annex I, where a post-market monitoring system and plan are already established under that legislation, in order to ensure consistency, avoid duplications and minimise additional burdens, providers shall have a choice of integrating, as appropriate, the necessary elements described in paragraphs 1, 2 and 3 using the template referred in paragraph 3 into systems and plans already existing under that legislation, provided that it achieves an equivalent level of protection. The first subparagraph of this paragraph shall also apply to high-risk AI systems referred to in point 5 of Annex III placed on the market or put into service by financial institutions that are subject to requirements under Union financial services law regarding their internal governance, arrangements or processes."
+
+[[clauses]]
+id = "annex4"
+ref = "Annex IV"
+title = "Technical documentation referred to in Article 11(1)"
+
+[[clauses]]
+id = "annex4.1"
+ref = "Annex IV, point 1"
+title = "Technical documentation referred to in Article 11(1)"
+text = "1. A general description of the AI system including: (a) its intended purpose, the name of the provider and the version of the system reflecting its relation to previous versions; (b) how the AI system interacts with, or can be used to interact with, hardware or software, including with other AI systems, that are not part of the AI system itself, where applicable; (c) the versions of relevant software or firmware, and any requirements related to version updates; (d) the description of all the forms in which the AI system is placed on the market or put into service, such as software packages embedded into hardware, downloads, or APIs; (e) the description of the hardware on which the AI system is intended to run; (f) where the AI system is a component of products, photographs or illustrations showing external features, the marking and internal layout of those products; (g) a basic description of the user-interface provided to the deployer; (h) instructions for use for the deployer, and a basic description of the user-interface provided to the deployer, where applicable;"
+
+[[clauses]]
+id = "annex4.2"
+ref = "Annex IV, point 2"
+title = "Technical documentation referred to in Article 11(1)"
+text = "2. A detailed description of the elements of the AI system and of the process for its development, including: (a) the methods and steps performed for the development of the AI system, including, where relevant, recourse to pre-trained systems or tools provided by third parties and how those were used, integrated or modified by the provider; (b) the design specifications of the system, namely the general logic of the AI system and of the algorithms; the key design choices including the rationale and assumptions made, including with regard to persons or groups of persons in respect of who, the system is intended to be used; the main classification choices; what the system is designed to optimise for, and the relevance of the different parameters; the description of the expected output and output quality of the system; the decisions about any possible trade-off made regarding the technical solutions adopted to comply with the requirements set out in Chapter III, Section 2; (c) the description of the system architecture explaining how software components build on or feed into each other and integrate into the overall processing; the computational resources used to develop, train, test and validate the AI system; (d) where relevant, the data requirements in terms of datasheets describing the training methodologies and techniques and the training data sets used, including a general description of these data sets, information about their provenance, scope and main characteristics; how the data was obtained and selected; labelling procedures (e.g. for supervised learning), data cleaning methodologies (e.g. outliers detection); (e) assessment of the human oversight measures needed in accordance with Article 14, including an assessment of the technical measures needed to facilitate the interpretation of the outputs of AI systems by the deployers, in accordance with Article 13(3), point (d); (f) where applicable, a detailed description of pre-determined changes to the AI system and its performance, together with all the relevant information related to the technical solutions adopted to ensure continuous compliance of the AI system with the relevant requirements set out in Chapter III, Section 2; (g) the validation and testing procedures used, including information about the validation and testing data used and their main characteristics; metrics used to measure accuracy, robustness and compliance with other relevant requirements set out in Chapter III, Section 2, as well as potentially discriminatory impacts; test logs and all test reports dated and signed by the responsible persons, including with regard to pre-determined changes as referred to under point (f); (h) cybersecurity measures put in place;"
+
+[[clauses]]
+id = "annex4.3"
+ref = "Annex IV, point 3"
+title = "Technical documentation referred to in Article 11(1)"
+text = "3. Detailed information about the monitoring, functioning and control of the AI system, in particular with regard to: its capabilities and limitations in performance, including the degrees of accuracy for specific persons or groups of persons on which the system is intended to be used and the overall expected level of accuracy in relation to its intended purpose; the foreseeable unintended outcomes and sources of risks to health and safety, fundamental rights and discrimination in view of the intended purpose of the AI system; the human oversight measures needed in accordance with Article 14, including the technical measures put in place to facilitate the interpretation of the outputs of AI systems by the deployers; specifications on input data, as appropriate;"
+
+[[clauses]]
+id = "annex4.4"
+ref = "Annex IV, point 4"
+title = "Technical documentation referred to in Article 11(1)"
+text = "4. A description of the appropriateness of the performance metrics for the specific AI system;"
+
+[[clauses]]
+id = "annex4.5"
+ref = "Annex IV, point 5"
+title = "Technical documentation referred to in Article 11(1)"
+text = "5. A detailed description of the risk management system in accordance with Article 9;"
+
+[[clauses]]
+id = "annex4.6"
+ref = "Annex IV, point 6"
+title = "Technical documentation referred to in Article 11(1)"
+text = "6. A description of relevant changes made by the provider to the system through its lifecycle;"
+
+[[clauses]]
+id = "annex4.7"
+ref = "Annex IV, point 7"
+title = "Technical documentation referred to in Article 11(1)"
+text = "7. A list of the harmonised standards applied in full or in part the references of which have been published in the Official Journal of the European Union; where no such harmonised standards have been applied, a detailed description of the solutions adopted to meet the requirements set out in Chapter III, Section 2, including a list of other relevant standards and technical specifications applied;"
+
+[[clauses]]
+id = "annex4.8"
+ref = "Annex IV, point 8"
+title = "Technical documentation referred to in Article 11(1)"
+text = "8. A copy of the EU declaration of conformity referred to in Article 47;"
+
+[[clauses]]
+id = "annex4.9"
+ref = "Annex IV, point 9"
+title = "Technical documentation referred to in Article 11(1)"
+text = "9. A detailed description of the system in place to evaluate the AI system performance in the post-market phase in accordance with Article 72, including the post-market monitoring plan referred to in Article 72(3)."
