@@ -31,11 +31,18 @@ class ResultsWriter:
 
     def write(self, path: str | Path) -> Path:
         path = Path(path)
-        path.write_text(json.dumps({
-            "schema": RESULTS_SCHEMA,
-            "release": self.release,
-            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "commit": self.commit,
-            "results": self.results,
-        }, indent=2) + "\n", encoding="utf-8")
+        path.write_text(
+            json.dumps(
+                {
+                    "schema": RESULTS_SCHEMA,
+                    "release": self.release,
+                    "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "commit": self.commit,
+                    "results": self.results,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         return path

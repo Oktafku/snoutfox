@@ -34,8 +34,9 @@ def _load(args: argparse.Namespace):
         return None
     problems = cross_check(reqs, results, packs)
     known = {r.id for r in reqs}
-    problems += sorted({f"test {t.name} names unknown requirement {i}"
-                        for t in tests for i in t.requirements if i not in known})
+    problems += sorted(
+        {f"test {t.name} names unknown requirement {i}" for t in tests for i in t.requirements if i not in known}
+    )
     if problems:
         print("invalid: files do not agree", file=sys.stderr)
         for p in problems:
@@ -50,8 +51,7 @@ def _validate(args: argparse.Namespace) -> int:
         return 2
     reqs, results, packs, tests = loaded
     n_res = len(results.results) if results else 0
-    print(f"ok: {len(reqs)} requirements, {n_res} results, {len(tests)} tests, "
-          f"{len(packs)} clause pack(s)")
+    print(f"ok: {len(reqs)} requirements, {n_res} results, {len(tests)} tests, {len(packs)} clause pack(s)")
     return 0
 
 

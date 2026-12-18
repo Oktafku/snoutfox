@@ -13,9 +13,19 @@ spec.loader.exec_module(conv)
 
 
 def check(results, out, previous=None):
-    args = ["check", "--requirements", str(TEL / "requirements.csv"), "--results", str(results),
-            "--junit", str(REAL / "junit.xml"), "--pack", str(ROOT / "packs/example-ai-act.toml"),
-            "--report-dir", str(out)]
+    args = [
+        "check",
+        "--requirements",
+        str(TEL / "requirements.csv"),
+        "--results",
+        str(results),
+        "--junit",
+        str(REAL / "junit.xml"),
+        "--pack",
+        str(ROOT / "packs/example-ai-act.toml"),
+        "--report-dir",
+        str(out),
+    ]
     return main(args + (["--previous", str(previous)] if previous else []))
 
 
@@ -31,8 +41,7 @@ def test_clean_run_passes_then_fault_shows_the_regression(tmp_path):
     assert check(REAL / "results-clean.json", tmp_path) == 0
     clean = json.loads((tmp_path / "evidence-2017-11-08_2017-11-14.json").read_text())
     assert clean["summary"]["fail"] == 0
-    code = check(REAL / "results-speed-mph.json", tmp_path,
-                 previous=tmp_path / "evidence-2017-11-08_2017-11-14.json")
+    code = check(REAL / "results-speed-mph.json", tmp_path, previous=tmp_path / "evidence-2017-11-08_2017-11-14.json")
     assert code == 1
     rep = json.loads((tmp_path / "evidence-2017-11-08_2017-11-14-fault-speed-mph.json").read_text())
     assert rep["gaps"] == ["REQ-MON-02"]

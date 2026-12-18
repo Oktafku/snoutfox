@@ -38,7 +38,11 @@ src = "examples/ml-component/evaluate.py"
 w.add("EST-01", "mae_holdout", mae(y, predict(holdout)), source=src)
 label, value = worst_slice(y, predict(holdout), [condition(x) for x in holdout], mae, higher_is_better=False)
 w.add("EST-02", "mae_worst_slice", value, source=f"{src} (worst slice: {label})")
-w.add("EST-03", "mae_drop_gain_5pct",
-      robustness_drop(predict, holdout, y, lambda x: x * 1.05, mae, higher_is_better=False), source=src)
+w.add(
+    "EST-03",
+    "mae_drop_gain_5pct",
+    robustness_drop(predict, holdout, y, lambda x: x * 1.05, mae, higher_is_better=False),
+    source=src,
+)
 w.add("EST-04", "input_psi", psi(train, field), source=src)
 print(f"wrote {w.write(Path(__file__).parent / 'results.json')}")
