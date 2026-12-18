@@ -63,7 +63,7 @@ TOML file. Both packs are drafts and informative only.
 ## In CI (GitHub Actions)
 
 ```yaml
-- uses: Oktafku/snoutfox@v0.1.0
+- uses: Oktafku/snoutfox@v0.1.1
   with:
     requirements: requirements.csv
     results: results.json        # optional: measured values
