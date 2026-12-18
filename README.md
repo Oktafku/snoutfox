@@ -40,7 +40,7 @@ flowchart LR
    (e.g. "p99 latency <= 100 ms, because the control loop runs at 100 ms"). A *test-verified* requirement has none
    and passes when its linked tests pass. The report flags those as having no acceptance criterion.
 2. **Tests** link to requirements with `@pytest.mark.req("REQ-1")`, or by putting the ID in the test name for other
-   runners.
+   runners (case and `-`/`_` ignored, so a Rust test module `req_1` works).
 3. **Measured values** come from your own evaluation code. Helpers in `snoutfox.checks` cover the usual ML
    ones (metric per data slice and the worst slice, robustness under a declared perturbation, PSI drift), and
    `ResultsWriter` writes the results file. The engine only judges the numbers.
