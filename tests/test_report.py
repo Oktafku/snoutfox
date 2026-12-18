@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 from snoutfox.cli import main
@@ -138,19 +139,27 @@ def test_html_report_is_self_contained(tmp_path):
     run(tmp_path, 130, "1.1.0", previous=tmp_path / "out/evidence-1.0.0.json")
     html = (tmp_path / "out/evidence-1.1.0.html").read_text()
     for part in (
-        "<h1>Evidence report: 1.1.0</h1>",
+        "<title>Evidence report: 1.1.0</title>",
+        "Release 1.1.0",
+        "open gap",
         "Gaps, highest risk first",
-        "Changes since 1.0.0",
+        'Changes since <span class="v">1.0.0</span>',
         "All requirements",
         "Clause coverage",
         "not legal advice",
         "Provenance",
         "bundled:example-ai-act",
-        "prefers-color-scheme: dark",
+        "prefers-color-scheme:dark",
+        'id="theme-dark"',
         "@media print",
+        "Snoutfox, powered by",
     ):
         assert part in html, part
-    assert "<script" not in html and "http" not in html and "<link" not in html
+    # nothing is fetched: no scripts, stylesheets, images, frames, fonts or CSS imports
+    for fetch in ("<script", "<link", "<img", "<iframe", "src=", "url(", "@import"):
+        assert fetch not in html, fetch
+    bar = html.split('<div class="sbar">', 1)[1].split("</div>", 1)[0]
+    assert re.findall(r'class="(\w+)"', bar) == ["untested", "fail", "fail"]  # fails at the right end
 
 
 def test_html_escapes_input_text(tmp_path):
