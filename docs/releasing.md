@@ -35,6 +35,9 @@ the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. 
    creates the GitHub release with generated notes.
 4. Check: `pip install snoutfox==0.1.0` in a fresh environment, then `snoutfox validate --requirements <file> --pack cra`.
 
+You can also create the tag from the GitHub web page (Releases → Draft a new release → new tag on publish, target
+`main`). The workflow then adds the built files to that release instead of creating one.
+
 A published version can't be replaced on PyPI. If something is wrong, fix it and release the next patch version.
 
 ## Optional: GitHub Marketplace
