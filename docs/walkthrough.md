@@ -10,8 +10,8 @@ Dataset. Clause mappings are informative, not legal advice.
 | 0-1 | The problem | A technical file must contain test reports (CRA Annex VII point 6; AI Act Annex IV point 2(g) asks for test logs and reports dated and signed by the responsible persons). The engine dates and traces evidence; it does not sign it. Teams have requirements in one tool and results in CI, and stitch them by hand |
 | 1-3 | Requirements | `examples/telemetry/requirements.csv` |
 | 3-4 | Tests and results | a test with `@pytest.mark.req`, `examples/telemetry/real/results-clean.json` |
-| 4-5 | Clean run | `evidence check`, exit 0 |
-| 5-8 | Fault run and report | `evidence check --previous`, exit 1, the Markdown report |
+| 4-5 | Clean run | `snoutfox check`, exit 0 |
+| 5-8 | Fault run and report | `snoutfox check --previous`, exit 1, the Markdown report |
 | 8-10 | Questions | see the end of this page |
 
 ## 1-3 min: requirements
@@ -36,7 +36,7 @@ Two kinds of evidence feed the judge:
 ## 4-5 min: clean run
 
 ```bash
-uv run evidence check --requirements examples/telemetry/requirements.csv \
+uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml \
   --pack packs/ai-act.toml --pack packs/cra.toml --report-dir reports
 # 11 pass, 0 fail, 0 no result, 0 untested   (exit 0: a CI gate passes)
@@ -47,7 +47,7 @@ uv run evidence check --requirements examples/telemetry/requirements.csv \
 The same week after a simulated logger update: about half the fleet reports speed in mph.
 
 ```bash
-uv run evidence check --requirements examples/telemetry/requirements.csv \
+uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-speed-mph.json --junit examples/telemetry/real/junit.xml \
   --pack packs/ai-act.toml --pack packs/cra.toml --report-dir reports \
   --previous reports/evidence-2017-11-08_2017-11-14.json

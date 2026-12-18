@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from evidence_engine.cli import main
-from evidence_engine.formats import FormatError, load_mapping, load_requirements, load_results
-from evidence_engine.judge import FAIL, NO_RESULT, PASS, UNTESTED, judge, ranked_gaps
-from evidence_engine.junit import load_junit
+from snoutfox.cli import main
+from snoutfox.formats import FormatError, load_mapping, load_requirements, load_results
+from snoutfox.judge import FAIL, NO_RESULT, PASS, UNTESTED, judge, ranked_gaps
+from snoutfox.junit import load_junit
 
 ROOT = Path(__file__).resolve().parents[1]
 RM = ROOT / "examples/rm-export"

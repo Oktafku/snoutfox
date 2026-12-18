@@ -1,4 +1,4 @@
-"""Convert a vehicle-telemetry-evidence report (JSON) into a results file for `evidence check`.
+"""Convert a vehicle-telemetry-evidence report (JSON) into a results file for `snoutfox check`.
 
 The telemetry repo measures each requirement on real VED data; this keeps its measured values, commit and data
 window, and leaves the judging to the engine.
@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from evidence_engine.results import ResultsWriter
+from snoutfox.results import ResultsWriter
 
 
 def convert(report_path: Path, out_path: Path) -> Path:

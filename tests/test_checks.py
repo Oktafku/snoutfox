@@ -4,9 +4,9 @@ import random
 
 import pytest
 
-from evidence_engine.checks import accuracy, mae, per_slice, psi, robustness_drop, worst_slice
-from evidence_engine.formats import load_results
-from evidence_engine.results import ResultsWriter
+from snoutfox.checks import accuracy, mae, per_slice, psi, robustness_drop, worst_slice
+from snoutfox.formats import load_results
+from snoutfox.results import ResultsWriter
 
 
 def test_basic_metrics():

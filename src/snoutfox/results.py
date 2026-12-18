@@ -11,7 +11,7 @@ from .formats import RESULTS_SCHEMA
 
 
 class ResultsWriter:
-    """Collect measured values for one run, then write them for `evidence check --results`.
+    """Collect measured values for one run, then write them for `snoutfox check --results`.
 
     >>> w = ResultsWriter(release="1.4.0", commit="9e6b0f6")
     >>> w.add("REQ-ML-01", "mae_holdout", 4.5, source="eval/holdout.py")

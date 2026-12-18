@@ -2,7 +2,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from evidence_engine.cli import main
+from snoutfox.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
 TEL = ROOT / "examples/telemetry"

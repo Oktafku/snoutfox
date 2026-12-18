@@ -1,7 +1,7 @@
 # Component design
 
 How the engine is built. Users start with the README; this page is for contributors. `tests/test_docs.py` fails if a
-module in `src/evidence_engine/` is missing from the table below, so the page can't silently fall behind the code.
+module in `src/snoutfox/` is missing from the table below, so the page can't silently fall behind the code.
 
 ## Components
 
@@ -44,7 +44,7 @@ flowchart LR
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
 | `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/0` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
-| `cli` | `evidence validate` and `evidence check` (with `--report-dir`, `--previous`); exit codes for CI | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
+| `cli` | `snoutfox validate` and `snoutfox check` (with `--report-dir`, `--previous`); exit codes for CI | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
 
 ## Rules the judge applies
 

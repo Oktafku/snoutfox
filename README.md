@@ -1,4 +1,10 @@
-# evidence-engine (working name)
+<p align="center">
+  <img src="docs/assets/snoutfox-mark.svg" width="120" alt="Snoutfox mark: a geometric fox inside a highlighted grid cell">
+</p>
+
+<h1 align="center">Snoutfox</h1>
+
+<p align="center"><b>Requirement-traced test evidence.</b> Powered by Bug Zapper.</p>
 
 **Proof of concept. Not for production use. The clause packs are drafts: informative, not legal advice.**
 
@@ -18,7 +24,7 @@ flowchart LR
     B["Your test run<br/>(JUnit XML from pytest<br/>or any runner)"] --> E
     C["Measured values<br/>(accuracy, drift, latency...<br/>as results JSON)"] --> E
     D["Clause pack<br/>(AI Act, CRA...)"] --> E
-    E{{"evidence check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
+    E{{"snoutfox check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
     E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
     E --> H["Exit code for CI:<br/>0 clean, 1 gaps, 2 bad input"]
     E --> R["Dated report (Markdown + JSON):<br/>clause coverage, input hashes,<br/>changes since the last release"]
@@ -30,10 +36,10 @@ flowchart LR
    and passes when its linked tests pass. The report flags those as having no acceptance criterion.
 2. **Tests** link to requirements with `@pytest.mark.req("REQ-1")`, or by putting the ID in the test name for other
    runners.
-3. **Measured values** come from your own evaluation code. Helpers in `evidence_engine.checks` cover the usual ML
+3. **Measured values** come from your own evaluation code. Helpers in `snoutfox.checks` cover the usual ML
    ones (metric per data slice and the worst slice, robustness under a declared perturbation, PSI drift), and
    `ResultsWriter` writes the results file. The engine only judges the numbers.
-4. **`evidence check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
+4. **`snoutfox check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
 5. **The report** (`--report-dir`) is the evidence record for the release: every requirement with its criterion,
    reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
    with `--previous` to list what changed.
@@ -45,11 +51,11 @@ uv sync                 # or: pip install -e . (then install pytest yourself)
 uv run pytest -q
 
 # Check the input files only
-uv run evidence validate --requirements examples/telemetry/requirements.csv \
+uv run snoutfox validate --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/results.json --pack packs/example-ai-act.toml
 
 # Judge a requirements-tool export with a column mapping
-uv run evidence check --requirements examples/rm-export/requirements-export.csv \
+uv run snoutfox check --requirements examples/rm-export/requirements-export.csv \
   --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json \
   --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml \
   --report-dir reports
@@ -62,7 +68,7 @@ A worked ML example, from evaluation code to a failing drift requirement:
 
 ```bash
 uv run python examples/ml-component/evaluate.py
-uv run evidence check --requirements examples/ml-component/requirements.csv \
+uv run snoutfox check --requirements examples/ml-component/requirements.csv \
   --results examples/ml-component/results.json --pack packs/example-ai-act.toml
 # 3 pass, 1 fail ... EST-04: 1.58461 is not <= 0.2  (field inputs drifted)
 ```
@@ -83,12 +89,12 @@ Gaps, highest risk first:
 
 | Milestone | What | State |
 |---|---|---|
-| 1 | File formats v0, loaders, `evidence validate`, CI | done |
-| 2 | `evidence check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
+| 1 | File formats v0, loaders, `snoutfox validate`, CI | done |
+| 2 | `snoutfox check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
 | 3 | Report (Markdown + JSON) with provenance, diff between releases | done |
 | 4 | Check helpers: metric per data slice, robustness, drift; results writer | done |
 | 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text; AI Act entries include the Regulation (EU) 2026/1744 changes, applied by hand) |
-| 6 | Demo, legal review, decision on open source | demo on real telemetry done; open-source decision pending |
+| 6 | Demo, legal review, decision on open source | done: demo on real telemetry, Apache-2.0 |
 
 ## Docs
 

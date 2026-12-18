@@ -1,4 +1,4 @@
-"""Command line: `evidence validate` checks the input files, `evidence check` judges them and writes the report."""
+"""Command line: `snoutfox validate` checks the input files, `snoutfox check` judges them and writes the report."""
 
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="evidence")
+    parser = argparse.ArgumentParser(prog="snoutfox")
     sub = parser.add_subparsers(dest="command", required=True)
     for name, func, help_text in (
         ("validate", _validate, "check the input files against the formats"),

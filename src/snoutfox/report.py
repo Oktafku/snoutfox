@@ -22,7 +22,7 @@ def _sha256(path: Path) -> str:
 
 def _tool_version() -> str:
     try:
-        return version("evidence-engine")
+        return version("snoutfox")
     except PackageNotFoundError:
         return "unknown"
 
@@ -31,7 +31,7 @@ def build_report(verdicts: list[Verdict], results: Results | None, packs: list[P
                  inputs: list[tuple[str, Path]], previous: dict | None = None) -> dict:
     report = {
         "schema": REPORT_SCHEMA,
-        "tool": {"name": "evidence-engine", "version": _tool_version()},
+        "tool": {"name": "snoutfox", "version": _tool_version()},
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "release": results.release if results else "unversioned",
         "results_generated_at": results.generated_at if results else None,

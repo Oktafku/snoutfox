@@ -2,15 +2,15 @@
 
 Synthetic data with a fixed seed, so the numbers are reproducible. Not a real component.
 Run:  uv run python examples/ml-component/evaluate.py
-Then: uv run evidence check --requirements examples/ml-component/requirements.csv \
+Then: uv run snoutfox check --requirements examples/ml-component/requirements.csv \
         --results examples/ml-component/results.json --pack packs/example-ai-act.toml
 """
 
 import random
 from pathlib import Path
 
-from evidence_engine.checks import mae, psi, robustness_drop, worst_slice
-from evidence_engine.results import ResultsWriter
+from snoutfox.checks import mae, psi, robustness_drop, worst_slice
+from snoutfox.results import ResultsWriter
 
 rng = random.Random(7)
 

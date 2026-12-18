@@ -93,7 +93,7 @@ Standard JUnit XML from any runner. A test case links to requirements through `<
 (the pytest plugin writes this for `@pytest.mark.req("ID")`), or, if it has no such property, through a known
 requirement ID in its class or test name. Failure and error count as failed, skipped as not run.
 
-## 6. Report (output of `evidence check --report-dir DIR`)
+## 6. Report (output of `snoutfox check --report-dir DIR`)
 
 `evidence-<release>.json` (schema `evidence-report/0`) and `evidence-<release>.md` with the same content. JSON keys:
 `tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
@@ -104,7 +104,7 @@ Markdown adds "Requirements by component": a Mermaid diagram (one box per compon
 it) and the same data as a table. It helps with the architecture parts of a technical file (CRA Annex VII point 2(a),
 AI Act Annex IV point 2) but is not an architecture description: it shows only what the requirements name.
 
-## Cross-checks (`evidence validate` and `evidence check`)
+## Cross-checks (`snoutfox validate` and `snoutfox check`)
 
 - every result points to a known requirement and the same metric;
 - results exist only for requirements with a metric, at most one per requirement per run;

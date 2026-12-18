@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from evidence_engine.cli import main
-from evidence_engine.formats import (
+from snoutfox.cli import main
+from snoutfox.formats import (
     FormatError,
     cross_check,
     load_pack,
@@ -97,7 +97,7 @@ def test_cli_validate(capsys, tmp_path):
 
 
 def test_shipped_packs_load():
-    from evidence_engine.formats import load_pack
+    from snoutfox.formats import load_pack
     root = Path(__file__).resolve().parents[1] / "packs"
     aia, cra = load_pack(root / "ai-act.toml"), load_pack(root / "cra.toml")
     assert {"aia:art15", "aia:art15.4", "aia:art9.8", "aia:annex4.2"} <= aia.clause_ids()

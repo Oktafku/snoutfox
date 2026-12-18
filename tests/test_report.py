@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from evidence_engine.cli import main
-from evidence_engine.report import REPORT_SCHEMA, diff
+from snoutfox.cli import main
+from snoutfox.report import REPORT_SCHEMA, diff
 
 ROOT = Path(__file__).resolve().parents[1]
 RM = ROOT / "examples/rm-export"

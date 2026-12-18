@@ -9,7 +9,7 @@ traces and reports.
 | File | What it is |
 |---|---|
 | `requirements.csv` | The 11 telemetry requirements, with an AI Act article mapping in `clauses` (example pack, titles only) and the system part each one covers in `component` |
-| `results.json`, `junit.xml` | Small illustrative inputs used by `evidence validate` |
+| `results.json`, `junit.xml` | Small illustrative inputs used by `snoutfox validate` |
 | `real/telemetry-report-*.json` | Real reports from the telemetry repo at commit `15847ea`: reference week 2017-11-01..07, current week 2017-11-08..14 |
 | `real/results-*.json` | The same reports converted with `from_telemetry_report.py` |
 | `real/junit.xml` | The telemetry repo's own pytest run with this engine's plugin: 22 passed. The 2 Great Expectations contract tests error because that run did not build their Spark input file; they link to no requirement, so the engine ignores them. Edited for publication: hostname and timestamp removed, and the two error tracebacks (local paths) replaced by a one-line message |
@@ -18,14 +18,14 @@ traces and reports.
 
 ```bash
 # 1. A clean week: every requirement passes
-uv run evidence check --requirements examples/telemetry/requirements.csv \
+uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml \
   --pack packs/example-ai-act.toml --report-dir reports
 # 11 pass, 0 fail, 0 no result, 0 untested   (exit 0)
 
 # 2. The same week after a simulated logger update: about half the fleet reports speed
 #    in mph instead of km/h. Compared against the clean report
-uv run evidence check --requirements examples/telemetry/requirements.csv \
+uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-speed-mph.json --junit examples/telemetry/real/junit.xml \
   --pack packs/example-ai-act.toml --report-dir reports \
   --previous reports/evidence-2017-11-08_2017-11-14.json
