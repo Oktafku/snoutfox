@@ -46,7 +46,7 @@ flowchart LR
    `ResultsWriter` writes the results file. The engine only judges the numbers.
 4. **`snoutfox check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
 5. **The report** (`--report-dir`) is the evidence record for the release, written as JSON, Markdown and a
-   self-contained HTML page (light and dark, prints to PDF): every requirement with its criterion,
+   self-contained HTML page (light and dark with a switch, prints to PDF): every requirement with its criterion,
    reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
    with `--previous` to list what changed.
 

@@ -102,8 +102,8 @@ a Rust or Go test named `req_1::works`; the ID must stand as a whole word (`req_
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 
 `evidence-<release>.json` (schema `evidence-report/0`), plus `evidence-<release>.md` and `evidence-<release>.html`
-with the same content. The HTML file is self-contained (inline CSS, no JavaScript, no external fonts), follows the
-reader's light or dark setting and prints to PDF on A4 landscape. JSON keys:
+with the same content. The HTML file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows
+the reader's light or dark setting, has an Auto / Light / Dark switch and prints light on A4. JSON keys:
 `tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
 `requirements` (criterion, reason, value, tests passed/failed, risk, status, reason, components), `gaps` (IDs, highest risk first),
 `clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status

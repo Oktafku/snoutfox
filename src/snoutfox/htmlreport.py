@@ -1,56 +1,104 @@
-"""HTML rendering of the evidence report: one self-contained page, no JavaScript, no external files."""
+"""HTML rendering of the evidence report: one self-contained page, no JavaScript, nothing loaded from outside."""
 
 from __future__ import annotations
 
 from html import escape
+from pathlib import Path
 
 from .judge import GAPS
 
-CSS = """
-:root { --ink: #0e1a2b; --paper: #f7f9fc; --line: #d5dbe5; --muted: #5a6577; --accent: #5b4bff;
-  --pass: #1e7e34; --fail: #c62828; --noresult: #b26a00; --untested: #6b7280; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) {
-  :root { --ink: #e8edf5; --paper: #0e1a2b; --line: #2c3a50; --muted: #9aa6b8; --accent: #9d93ff;
-    --pass: #5cc47a; --fail: #ff7a7a; --noresult: #f0b440; --untested: #9aa6b8; }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.45;
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 72rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
-h2 { font-size: 1.15rem; margin: 2.25rem 0 .75rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
-p { margin: .4rem 0; }
-.meta, .note { color: var(--muted); font-size: .9rem; }
-code, .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .85em; }
-.bar { display: flex; height: .9rem; border: 1px solid var(--line); margin: 1rem 0 .5rem; }
-.bar span { display: block; }
-.counts { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0; padding: 0; list-style: none; }
-.counts b { font-size: 1.3rem; margin-right: .3rem; }
-.s { white-space: nowrap; font-weight: 600; }
-.s::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .35rem;
-  background: currentColor; }
-.pass { color: var(--pass); } .fail { color: var(--fail); }
-.noresult { color: var(--noresult); } .untested { color: var(--untested); }
-.bar .pass { background: var(--pass); } .bar .fail { background: var(--fail); }
-.bar .noresult { background: var(--noresult); } .bar .untested { background: var(--untested); }
-.table { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-th, td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-bottom: 1px solid var(--line); }
-th { font-weight: 600; color: var(--muted); }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-.hash { word-break: break-all; }
-footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
-@page { size: A4 landscape; margin: 12mm; }
-@media print {
-  :root { --ink: #000; --paper: #fff; --line: #bbb; --muted: #444; --pass: #1e7e34; --fail: #c62828;
-    --noresult: #b26a00; --untested: #6b7280; color-scheme: light; }
-  body { font-size: 10pt; } main { max-width: none; padding: 0; }
-  .bar, .s::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  h2 { break-after: avoid; } tr { break-inside: avoid; } thead { display: table-header-group; }
-  .table { overflow: visible; } tbody tr:hover { background: none; }
-}
+ASSETS = Path(__file__).parent / "assets"
+STATUS_ORDER = ("pass", "untested", "no result", "fail")  # order in the status bar: fails at the right end
+
+LIGHT = "--paper:#F7F9FC;--ink:#0E1A2B;--mut:#5A6577;--rule:#D9DFE8;--acc:#5B4BFF;--mark:#5B4BFF;--pass:#2E8B57;"
+LIGHT += "--fail:#C62828;--nr:#B26A00;--ut:#6B7280;color-scheme:light"
+DARK = "--paper:#0B1422;--ink:#EEF2F8;--mut:#93A0B4;--rule:#22324A;--acc:#A69DFF;--mark:#C8F03C;--pass:#4FB878;"
+DARK += "--fail:#FF7A7A;--nr:#F0B440;--ut:#93A0B4;color-scheme:dark"
+
+# Theme: follows the reader's system setting; the Auto / Light / Dark switch overrides it with CSS only (:has).
+CSS = f"""
+:root{{{LIGHT}}}
+@media (prefers-color-scheme:dark){{:root:not(:has(#theme-light:checked)){{{DARK}}}}}
+:root:has(#theme-dark:checked){{{DARK}}}
+*{{box-sizing:border-box}}
+body{{margin:0;background:var(--paper);color:var(--ink);
+  font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}}
+code,.mono,.lbl{{font-family:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}}
+.lbl{{font-size:11px;letter-spacing:.04em;color:var(--mut);text-transform:uppercase}}
+.page{{max-width:1080px;margin:0 auto;padding:44px 32px 72px;display:grid;grid-template-columns:minmax(0,1fr) 260px;
+  column-gap:48px}}
+.full{{grid-column:1/-1;min-width:0}}
+.top{{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1.5px solid var(--ink);
+  padding-bottom:14px;margin-bottom:36px}}
+.brand{{display:flex;align-items:center;gap:8px}}.brand svg{{width:28px;height:28px}}
+.brand circle{{fill:var(--ink)}}.brand path{{stroke:var(--mark)}}
+.meta{{text-align:right}}.meta .lbl,.lbl .v{{text-transform:none}}  /* data keeps its case */
+.theme{{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin-top:8px}}
+.theme input{{position:absolute;opacity:0;pointer-events:none}}
+.theme label{{font:11px "JetBrains Mono",ui-monospace,monospace;padding:3px 9px;color:var(--mut);cursor:pointer}}
+.theme input:checked+label{{background:var(--rule);color:var(--ink)}}
+.theme input:focus-visible+label{{outline:2px solid var(--acc)}}
+h1{{font-size:clamp(34px,5vw,58px);line-height:1.04;letter-spacing:-.035em;font-weight:600;margin:0 0 14px}}
+h1 em{{font-style:normal;background:#C8F03C;color:#0E1A2B;padding:0 .12em}}
+.lede{{font-size:18px;color:var(--mut);max-width:34em;margin:0 0 26px}}
+.sbar{{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 12px;background:var(--rule)}}
+.sbar a{{flex:1;background:var(--pass)}}.sbar a:hover{{filter:brightness(1.15)}}
+.sbar .fail,.k.fail i{{background:var(--fail)}}.sbar .noresult,.k.noresult i{{background:var(--nr)}}
+.sbar .untested,.k.untested i{{background:var(--ut)}}.k.pass i{{background:var(--pass)}}
+.legend{{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--mut)}}
+.legend b{{color:var(--ink);font-size:15px;margin-right:4px}}
+.legend i{{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}}
+.side{{font-size:12.5px;color:var(--mut);border-left:1px solid var(--rule);padding-left:16px}}
+.side p{{margin:0 0 16px}}.side b{{color:var(--ink)}}
+h2{{font-size:22px;letter-spacing:-.02em;margin:52px 0 4px;font-weight:600}}
+h2+.lbl{{display:block;margin-bottom:18px}}
+.gap{{display:grid;grid-template-columns:90px minmax(0,1fr);gap:20px;padding:18px 0;border-top:1px solid var(--rule)}}
+.gap .r{{font:600 40px/1 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--acc)}}
+.gap h3{{margin:0;font-size:17px}}.gap p{{margin:4px 0 0;color:var(--mut)}}
+.gap p.mono{{font-size:13px;color:var(--ink)}}
+.s-fail{{color:var(--fail);font-weight:600}}.s-noresult{{color:var(--nr);font-weight:600}}
+.s-untested{{color:var(--ut);font-weight:600}}
+.table{{overflow-x:auto}}
+table{{width:100%;border-collapse:collapse;font-size:13.5px}}
+th{{text-align:left;font:500 11px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.04em;color:var(--mut);
+  text-transform:uppercase;padding:8px 10px 8px 0;border-bottom:1.5px solid var(--ink)}}
+td{{padding:11px 10px 11px 0;border-bottom:1px solid var(--rule);vertical-align:top}}
+td.num,th.num{{text-align:right;font-variant-numeric:tabular-nums}}td.id{{white-space:nowrap}}
+td small{{display:block;color:var(--mut)}}
+tr:target{{background:color-mix(in srgb,var(--acc) 14%,transparent)}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px 24px}}
+.grid b{{font-size:13px}}.grid .sbar{{height:8px;margin:6px 0 4px}}
+.cells{{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}}
+.cells i{{width:12px;height:12px;border-radius:3px;border:1px solid var(--rule)}}
+.cells i.m{{background:var(--ink);border-color:var(--ink)}}.cells i.g{{border:2px solid var(--acc)}}
+.hash{{font-size:11px;word-break:break-all;color:var(--mut)}}
+footer{{grid-column:1/-1;margin-top:56px;padding-top:16px;border-top:1.5px solid var(--ink);display:flex;
+  justify-content:space-between;align-items:center;gap:20px;font-size:12px;color:var(--mut)}}
+.powered{{display:inline-flex;align-items:center;gap:8px;color:var(--mut);text-decoration:none;font-size:11.5px;
+  white-space:nowrap}}.powered svg{{height:28px;width:auto}}
+@media (max-width:860px){{.page{{grid-template-columns:minmax(0,1fr);padding:28px 18px}}
+  .top{{flex-direction:column}}.meta{{text-align:left}}.side{{border-left:0;padding-left:0;margin-top:8px}}
+  .gap{{grid-template-columns:60px minmax(0,1fr)}}table{{font-size:12px}}
+  footer{{flex-direction:column;align-items:flex-start}}}}
+@page{{size:A4;margin:14mm}}
+@media print{{:root,:root:not(:has(#theme-light:checked)),:root:has(#theme-dark:checked){{{LIGHT}}}
+  .page{{padding:0;max-width:none}}.theme{{display:none}}h2{{break-after:avoid}}tr,.gap{{break-inside:avoid}}
+  .sbar,.legend i,.cells i{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  thead{{display:table-header-group}}.table{{overflow:visible}}}}
 """
+
+THEME_SWITCH = (
+    '<div class="theme" role="radiogroup" aria-label="Colour theme">'
+    '<input type="radio" name="theme" id="theme-auto" checked><label for="theme-auto">Auto</label>'
+    '<input type="radio" name="theme" id="theme-light"><label for="theme-light">Light</label>'
+    '<input type="radio" name="theme" id="theme-dark"><label for="theme-dark">Dark</label></div>'
+)
+
+
+def _svg(name: str) -> str:
+    """Inline one of the bundled SVG marks, without its fixed size so CSS can size it."""
+    text = (ASSETS / name).read_text(encoding="utf-8")
+    return text.replace(' width="48" height="48"', "").replace(' width="824" height="240"', "")
 
 
 def _e(value) -> str:
@@ -59,107 +107,179 @@ def _e(value) -> str:
     return escape(f"{value:g}" if isinstance(value, float) else str(value))
 
 
-def _status(status: str) -> str:
-    return f'<span class="s {status.replace(" ", "")}">{escape(status)}</span>'
+def _cls(status: str) -> str:
+    return status.replace(" ", "")
 
 
-def _table(head: list[str], rows: list[list[str]], numeric: set[int] = frozenset()) -> list[str]:
-    """Cells in `rows` are already escaped HTML."""
+def _crit(q: dict) -> str:
+    if not q["metric"]:
+        return "linked tests pass (no acceptance criterion)"
+    return f"{_e(q['metric'])} {_e(q['comparator'])} {_e(q['threshold'])}"
+
+
+def _bar(reqs: list[dict]) -> str:
+    """One slice per requirement, grouped by status; each slice links to its table row."""
+    rank = {s: i for i, s in enumerate(STATUS_ORDER)}
+    slices = "".join(
+        f'<a class="{_cls(q["status"])}" href="#req-{_e(q["id"])}" title="{_e(q["id"])}: {_e(q["status"])}, '
+        f'risk {_e(q["risk"])}" aria-label="{_e(q["id"])} {_e(q["status"])}"></a>'
+        for q in sorted(reqs, key=lambda q: (rank[q["status"]], q["risk"]))
+    )
+    return f'<div class="sbar">{slices}</div>'
+
+
+def _table(head: list[str], rows: list[str], numeric: frozenset[int] = frozenset()) -> str:
     th = "".join(f"<th{' class=num' if i in numeric else ''}>{h}</th>" for i, h in enumerate(head))
-    out = ['<div class="table"><table>', f"<thead><tr>{th}</tr></thead>", "<tbody>"]
-    for row in rows:
-        out.append("<tr>" + "".join(f"<td{' class=num' if i in numeric else ''}>{c}</td>" for i, c in enumerate(row)))
-    return out + ["</tbody></table></div>"]
+    return f'<div class="table"><table><thead><tr>{th}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+
+
+def _short(pack_title: str) -> str:
+    return pack_title.split(",")[0]
+
+
+def _side(r: dict) -> str:
+    parts = []
+    d = r["diff"]
+    if d:
+        lines = [f"<b>{_e(c['id'])}</b> {_e(c['from'])} → {_e(c['to'])}" for c in d["changed"]]
+        lines += [f"<b>{_e(i)}</b> new requirement" for i in d["added"]]
+        lines += [f"<b>{_e(i)}</b> removed" for i in d["removed"]]
+        parts.append(
+            f'<p><span class="lbl">Changes since <span class="v">{_e(d["previous_release"])}</span></span><br>'
+            + ("<br>".join(lines) or "No status changes.")
+            + "</p>"
+        )
+    packs = list(dict.fromkeys((c["pack"], c["pack_status"]) for c in r["clauses"]))
+    if packs:
+        cov = " · ".join(
+            f"{_e(_short(p))} {sum(1 for c in r['clauses'] if c['pack'] == p and c['requirements'])}"
+            f"/{sum(1 for c in r['clauses'] if c['pack'] == p)}"
+            for p, _ in packs
+        )
+        status = ", ".join(sorted({_e(st) for _, st in packs}))
+        parts.append(
+            f'<p><span class="lbl">Clauses mapped</span><br>{cov}<br>Pack status: {status}. '
+            "Informative, not legal advice.</p>"
+        )
+    return "".join(parts)
+
+
+def _gaps(r: dict) -> str:
+    by_id = {q["id"]: q for q in r["requirements"]}
+    changed = {c["id"]: c for c in r["diff"]["changed"]} if r["diff"] else {}
+    out = []
+    for i in r["gaps"]:
+        q, was = by_id[i], changed.get(i)
+        out.append(
+            f'<div class="gap"><div class="r">{_e(q["risk"])}<div class="lbl">risk</div></div><div>'
+            f'<h3>{_e(i)} · <span class="s-{_cls(q["status"])}">{_e(q["status"])}</span></h3>'
+            f"<p>{_e(q['statement'])}</p><p class=mono>{_crit(q)}"
+            + (f" &nbsp; measured <b>{_e(q['value'])}</b>" if q["value"] is not None else "")
+            + (f" &nbsp;·&nbsp; was {_e(was['value_from'])} ({_e(was['from'])})" if was else "")
+            + f"</p><p>{_e(q['reason'])}"
+            + (f". Why this threshold: {_e(q['rationale'])}" if q["rationale"] else "")
+            + "</p></div></div>"
+        )
+    return "".join(out) or "<p>None.</p>"
+
+
+def _components(reqs: list[dict]) -> str:
+    comps = list(dict.fromkeys(c for q in reqs for c in q.get("components", [])))
+    if not comps:
+        return ""
+    cells = []
+    for c in comps:
+        mine = [q for q in reqs if c in q.get("components", [])]
+        ok = sum(q["status"] not in GAPS for q in mine)
+        cells.append(f'<div><b>{_e(c)}</b>{_bar(mine)}<span class="lbl">{ok} of {len(mine)} pass</span></div>')
+    return (
+        '<h2>Requirements by component</h2><span class="lbl">One bar per component</span>'
+        f'<div class="grid">{"".join(cells)}</div>'
+    )
+
+
+def _clauses(clauses: list[dict]) -> str:
+    if not clauses:
+        return ""
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for c in clauses:
+        groups.setdefault((_short(c["pack"]), c["ref"].split("(")[0].split(",")[0].strip()), []).append(c)
+    cells = []
+    for (pack, part), cl in groups.items():
+        marks = []
+        for c in cl:
+            kind = "g" if any(x["status"] in GAPS for x in c["requirements"]) else "m" if c["requirements"] else ""
+            mapped = ", ".join(f"{_e(x['id'])} ({_e(x['status'])})" for x in c["requirements"]) or "none mapped"
+            marks.append(f'<i class="{kind}" title="{_e(c["ref"])}: {mapped}"></i>')
+        cells.append(
+            f'<div><span class="lbl">{_e(pack)}</span><br><b>{_e(part)}</b>'
+            f'<div class="cells">{"".join(marks)}</div></div>'
+        )
+    return (
+        '<h2>Clause coverage</h2><span class="lbl">One cell per clause · filled = mapped · framed = mapped with a gap'
+        " · empty = not mapped · informative mapping, not legal advice</span>"
+        f'<div class="grid">{"".join(cells)}</div>'
+    )
 
 
 def render_html(r: dict) -> str:
-    s = r["summary"]
-    total = sum(s.values()) or 1
-    by_id = {q["id"]: q for q in r["requirements"]}
-    meta = f"Generated {_e(r['generated_at'])} by {_e(r['tool']['name'])} {_e(r['tool']['version'])}"
-    meta += f" · commit <code>{_e(r['commit'])}</code>" if r["commit"] else ""
-    meta += f" · results from {_e(r['results_generated_at'])}" if r["results_generated_at"] else ""
-    out = [
-        "<!DOCTYPE html>",
-        '<html lang="en">',
-        '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
-        f"<title>Evidence report: {_e(r['release'])}</title>",
-        f"<style>{CSS}</style></head>",
-        "<body><main>",
-        f"<h1>Evidence report: {_e(r['release'])}</h1>",
-        f'<p class="meta">{meta}</p>',
-        '<div class="bar" aria-hidden="true">'
-        + "".join(
-            f'<span class="{k.replace(" ", "")}" style="width:{100 * n / total:.2f}%"></span>'
-            for k, n in s.items()
-            if n
-        )
-        + "</div>",
-        '<ul class="counts">'
-        + "".join(f'<li><b>{n}</b><span class="s {k.replace(" ", "")}">{escape(k)}</span></li>' for k, n in s.items())
-        + "</ul>",
-        "<h2>Gaps, highest risk first</h2>",
-    ]
-    if r["gaps"]:
-        rows = [[_e(by_id[i]["risk"]), _status(by_id[i]["status"]), _e(i), _e(by_id[i]["reason"])] for i in r["gaps"]]
-        out += _table(["Risk", "Status", "Requirement", "Why"], rows, {0})
+    s, reqs, n_gaps = r["summary"], r["requirements"], len(r["gaps"])
+    if n_gaps:
+        headline = f"<em>{n_gaps} open gap{'s' if n_gaps > 1 else ''}</em> in {len(reqs)} requirements."
+        lede = "This release has requirements without passing evidence."
     else:
-        out.append("<p>None.</p>")
-    if r["diff"]:
-        d = r["diff"]
-        out.append(f"<h2>Changes since {_e(d['previous_release'])}</h2>")
-        items = [f"<li>{_e(c['id'])}: {_status(c['from'])} → {_status(c['to'])}</li>" for c in d["changed"]]
-        items += [f"<li>{_e(i)}: new requirement</li>" for i in d["added"]]
-        items += [f"<li>{_e(i)}: removed</li>" for i in d["removed"]]
-        out.append(f"<ul>{''.join(items)}</ul>" if items else "<p>No status changes.</p>")
-    rows = []
-    for q in r["requirements"]:
-        crit = (
-            f"<code>{_e(q['metric'])} {_e(q['comparator'])} {_e(q['threshold'])}</code>"
-            if q["metric"]
-            else "linked tests pass (no acceptance criterion)"
-        )
-        rows.append(
+        headline = f"No open gaps in {len(reqs)} requirements."
+        lede = "Every requirement has passing evidence in this run."
+    lede += " One slice per requirement; fails sit at the right end of the bar."
+    meta = f"{_e(r['generated_at'])} · {_e(r['tool']['name'])} {_e(r['tool']['version'])}"
+    meta += f" · commit {_e(r['commit'])}" if r["commit"] else ""
+    meta += f" · results from {_e(r['results_generated_at'])}" if r["results_generated_at"] else ""
+    legend = "".join(f'<span class="k {_cls(k)}"><i></i><b>{s[k]}</b>{escape(k)}</span>' for k in STATUS_ORDER)
+    rows = [
+        f'<tr id="req-{_e(q["id"])}"><td class="mono id">{_e(q["id"])}</td><td>{_e(q["statement"])}'
+        + (f"<small>{_e(q['rationale'])}</small>" if q["rationale"] else "")
+        + f'</td><td class="mono">{_crit(q)}</td><td class="num mono">{_e(q["value"])}</td>'
+        f'<td class="num">{q["tests_passed"]}/{q["tests_failed"]}</td><td class="num">{_e(q["risk"])}</td>'
+        f'<td class="s-{_cls(q["status"])}">{_e(q["status"])}</td></tr>'
+        for q in reqs
+    ]
+    prov = [
+        f'<tr><td>{_e(i["role"])}</td><td class="mono">{_e(i["path"])}</td>'
+        f'<td class="mono hash">{_e(i["sha256"])}</td></tr>'
+        for i in r["inputs"]
+    ]
+    head = ["ID", "Requirement and reason", "Criterion", "Value", "Tests pass/fail", "Risk", "Status"]
+    return (
+        "\n".join(
             [
-                _e(q["id"]),
-                _e(q["statement"]),
-                crit,
-                _e(q["rationale"]),
-                _e(q["value"]),
-                f"{q['tests_passed']}/{q['tests_failed']}",
-                _e(q["risk"]),
-                _status(q["status"]),
+                "<!DOCTYPE html>",
+                '<html lang="en"><head><meta charset="utf-8">',
+                '<meta name="viewport" content="width=device-width, initial-scale=1">',
+                f"<title>Evidence report: {_e(r['release'])}</title><style>{CSS}</style></head>",
+                '<body><div class="page">',
+                f'<div class="top full"><div class="brand">{_svg("snoutfox-symbol.svg")}<b>Snoutfox</b>'
+                '<span class="lbl">Evidence report</span></div>'
+                f'<div class="meta"><div class="lbl">Release {_e(r["release"])}<br>{meta}</div>'
+                f"{THEME_SWITCH}</div></div>",
+                f'<div><h1>{headline}</h1><p class="lede">{lede}</p>{_bar(reqs)}'
+                f'<div class="legend">{legend}</div></div>',
+                f'<aside class="side">{_side(r)}</aside>',
+                '<div class="full"><h2>Gaps, highest risk first</h2>'
+                '<span class="lbl">Risk = impact × likelihood × change, 1 to 27</span>',
+                _gaps(r),
+                f'<h2>All requirements</h2><span class="lbl">{len(reqs)} rows</span>',
+                _table(head, rows, frozenset({3, 4, 5})),
+                _components(reqs),
+                _clauses(r["clauses"]),
+                '<h2>Provenance</h2><span class="lbl">SHA-256 of every input</span>',
+                _table(["Input", "File", "SHA-256"], prov),
+                "</div>",
+                "<footer><span>Rendered from the report JSON, which is the evidence record. "
+                "Clause mappings are informative, not legal advice.</span>"
+                '<a class="powered" href="https://www.bugzapper-testing.com/"><span>Snoutfox, powered by</span>'
+                f"{_svg('bugzapper-lockup.svg')}</a></footer>",
+                "</div></body></html>",
             ]
         )
-    out.append("<h2>All requirements</h2>")
-    head = ["Requirement", "Statement", "Criterion", "Reason for threshold", "Value", "Tests (pass/fail)", "Risk"]
-    out += _table(head + ["Status"], rows, {4, 6})
-    comps = list(dict.fromkeys(c for q in r["requirements"] for c in q.get("components", [])))
-    if comps:
-        rows = []
-        for c in comps:
-            mine = [q for q in r["requirements"] if c in q.get("components", [])]
-            listed = ", ".join(f"{_e(q['id'])} {_status(q['status'])}" for q in mine)
-            rows.append([_e(c), listed, _e(sum(q["status"] in GAPS for q in mine))])
-        out.append("<h2>Requirements by component</h2>")
-        out += _table(["Component", "Requirements", "Gaps"], rows, {2})
-    if r["clauses"]:
-        packs = dict.fromkeys(f"{c['pack']} ({c['pack_status']})" for c in r["clauses"])
-        out += [
-            "<h2>Clause coverage</h2>",
-            '<p class="note">Informative mapping, not legal advice. Packs: ' + _e("; ".join(packs)) + ".</p>",
-        ]
-        rows = []
-        for c in r["clauses"]:
-            reqs = ", ".join(f"{_e(q['id'])} {_status(q['status'])}" for q in c["requirements"]) or "none mapped"
-            rows.append([_e(c["ref"]), _e(c["title"]), reqs, _e(sum(q["status"] in GAPS for q in c["requirements"]))])
-        out += _table(["Clause", "Title", "Requirements", "Gaps"], rows, {3})
-    out.append("<h2>Provenance</h2>")
-    rows = [[_e(i["role"]), _e(i["path"]), f'<code class="hash">{_e(i["sha256"])}</code>'] for i in r["inputs"]]
-    out += _table(["Input", "File", "SHA-256"], rows)
-    out += [
-        "<footer>Rendered from the report JSON, which is the evidence record. "
-        "Clause mappings are informative, not legal advice.</footer>",
-        "</main></body></html>",
-    ]
-    return "\n".join(out) + "\n"
+        + "\n"
+    )
