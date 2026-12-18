@@ -76,6 +76,18 @@ def test_junit_links_by_property_and_by_name(tmp_path):
     assert [(c.outcome, c.requirements) for c in cases] == [("passed", ("R-1",)), ("failed", ("R-2",)), ("skipped", ())]
 
 
+def test_junit_links_snake_case_test_names(tmp_path):
+    # cargo-nextest style: classname is the binary, name is the test path; Rust names can't hold '-'
+    path = junit(
+        tmp_path,
+        '<testcase classname="wm-gateway" name="core::wm_sec_03::replayed_counter_is_rejected"/>'
+        '<testcase classname="wm-gateway" name="core::wm_sec_030::other"/>'
+        '<testcase classname="x" name="test_wm_sec_03_in_a_longer_word"/>',
+    )
+    cases = load_junit(path, {"WM-SEC-03"})
+    assert [c.requirements for c in cases] == [("WM-SEC-03",), (), ()]
+
+
 def test_junit_rejects_other_xml(tmp_path):
     with pytest.raises(FormatError, match="not JUnit XML"):
         load_junit(write(tmp_path, "x.xml", "<html/>"), set())

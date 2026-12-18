@@ -95,7 +95,9 @@ Unknown field names are rejected. Example: `examples/rm-export/`.
 
 Standard JUnit XML from any runner. A test case links to requirements through `<property name="req" value="ID"/>`
 (the pytest plugin writes this for `@pytest.mark.req("ID")`), or, if it has no such property, through a known
-requirement ID in its class or test name. Failure and error count as failed, skipped as not run.
+requirement ID in its class or test name. The name match ignores case and treats `-` and `_` alike, so `REQ-1` links
+a Rust or Go test named `req_1::works`; the ID must stand as a whole word (`req_10` and `test_req_1_x` do not link to
+`REQ-1`). Failure and error count as failed, skipped as not run.
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 

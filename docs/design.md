@@ -41,7 +41,7 @@ flowchart LR
 | Module | Job | Reads | Gives |
 |---|---|---|---|
 | `formats` | Load and validate requirements (with an optional column mapping), results and clause packs; resolve a pack argument to a file or a pack bundled in `src/snoutfox/packs/`; cross-check them | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`; a list of every problem found |
-| `junit` | Read JUnit XML and link each test case to requirement IDs (property `req`, else a known ID in the test name) | JUnit XML | `TestCase` (name, outcome, requirement IDs) |
+| `junit` | Read JUnit XML and link each test case to requirement IDs (property `req`, else a known ID in the test name, ignoring case and `-`/`_`) | JUnit XML | `TestCase` (name, outcome, requirement IDs) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
 | `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report; render Markdown; write JSON, Markdown and HTML | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md` and `.html` |
 | `htmlreport` | Render the report JSON as one self-contained HTML page: summary bar, gaps, changes, requirements, components, clause coverage, provenance. Inline CSS only (no JavaScript, fonts or other files), light and dark themes from the browser setting, A4 landscape print | report dict | HTML text |
