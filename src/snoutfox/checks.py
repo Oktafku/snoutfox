@@ -25,8 +25,7 @@ def accuracy(y_true: Sequence, y_pred: Sequence) -> float:
     return sum(t == p for t, p in zip(y_true, y_pred)) / len(y_true)
 
 
-def per_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable],
-              metric: Metric) -> dict[Hashable, float]:
+def per_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable], metric: Metric) -> dict[Hashable, float]:
     """The metric computed separately for each slice label (e.g. vehicle type, weather, sensor model)."""
     _same_length(y_true, y_pred, slices)
     groups: dict[Hashable, tuple[list, list]] = {}
@@ -37,8 +36,9 @@ def per_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable],
     return {s: metric(t, p) for s, (t, p) in groups.items()}
 
 
-def worst_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable], metric: Metric,
-                higher_is_better: bool) -> tuple[Hashable, float]:
+def worst_slice(
+    y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable], metric: Metric, higher_is_better: bool
+) -> tuple[Hashable, float]:
     """The slice with the worst metric value, and that value. An average can hide one bad slice; this can't."""
     values = per_slice(y_true, y_pred, slices, metric)
     pick = min if higher_is_better else max
@@ -46,8 +46,14 @@ def worst_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable], 
     return label, values[label]
 
 
-def robustness_drop(predict: Callable[[Sequence], Sequence], inputs: Sequence, y_true: Sequence,
-                    perturb: Callable[[object], object], metric: Metric, higher_is_better: bool) -> float:
+def robustness_drop(
+    predict: Callable[[Sequence], Sequence],
+    inputs: Sequence,
+    y_true: Sequence,
+    perturb: Callable[[object], object],
+    metric: Metric,
+    higher_is_better: bool,
+) -> float:
     """How much the metric gets worse when each input is perturbed (noise, offset, dropped signal...).
 
     Positive means worse. The perturbation is declared by the caller, so the requirement can name it.

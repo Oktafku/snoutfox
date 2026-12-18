@@ -27,8 +27,13 @@ def _tool_version() -> str:
         return "unknown"
 
 
-def build_report(verdicts: list[Verdict], results: Results | None, packs: list[Pack],
-                 inputs: list[tuple[str, Path]], previous: dict | None = None) -> dict:
+def build_report(
+    verdicts: list[Verdict],
+    results: Results | None,
+    packs: list[Pack],
+    inputs: list[tuple[str, Path]],
+    previous: dict | None = None,
+) -> dict:
     report = {
         "schema": REPORT_SCHEMA,
         "tool": {"name": "snoutfox", "version": _tool_version()},
@@ -38,21 +43,42 @@ def build_report(verdicts: list[Verdict], results: Results | None, packs: list[P
         "commit": results.commit if results else None,
         "inputs": [{"role": role, "path": str(p), "sha256": _sha256(p)} for role, p in inputs],
         "summary": {s: sum(v.status == s for v in verdicts) for s in STATUSES},
-        "requirements": [{
-            "id": v.requirement.id, "statement": v.requirement.statement, "status": v.status,
-            "value": v.value, "metric": v.requirement.metric, "comparator": v.requirement.comparator,
-            "threshold": v.requirement.threshold, "rationale": v.requirement.rationale,
-            "risk": v.requirement.risk, "clauses": list(v.requirement.clauses),
-            "components": list(v.requirement.components),
-            "tests_passed": v.tests_passed, "tests_failed": v.tests_failed, "reason": v.reason,
-        } for v in verdicts],
+        "requirements": [
+            {
+                "id": v.requirement.id,
+                "statement": v.requirement.statement,
+                "status": v.status,
+                "value": v.value,
+                "metric": v.requirement.metric,
+                "comparator": v.requirement.comparator,
+                "threshold": v.requirement.threshold,
+                "rationale": v.requirement.rationale,
+                "risk": v.requirement.risk,
+                "clauses": list(v.requirement.clauses),
+                "components": list(v.requirement.components),
+                "tests_passed": v.tests_passed,
+                "tests_failed": v.tests_failed,
+                "reason": v.reason,
+            }
+            for v in verdicts
+        ],
         "gaps": [v.requirement.id for v in ranked_gaps(verdicts)],
-        "clauses": [{
-            "id": f"{p.id}:{c.id}", "ref": c.ref, "title": c.title, "pack": p.title,
-            "pack_status": p.status,
-            "requirements": [{"id": v.requirement.id, "status": v.status} for v in verdicts
-                             if f"{p.id}:{c.id}" in v.requirement.clauses],
-        } for p in packs for c in p.clauses],
+        "clauses": [
+            {
+                "id": f"{p.id}:{c.id}",
+                "ref": c.ref,
+                "title": c.title,
+                "pack": p.title,
+                "pack_status": p.status,
+                "requirements": [
+                    {"id": v.requirement.id, "status": v.status}
+                    for v in verdicts
+                    if f"{p.id}:{c.id}" in v.requirement.clauses
+                ],
+            }
+            for p in packs
+            for c in p.clauses
+        ],
     }
     report["diff"] = diff(previous, report) if previous else None
     return report
@@ -75,9 +101,17 @@ def diff(previous: dict, current: dict) -> dict:
     return {
         "previous_release": previous.get("release"),
         "previous_generated_at": previous.get("generated_at"),
-        "changed": [{"id": i, "from": before[i]["status"], "to": after[i]["status"],
-                     "value_from": before[i]["value"], "value_to": after[i]["value"]}
-                    for i in after if i in before and before[i]["status"] != after[i]["status"]],
+        "changed": [
+            {
+                "id": i,
+                "from": before[i]["status"],
+                "to": after[i]["status"],
+                "value_from": before[i]["value"],
+                "value_to": after[i]["value"],
+            }
+            for i in after
+            if i in before and before[i]["status"] != after[i]["status"]
+        ],
         "added": [i for i in after if i not in before],
         "removed": [i for i in before if i not in after],
     }
@@ -107,8 +141,10 @@ def render_markdown(r: dict) -> str:
     lines += ["## Gaps, highest risk first", ""]
     if r["gaps"]:
         lines += ["| Risk | Status | Requirement | Why |", "|---:|---|---|---|"]
-        lines += [f"| {by_id[i]['risk']} | {by_id[i]['status']} | {_cell(i)} | {_cell(by_id[i]['reason'])} |"
-                  for i in r["gaps"]]
+        lines += [
+            f"| {by_id[i]['risk']} | {by_id[i]['status']} | {_cell(i)} | {_cell(by_id[i]['reason'])} |"
+            for i in r["gaps"]
+        ]
     else:
         lines.append("None.")
     if r["diff"]:
@@ -119,20 +155,35 @@ def render_markdown(r: dict) -> str:
         lines += [f"- {_cell(c['id'])}: {c['from']} → {c['to']}" for c in d["changed"]]
         lines += [f"- {_cell(i)}: new requirement" for i in d["added"]]
         lines += [f"- {_cell(i)}: removed" for i in d["removed"]]
-    lines += ["", "## All requirements", "",
-              "| Requirement | Statement | Criterion | Reason for threshold | Value | Tests (pass/fail) | Risk | Status |",
-              "|---|---|---|---|---:|---|---:|---|"]
+    lines += [
+        "",
+        "## All requirements",
+        "",
+        "| Requirement | Statement | Criterion | Reason for threshold | Value | Tests (pass/fail) | Risk | Status |",
+        "|---|---|---|---|---:|---|---:|---|",
+    ]
     for q in r["requirements"]:
-        crit = (f"{q['metric']} {q['comparator']} {_fmt(q['threshold'])}" if q["metric"]
-                else "linked tests pass (no acceptance criterion)")
-        lines.append(f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(crit)} | {_cell(q['rationale'])} "
-                     f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']} | {q['risk']} "
-                     f"| {q['status']} |")
+        crit = (
+            f"{q['metric']} {q['comparator']} {_fmt(q['threshold'])}"
+            if q["metric"]
+            else "linked tests pass (no acceptance criterion)"
+        )
+        lines.append(
+            f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(crit)} | {_cell(q['rationale'])} "
+            f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']} | {q['risk']} "
+            f"| {q['status']} |"
+        )
     lines += _components(r["requirements"])
     if r["clauses"]:
-        lines += ["", "## Clause coverage", "",
-                  "Informative mapping, not legal advice.", "",
-                  "| Clause | Title | Requirements | Gaps |", "|---|---|---|---|"]
+        lines += [
+            "",
+            "## Clause coverage",
+            "",
+            "Informative mapping, not legal advice.",
+            "",
+            "| Clause | Title | Requirements | Gaps |",
+            "|---|---|---|---|",
+        ]
         for c in r["clauses"]:
             reqs = ", ".join(f"{q['id']} ({q['status']})" for q in c["requirements"]) or "none mapped"
             gaps = sum(q["status"] in GAPS for q in c["requirements"])
@@ -157,11 +208,19 @@ def _components(reqs: list[dict]) -> list[str]:
     for i, c in reversed(list(enumerate(comps))):
         lines.append(f'  subgraph c{i}["{_mermaid(c)}"]')
         mine = [q for q in reqs if c in q.get("components", [])]
-        lines += [f'    c{i}r{j}("{_mermaid(q["id"])}"):::{"pass" if q["status"] == "pass" else "gap"}'
-                  for j, q in enumerate(mine)]
+        lines += [
+            f'    c{i}r{j}("{_mermaid(q["id"])}"):::{"pass" if q["status"] == "pass" else "gap"}'
+            for j, q in enumerate(mine)
+        ]
         lines += ["  end", f"  style c{i} fill:#f7f9fc,stroke:#0e1a2b"]
-    lines += ["  classDef pass fill:#e6f4ea,stroke:#1e7e34", "  classDef gap fill:#fde8e8,stroke:#c62828",
-              "```", "", "| Component | Requirements | Gaps |", "|---|---|---|"]
+    lines += [
+        "  classDef pass fill:#e6f4ea,stroke:#1e7e34",
+        "  classDef gap fill:#fde8e8,stroke:#c62828",
+        "```",
+        "",
+        "| Component | Requirements | Gaps |",
+        "|---|---|---|",
+    ]
     for c in comps:
         mine = [q for q in reqs if c in q.get("components", [])]
         listed = ", ".join(f"{q['id']} ({q['status']})" for q in mine)

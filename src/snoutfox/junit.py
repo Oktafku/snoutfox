@@ -14,8 +14,8 @@ REQ_PROPERTY = "req"  # written by the pytest plugin; other runners can write th
 
 @dataclass(frozen=True)
 class TestCase:
-    name: str          # classname::name
-    outcome: str       # passed | failed | skipped
+    name: str  # classname::name
+    outcome: str  # passed | failed | skipped
     requirements: tuple[str, ...]
 
 

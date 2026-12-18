@@ -11,8 +11,17 @@ from pathlib import Path
 
 COMPARATORS = {"<=", ">=", "<", ">", "=="}
 REQUIREMENT_COLUMNS = [
-    "id", "statement", "metric", "comparator", "threshold", "rationale",
-    "impact", "likelihood", "change", "clauses", "component",
+    "id",
+    "statement",
+    "metric",
+    "comparator",
+    "threshold",
+    "rationale",
+    "impact",
+    "likelihood",
+    "change",
+    "clauses",
+    "component",
 ]
 OPTIONAL_COLUMNS = {"metric", "comparator", "threshold", "rationale", "statement", "clauses", "component"}
 RESULTS_SCHEMA = "evidence-results/0"
@@ -105,8 +114,11 @@ def load_mapping(path: str | Path) -> dict:
         problems.append("clause_separator must be text")
     if problems:
         raise FormatError(path, problems)
-    return {"columns": columns, "defaults": {k: str(v) for k, v in defaults.items()},
-            "clause_separator": data.get("clause_separator", ";")}
+    return {
+        "columns": columns,
+        "defaults": {k: str(v) for k, v in defaults.items()},
+        "clause_separator": data.get("clause_separator", ";"),
+    }
 
 
 def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Requirement]:
@@ -117,13 +129,17 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
     with path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         header = reader.fieldnames or []
-        required = [c for c in REQUIREMENT_COLUMNS if c not in mapping["defaults"]
-                    and c not in OPTIONAL_COLUMNS]
+        required = [c for c in REQUIREMENT_COLUMNS if c not in mapping["defaults"] and c not in OPTIONAL_COLUMNS]
         missing = [source[c] for c in required if source[c] not in header]
         if missing:
             raise FormatError(path, [f"missing columns: {', '.join(missing)}"])
-        rows = [{f: (raw.get(source[f]) if source[f] in header else mapping["defaults"].get(f)) or ""
-                 for f in REQUIREMENT_COLUMNS} for raw in reader]
+        rows = [
+            {
+                f: (raw.get(source[f]) if source[f] in header else mapping["defaults"].get(f)) or ""
+                for f in REQUIREMENT_COLUMNS
+            }
+            for raw in reader
+        ]
     reqs, seen = [], set()
     for n, r in enumerate(rows, start=2):
         r = {k: v.strip() for k, v in r.items()}
@@ -153,8 +169,11 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
         sep = mapping["clause_separator"]
         clauses = tuple(c.strip() for c in r["clauses"].split(sep) if c.strip())
         components = tuple(c.strip() for c in r["component"].split(sep) if c.strip())
-        reqs.append(Requirement(rid, r["statement"], metric, comparator, threshold, r["rationale"],
-                                *scores, clauses, components))
+        reqs.append(
+            Requirement(
+                rid, r["statement"], metric, comparator, threshold, r["rationale"], *scores, clauses, components
+            )
+        )
     if not rows:
         problems.append("no requirements")
     if problems:
@@ -239,8 +258,9 @@ def cross_check(reqs: list[Requirement], results: Results | None, packs: list[Pa
             elif not req.measured:
                 problems.append(f"{res.requirement}: has a result but no metric in the requirements")
             elif req.metric != res.metric:
-                problems.append(f"{res.requirement}: result metric {res.metric!r} "
-                                f"does not match requirement metric {req.metric!r}")
+                problems.append(
+                    f"{res.requirement}: result metric {res.metric!r} does not match requirement metric {req.metric!r}"
+                )
         ids = [res.requirement for res in results.results]
         for dup in sorted({i for i in ids if ids.count(i) > 1}):
             problems.append(f"{dup}: more than one result in the same run")

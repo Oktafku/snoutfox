@@ -21,8 +21,12 @@ def convert(report_path: Path, out_path: Path) -> Path:
     writer = ResultsWriter(release=release, commit=ctx.get("commit"))
     for r in report["results"]:
         req = r["requirement"]
-        writer.add(req["id"], req["metric"], r["measured"],
-                   source=f"vehicle-telemetry-evidence {ctx.get('commit')}: {r['detail']}")
+        writer.add(
+            req["id"],
+            req["metric"],
+            r["measured"],
+            source=f"vehicle-telemetry-evidence {ctx.get('commit')}: {r['detail']}",
+        )
     return writer.write(out_path)
 
 

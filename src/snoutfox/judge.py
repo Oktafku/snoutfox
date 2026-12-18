@@ -24,8 +24,7 @@ class Verdict:
     reason: str
 
 
-def judge(reqs: list[Requirement], results: Results | None,
-          tests: list[TestCase]) -> list[Verdict]:
+def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase]) -> list[Verdict]:
     values = {r.requirement: r.value for r in (results.results if results else ())}
     verdicts = []
     for req in reqs:
