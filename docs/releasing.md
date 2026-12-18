@@ -1,0 +1,43 @@
+# Releasing
+
+For the maintainer. A release is one version tag: it publishes the package to PyPI, creates the GitHub release with
+the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. The workflow is
+`.github/workflows/release.yml`; it uses PyPI trusted publishing, so no API token is stored anywhere.
+
+## One-time setup
+
+1. **PyPI account.** Sign in at pypi.org (or create the account) and turn on two-factor authentication.
+2. **Pending publisher.** PyPI → Your account → Publishing → "Add a new pending publisher" → GitHub, with:
+   - PyPI project name: `snoutfox`
+   - Owner: `Oktafku`
+   - Repository name: `snoutfox`
+   - Workflow name: `release.yml`
+   - Environment name: `pypi`
+
+   The project is created on PyPI by the first successful upload. A pending publisher does not reserve the name, so
+   do the first release soon after.
+3. **GitHub environment.** Repository → Settings → Environments → New environment `pypi`. Optional but recommended:
+   add yourself as a required reviewer, so every upload waits for your click, and limit deployment to tags `v*`.
+
+## Each release
+
+1. Set `version` in `pyproject.toml` (e.g. `0.1.0`), run `uv lock`, and merge that through a pull request.
+2. Tag the merge commit on `main` and push the tag:
+
+   ```bash
+   git switch main && git pull
+   git tag -a v0.1.0 -m "Snoutfox 0.1.0"
+   git push origin v0.1.0
+   ```
+
+3. The `release` workflow checks that the tag equals `v` + the version, runs the tests, builds, checks that the
+   installed wheel runs with its bundled packs, then (after your approval, if you set a reviewer) uploads to PyPI and
+   creates the GitHub release with generated notes.
+4. Check: `pip install snoutfox==0.1.0` in a fresh environment, then `snoutfox validate --requirements <file> --pack cra`.
+
+A published version can't be replaced on PyPI. If something is wrong, fix it and release the next patch version.
+
+## Optional: GitHub Marketplace
+
+To list the action, edit the GitHub release and tick "Publish this Action to the GitHub Marketplace" (needs accepting
+the Marketplace agreement once). The action works without a listing.

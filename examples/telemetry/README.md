@@ -20,14 +20,14 @@ traces and reports.
 # 1. A clean week: every requirement passes
 uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml \
-  --pack packs/example-ai-act.toml --report-dir reports
+  --pack example-ai-act --report-dir reports
 # 11 pass, 0 fail, 0 no result, 0 untested   (exit 0)
 
 # 2. The same week after a simulated logger update: about half the fleet reports speed
 #    in mph instead of km/h. Compared against the clean report
 uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-speed-mph.json --junit examples/telemetry/real/junit.xml \
-  --pack packs/example-ai-act.toml --report-dir reports \
+  --pack example-ai-act --report-dir reports \
   --previous reports/evidence-2017-11-08_2017-11-14.json
 # 10 pass, 1 fail ... REQ-MON-02: 0.3 is not <= 0.1   (exit 1)
 ```

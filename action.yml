@@ -1,0 +1,99 @@
+name: Snoutfox evidence check
+description: Judge requirements against test results, write a requirement-traced evidence report, fail on gaps.
+author: Bug Zapper
+branding:
+  icon: check-square
+  color: purple
+inputs:
+  requirements:
+    description: Requirements CSV, or a tool export used with `mapping`.
+    required: true
+  mapping:
+    description: Column mapping (TOML) for a tool export.
+    required: false
+    default: ""
+  results:
+    description: Measured values (results JSON).
+    required: false
+    default: ""
+  junit:
+    description: JUnit XML files, one per line.
+    required: false
+    default: ""
+  pack:
+    description: Clause packs, one per line. A TOML file or a bundled pack (ai-act, cra, example-ai-act).
+    required: false
+    default: ""
+  previous:
+    description: Last release's report JSON, to list what changed.
+    required: false
+    default: ""
+  report-dir:
+    description: Where to write the report (JSON, Markdown, HTML).
+    required: false
+    default: snoutfox-report
+  artifact-name:
+    description: Name of the uploaded report artifact. Empty to skip the upload.
+    required: false
+    default: snoutfox-evidence
+outputs:
+  exit-code:
+    description: 0 no gaps, 1 at least one gap, 2 invalid input.
+    value: ${{ steps.check.outputs.exit-code }}
+  report-dir:
+    description: Directory that holds the report files.
+    value: ${{ inputs.report-dir }}
+runs:
+  using: composite
+  steps:
+    - name: Install Snoutfox
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
+          || { echo "::error::Snoutfox needs Python 3.11 or newer (actions/setup-python before this step)"; exit 2; }
+        python3 -m venv "$RUNNER_TEMP/snoutfox-venv"
+        "$RUNNER_TEMP/snoutfox-venv/bin/pip" install --quiet --disable-pip-version-check "$ACTION_PATH"
+    - name: Check evidence
+      id: check
+      shell: bash
+      env:
+        IN_REQUIREMENTS: ${{ inputs.requirements }}
+        IN_MAPPING: ${{ inputs.mapping }}
+        IN_RESULTS: ${{ inputs.results }}
+        IN_JUNIT: ${{ inputs.junit }}
+        IN_PACK: ${{ inputs.pack }}
+        IN_PREVIOUS: ${{ inputs.previous }}
+        IN_REPORT_DIR: ${{ inputs.report-dir }}
+      run: |
+        args=(check --requirements "$IN_REQUIREMENTS" --report-dir "$IN_REPORT_DIR")
+        if [ -n "$IN_MAPPING" ]; then args+=(--mapping "$IN_MAPPING"); fi
+        if [ -n "$IN_RESULTS" ]; then args+=(--results "$IN_RESULTS"); fi
+        if [ -n "$IN_PREVIOUS" ]; then args+=(--previous "$IN_PREVIOUS"); fi
+        while IFS= read -r f; do if [ -n "$f" ]; then args+=(--junit "$f"); fi; done <<< "$IN_JUNIT"
+        while IFS= read -r f; do if [ -n "$f" ]; then args+=(--pack "$f"); fi; done <<< "$IN_PACK"
+        set +e
+        "$RUNNER_TEMP/snoutfox-venv/bin/snoutfox" "${args[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        for md in "$IN_REPORT_DIR"/evidence-*.md; do
+          if [ -f "$md" ]; then cat "$md" >> "$GITHUB_STEP_SUMMARY"; fi
+        done
+        exit 0
+    - name: Upload report
+      if: inputs.artifact-name != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.report-dir }}
+        if-no-files-found: ignore
+    - name: Fail on gaps or invalid input
+      if: steps.check.outputs.exit-code != '0'
+      shell: bash
+      env:
+        CODE: ${{ steps.check.outputs.exit-code }}
+      run: |
+        echo "::error::snoutfox check exited $CODE (1 = gaps, 2 = invalid input); see the job summary"
+        exit "$CODE"

@@ -3,7 +3,7 @@
 Synthetic data with a fixed seed, so the numbers are reproducible. Not a real component.
 Run:  uv run python examples/ml-component/evaluate.py
 Then: uv run snoutfox check --requirements examples/ml-component/requirements.csv \
-        --results examples/ml-component/results.json --pack packs/example-ai-act.toml
+        --results examples/ml-component/results.json --pack example-ai-act
 """
 
 import random

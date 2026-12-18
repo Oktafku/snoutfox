@@ -57,15 +57,19 @@ text = "1. High-risk AI systems shall be designed ..."   # optional: verbatim wo
 ```
 
 Packs are data, so a new regulation needs no code change. `text` is optional and the engine does not read it; it
-lets a reviewer check the mapping without opening the regulation. Shipped packs:
+lets a reviewer check the mapping without opening the regulation.
 
-| File | Pack id | Scope | Status |
+`--pack` takes a file path or the name of a pack shipped inside the package, so `pip install snoutfox` is enough to
+use them (`--pack cra`). A file path wins over a bundled name. In the report, a bundled pack is recorded as
+`bundled:<name>` with its SHA-256; the tool version says which copy it was. Shipped packs (in `src/snoutfox/packs/`):
+
+| Name | Pack id | Scope | Status |
 |---|---|---|---|
-| `packs/ai-act.toml` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft, OJ 2024 text with the Regulation (EU) 2026/1744 changes to these entries applied by hand |
-| `packs/cra.toml` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft, OJ 2024 text |
-| `packs/example-ai-act.toml` | `aia` | three article titles | format example only |
+| `ai-act` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft, OJ 2024 text with the Regulation (EU) 2026/1744 changes to these entries applied by hand |
+| `cra` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft, OJ 2024 text |
+| `example-ai-act` | `aia` | three article titles | format example only |
 
-`ai-act.toml` and `example-ai-act.toml` share the id `aia`, so load one of them, not both.
+`ai-act` and `example-ai-act` share the id `aia`, so load one of them, not both.
 
 ## 4. Column mapping for tool exports: TOML (optional, `--mapping`)
 
@@ -95,7 +99,9 @@ requirement ID in its class or test name. Failure and error count as failed, ski
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 
-`evidence-<release>.json` (schema `evidence-report/0`) and `evidence-<release>.md` with the same content. JSON keys:
+`evidence-<release>.json` (schema `evidence-report/0`), plus `evidence-<release>.md` and `evidence-<release>.html`
+with the same content. The HTML file is self-contained (inline CSS, no JavaScript, no external fonts), follows the
+reader's light or dark setting and prints to PDF on A4 landscape. JSON keys:
 `tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
 `requirements` (criterion, reason, value, tests passed/failed, risk, status, reason, components), `gaps` (IDs, highest risk first),
 `clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status

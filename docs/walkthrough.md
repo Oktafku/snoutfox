@@ -38,7 +38,7 @@ Two kinds of evidence feed the judge:
 ```bash
 uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml \
-  --pack packs/ai-act.toml --pack packs/cra.toml --report-dir reports
+  --pack ai-act --pack cra --report-dir reports
 # 11 pass, 0 fail, 0 no result, 0 untested   (exit 0: a CI gate passes)
 ```
 
@@ -49,12 +49,12 @@ The same week after a simulated logger update: about half the fleet reports spee
 ```bash
 uv run snoutfox check --requirements examples/telemetry/requirements.csv \
   --results examples/telemetry/real/results-speed-mph.json --junit examples/telemetry/real/junit.xml \
-  --pack packs/ai-act.toml --pack packs/cra.toml --report-dir reports \
+  --pack ai-act --pack cra --report-dir reports \
   --previous reports/evidence-2017-11-08_2017-11-14.json
 # 10 pass, 1 fail ... REQ-MON-02: 0.3 is not <= 0.1   (exit 1: the CI gate fails)
 ```
 
-Open `reports/evidence-2017-11-08_2017-11-14-fault-speed-mph.md` and walk down it:
+Open `reports/evidence-2017-11-08_2017-11-14-fault-speed-mph.md` (or the `.html` file next to it, in a browser) and walk down it:
 
 1. **Gaps, highest risk first:** REQ-MON-02 (per-vehicle speed scale), risk 18.
 2. **Changes since** the clean report: REQ-MON-02 pass → fail. Fleet-level drift (REQ-MON-01) still passes: averages

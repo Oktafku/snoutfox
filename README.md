@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/snoutfox-symbol-tile.svg" width="120" alt="Snoutfox mark: a fox head drawn as the highlighted cell of a test-point grid">
+  <img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/snoutfox-symbol-tile.svg" width="120" alt="Snoutfox mark: a fox head drawn as the highlighted cell of a test-point grid">
 </p>
 
 <h1 align="center">Snoutfox</h1>
@@ -8,7 +8,7 @@
 
 <p align="center">
   <sub>powered by</sub><br>
-  <a href="https://www.bugzapper-testing.com/"><img src="docs/assets/bugzapper-lockup-tile.svg" height="40" alt="Bug Zapper"></a>
+  <a href="https://www.bugzapper-testing.com/"><img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/bugzapper-lockup-tile.svg" height="40" alt="Bug Zapper"></a>
 </p>
 
 **Proof of concept. Not for production use. The clause packs are drafts: informative, not legal advice.**
@@ -28,11 +28,11 @@ flowchart LR
     A["Your requirements<br/>(CSV, or an export from<br/>DOORS, codebeamer, Jira...)"] --> E
     B["Your test run<br/>(JUnit XML from pytest<br/>or any runner)"] --> E
     C["Measured values<br/>(accuracy, drift, latency...<br/>as results JSON)"] --> E
-    D["Clause pack<br/>(AI Act, CRA...)"] --> E
+    D["Clause pack<br/>(AI Act, CRA: bundled,<br/>or your own TOML)"] --> E
     E{{"snoutfox check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
     E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
     E --> H["Exit code for CI:<br/>0 clean, 1 gaps, 2 bad input"]
-    E --> R["Dated report (Markdown + JSON):<br/>clause coverage, input hashes,<br/>changes since the last release"]
+    E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last release"]
     P["Last release's report"] -.-> E
 ```
 
@@ -45,11 +45,38 @@ flowchart LR
    ones (metric per data slice and the worst slice, robustness under a declared perturbation, PSI drift), and
    `ResultsWriter` writes the results file. The engine only judges the numbers.
 4. **`snoutfox check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
-5. **The report** (`--report-dir`) is the evidence record for the release: every requirement with its criterion,
+5. **The report** (`--report-dir`) is the evidence record for the release, written as JSON, Markdown and a
+   self-contained HTML page (light and dark, prints to PDF): every requirement with its criterion,
    reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
    with `--previous` to list what changed.
 
-## Try it
+## Install
+
+```bash
+pip install snoutfox          # Python 3.11+, no runtime dependencies
+snoutfox check --requirements requirements.csv --junit junit.xml --pack cra --report-dir reports
+```
+
+The AI Act and CRA clause packs ship inside the package: pass `--pack ai-act`, `--pack cra` or a path to your own
+TOML file. Both packs are drafts and informative only.
+
+## In CI (GitHub Actions)
+
+```yaml
+- uses: Oktafku/snoutfox@v0.1.0
+  with:
+    requirements: requirements.csv
+    results: results.json        # optional: measured values
+    junit: junit.xml             # one file per line
+    pack: cra                    # one pack per line
+```
+
+The step writes the report to `snoutfox-report/`, adds the Markdown report to the job summary, uploads the folder as
+the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or invalid input (exit 2). Other inputs:
+`mapping`, `previous` (last release's report JSON), `report-dir`, `artifact-name` (empty to skip the upload). Output:
+`exit-code`. Python 3.11+ must be on the runner (it is on `ubuntu-latest`; else use `actions/setup-python` first).
+
+## Try it from a clone
 
 ```bash
 uv sync                 # or: pip install -e . (then install pytest yourself)
@@ -57,24 +84,24 @@ uv run pytest -q
 
 # Check the input files only
 uv run snoutfox validate --requirements examples/telemetry/requirements.csv \
-  --results examples/telemetry/results.json --pack packs/example-ai-act.toml
+  --results examples/telemetry/results.json --pack example-ai-act
 
 # Judge a requirements-tool export with a column mapping
 uv run snoutfox check --requirements examples/rm-export/requirements-export.csv \
   --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json \
-  --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml \
+  --junit examples/rm-export/junit.xml --pack example-ai-act \
   --report-dir reports
 ```
 
 Real data: a clean week of public vehicle telemetry passes, then a simulated unit change fails one
-requirement and the report shows what changed. Walkthrough: [examples/telemetry/README.md](examples/telemetry/README.md).
+requirement and the report shows what changed. Walkthrough: [examples/telemetry/README.md](https://github.com/Oktafku/snoutfox/blob/main/examples/telemetry/README.md).
 
 A worked ML example, from evaluation code to a failing drift requirement:
 
 ```bash
 uv run python examples/ml-component/evaluate.py
 uv run snoutfox check --requirements examples/ml-component/requirements.csv \
-  --results examples/ml-component/results.json --pack packs/example-ai-act.toml
+  --results examples/ml-component/results.json --pack example-ai-act
 # 3 pass, 1 fail ... EST-04: 1.58461 is not <= 0.2  (field inputs drifted)
 ```
 
@@ -100,17 +127,19 @@ Gaps, highest risk first:
 | 4 | Check helpers: metric per data slice, robustness, drift; results writer | done |
 | 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text; AI Act entries include the Regulation (EU) 2026/1744 changes, applied by hand) |
 | 6 | Demo, legal review, decision on open source | done: demo on real telemetry, Apache-2.0 |
+| 7 | v0.1.0: packs inside the package, HTML report, PyPI release with trusted publishing, GitHub Action | ready, released when tagged |
 
 ## Docs
 
-- [`docs/formats.md`](docs/formats.md): the input files
-- [`docs/design.md`](docs/design.md): components and the rules the judge applies
-- [`docs/design-log.md`](docs/design-log.md): decisions and their sources
-- [`docs/walkthrough.md`](docs/walkthrough.md): a 10-minute demo script on the telemetry example
+- [`docs/formats.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md): the input files
+- [`docs/design.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design.md): components and the rules the judge applies
+- [`docs/design-log.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design-log.md): decisions and their sources
+- [`docs/walkthrough.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/walkthrough.md): a 10-minute demo script on the telemetry example
+- [`docs/releasing.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/releasing.md): how a version reaches PyPI and the Action
 
 Clause mappings are informative, not legal advice.
 
 DOORS, codebeamer, Polarion, PTC Integrity and Jira are trademarks of their owners; this project is not
 affiliated with them.
 
-Maintained by Bug Zapper. Apache-2.0 licence (`LICENSE`, `NOTICE`). How to contribute: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Maintained by Bug Zapper. Apache-2.0 licence (`LICENSE`, `NOTICE`). How to contribute: [`CONTRIBUTING.md`](https://github.com/Oktafku/snoutfox/blob/main/CONTRIBUTING.md).

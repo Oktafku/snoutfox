@@ -15,7 +15,7 @@ from snoutfox.formats import (
 ROOT = Path(__file__).resolve().parents[1]
 REQS = ROOT / "examples/telemetry/requirements.csv"
 RESULTS = ROOT / "examples/telemetry/results.json"
-PACK = ROOT / "packs/example-ai-act.toml"
+PACK = ROOT / "src/snoutfox/packs/example-ai-act.toml"
 HEADER = "id,statement,metric,comparator,threshold,rationale,impact,likelihood,change,clauses\n"
 
 
@@ -117,11 +117,25 @@ def test_cli_validate(capsys, tmp_path):
 
 
 def test_shipped_packs_load():
-    from snoutfox.formats import load_pack
+    from snoutfox.formats import load_pack, resolve_pack
 
-    root = Path(__file__).resolve().parents[1] / "packs"
-    aia, cra = load_pack(root / "ai-act.toml"), load_pack(root / "cra.toml")
+    aia, cra = (load_pack(resolve_pack(name)[0]) for name in ("ai-act", "cra"))
     assert {"aia:art15", "aia:art15.4", "aia:art9.8", "aia:annex4.2"} <= aia.clause_ids()
     assert {"cra:annex1.p1.2a", "cra:annex1.p2.3", "cra:annex7.6"} <= cra.clause_ids()
     assert len(cra.clauses) == 31
     assert "aia:art10.5" not in aia.clause_ids()  # deleted by Regulation (EU) 2026/1744
+
+
+def test_pack_argument_is_a_file_or_a_bundled_name(capsys):
+    from snoutfox.formats import resolve_pack
+
+    assert resolve_pack(str(PACK)) == (PACK, False)
+    assert resolve_pack("cra")[1] is True
+    assert main(["validate", "--requirements", str(REQS), "--pack", "no-such-pack"]) == 2
+    assert "not a bundled pack (ai-act, cra, example-ai-act)" in capsys.readouterr().err
+
+
+def test_missing_input_file_is_invalid_input(tmp_path, capsys):
+    assert main(["check", "--requirements", str(tmp_path / "nope.csv")]) == 2
+    assert main(["check", "--requirements", str(REQS), "--junit", str(tmp_path / "nope.xml")]) == 2
+    assert "nope.xml: No such file or directory" in capsys.readouterr().err

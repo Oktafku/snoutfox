@@ -12,8 +12,9 @@ flowchart LR
         MAP[mapping TOML]
         RES[results JSON]
         JU[JUnit XML]
-        PACK[clause pack TOML]
+        PACK[clause pack TOML<br/>or bundled name]
     end
+    BUND[bundled packs<br/>src/snoutfox/packs] -.-> PACK
     PLUG[pytest_plugin] -. writes req IDs into .-> JU
     subgraph yours[Your evaluation code]
         CHK[checks] --> RW[results]
@@ -32,19 +33,22 @@ flowchart LR
     CLI --> REP[report]
     JUDGE --> REP
     PREV[previous report JSON] -.-> REP
+    REP --> HTML[htmlreport]
     REP --> OUT[evidence-release.json<br/>evidence-release.md]
+    HTML --> OUTH[evidence-release.html]
 ```
 
 | Module | Job | Reads | Gives |
 |---|---|---|---|
-| `formats` | Load and validate requirements (with an optional column mapping), results and clause packs; cross-check them | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`; a list of every problem found |
+| `formats` | Load and validate requirements (with an optional column mapping), results and clause packs; resolve a pack argument to a file or a pack bundled in `src/snoutfox/packs/`; cross-check them | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`; a list of every problem found |
 | `junit` | Read JUnit XML and link each test case to requirement IDs (property `req`, else a known ID in the test name) | JUnit XML | `TestCase` (name, outcome, requirement IDs) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
-| `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report; render Markdown | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json` and `.md` |
+| `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report; render Markdown; write JSON, Markdown and HTML | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md` and `.html` |
+| `htmlreport` | Render the report JSON as one self-contained HTML page: summary bar, gaps, changes, requirements, components, clause coverage, provenance. Inline CSS only (no JavaScript, fonts or other files), light and dark themes from the browser setting, A4 landscape print | report dict | HTML text |
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
 | `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/0` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
-| `cli` | `snoutfox validate` and `snoutfox check` (with `--report-dir`, `--previous`); exit codes for CI | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
+| `cli` | `snoutfox validate` and `snoutfox check` (with `--report-dir`, `--previous`); exit codes for CI. A missing input file is invalid input (2) | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
 
 ## Rules the judge applies
 
@@ -66,5 +70,10 @@ then by ID.
   numpy arrays or pandas columns work after `list(...)`, and the engine never imports an ML framework. XML is parsed with `xml.etree`, which does not fetch
   external entities.
 - No network access and no ALM or issue-tracker connectors. The engine reads exported files.
+- The HTML report escapes every input value (`html.escape`) and loads nothing from outside the file, so it can be
+  opened offline, attached to a ticket or printed to PDF.
+- `action.yml` (GitHub Action) is a thin wrapper: it installs the package from the action's own checkout into a
+  separate virtual environment, runs `snoutfox check`, appends the Markdown report to the job summary, uploads the
+  report directory and passes the exit code on. It holds no logic of its own.
 - The report JSON is the evidence record and the input for the next release's diff; the Markdown is a rendering of
   it. The report records which inputs it was built from, by hash, so a reviewer can re-run and compare.

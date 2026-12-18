@@ -15,7 +15,7 @@ BASE = [
     "--junit",
     str(RM / "junit.xml"),
     "--pack",
-    str(ROOT / "packs/example-ai-act.toml"),
+    "example-ai-act",
 ]
 
 
@@ -52,6 +52,7 @@ def test_report_contents(tmp_path):
     roles = [i["role"] for i in rep["inputs"]]
     assert roles == ["requirements", "mapping", "results", "junit", "pack"]
     assert all(len(i["sha256"]) == 64 for i in rep["inputs"])
+    assert rep["inputs"][-1]["path"] == "bundled:example-ai-act"
     art15 = next(c for c in rep["clauses"] if c["id"] == "aia:art15")
     assert [q["id"] for q in art15["requirements"]] == ["SRS-101", "SRS-102"]
     assert rep["diff"] is None
@@ -130,3 +131,31 @@ def test_requirements_by_component(tmp_path):
 def test_no_component_section_without_components(tmp_path):
     _, _, md = run(tmp_path, 84, "1.0.0")
     assert "Requirements by component" not in md
+
+
+def test_html_report_is_self_contained(tmp_path):
+    run(tmp_path, 84, "1.0.0")
+    run(tmp_path, 130, "1.1.0", previous=tmp_path / "out/evidence-1.0.0.json")
+    html = (tmp_path / "out/evidence-1.1.0.html").read_text()
+    for part in (
+        "<h1>Evidence report: 1.1.0</h1>",
+        "Gaps, highest risk first",
+        "Changes since 1.0.0",
+        "All requirements",
+        "Clause coverage",
+        "not legal advice",
+        "Provenance",
+        "bundled:example-ai-act",
+        "prefers-color-scheme: dark",
+        "@media print",
+    ):
+        assert part in html, part
+    assert "<script" not in html and "http" not in html and "<link" not in html
+
+
+def test_html_escapes_input_text(tmp_path):
+    reqs = tmp_path / "r.csv"
+    reqs.write_text('id,statement,impact,likelihood,change\nR-1,"<script>x</script> & co",1,1,1\n')
+    main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
+    html = (tmp_path / "o/evidence-unversioned.html").read_text()
+    assert "&lt;script&gt;x&lt;/script&gt; &amp; co" in html and "<script>" not in html
