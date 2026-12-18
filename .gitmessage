@@ -1,0 +1,12 @@
+# <type>: <what changes, imperative, max 72 characters>
+#
+# Types: feat, fix, packs, docs, test, ci, chore
+# Example: fix: count skipped JUnit tests as no result
+
+# Why the change is needed and anything a reviewer can't see in the diff.
+# Wrap at 72 characters.
+
+# Refs: #<issue>
+#
+# Lines starting with # are ignored. Enable this template with:
+#   git config commit.template .gitmessage
