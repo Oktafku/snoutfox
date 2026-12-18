@@ -22,7 +22,7 @@ def check(results, out, previous=None):
         "--junit",
         str(REAL / "junit.xml"),
         "--pack",
-        str(ROOT / "packs/example-ai-act.toml"),
+        str(ROOT / "src/snoutfox/packs/example-ai-act.toml"),
         "--report-dir",
         str(out),
     ]

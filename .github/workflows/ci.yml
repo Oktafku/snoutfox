@@ -25,21 +25,52 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest -q
       - run: uv build
-      - run: uv run snoutfox validate --requirements examples/telemetry/requirements.csv --results examples/telemetry/results.json --pack packs/example-ai-act.toml
+      - name: installed wheel runs with its bundled packs, outside the repo
+        run: |
+          cd "$RUNNER_TEMP"
+          uv run --isolated --no-project --with "$GITHUB_WORKSPACE"/dist/*.whl snoutfox validate \
+            --requirements "$GITHUB_WORKSPACE/examples/telemetry/requirements.csv" --pack ai-act --pack cra
+      - run: uv run snoutfox validate --requirements examples/telemetry/requirements.csv --results examples/telemetry/results.json --pack example-ai-act
       - name: snoutfox check finds the gaps in the example export
         run: |
           set +e
-          uv run snoutfox check --requirements examples/rm-export/requirements-export.csv --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json --junit examples/rm-export/junit.xml --pack packs/example-ai-act.toml --report-dir reports
+          uv run snoutfox check --requirements examples/rm-export/requirements-export.csv --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json --junit examples/rm-export/junit.xml --pack example-ai-act --report-dir reports
           test $? -eq 1
       - name: worked ML example finds the drift
         run: |
           uv run python examples/ml-component/evaluate.py
           set +e
-          uv run snoutfox check --requirements examples/ml-component/requirements.csv --results examples/ml-component/results.json --pack packs/example-ai-act.toml --report-dir reports
+          uv run snoutfox check --requirements examples/ml-component/requirements.csv --results examples/ml-component/results.json --pack example-ai-act --report-dir reports
           test $? -eq 1
       - name: real telemetry demo, clean week passes
-        run: uv run snoutfox check --requirements examples/telemetry/requirements.csv --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml --pack packs/example-ai-act.toml --report-dir reports
+        run: uv run snoutfox check --requirements examples/telemetry/requirements.csv --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml --pack example-ai-act --report-dir reports
       - uses: actions/upload-artifact@v4
         with:
           name: evidence-report-py${{ matrix.python }}
           path: reports/
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: action passes on the clean telemetry week
+        uses: ./
+        with:
+          requirements: examples/telemetry/requirements.csv
+          results: examples/telemetry/real/results-clean.json
+          junit: examples/telemetry/real/junit.xml
+          pack: |
+            ai-act
+            cra
+          artifact-name: snoutfox-action-demo
+      - name: action fails on the unit-change week
+        id: gap
+        continue-on-error: true
+        uses: ./
+        with:
+          requirements: examples/telemetry/requirements.csv
+          results: examples/telemetry/real/results-speed-mph.json
+          junit: examples/telemetry/real/junit.xml
+          pack: ai-act
+          report-dir: gap-report
+          artifact-name: ""
+      - run: test "${{ steps.gap.outputs.exit-code }}" = 1 && test "${{ steps.gap.outcome }}" = failure && ls gap-report/*.html

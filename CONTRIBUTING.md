@@ -7,7 +7,7 @@ allows, and larger changes are best discussed in an issue first.
 
 - **Runtime stays standard library only.** A new runtime dependency needs a design-log entry
   (`docs/design-log.md`) before the code. Dev tools (pytest, Ruff) are fine.
-- **Clause packs cite the primary source.** Every clause in `packs/` quotes or points to the Official Journal text on
+- **Clause packs cite the primary source.** Every clause in `src/snoutfox/packs/` quotes or points to the Official Journal text on
   EUR-Lex. Mappings are informative, not legal advice; don't word anything as "compliant" or "certified".
 - **Public data only.** No client, employer or personal data in code, examples, issues or commit messages.
 - **Docs move with the code.** When behaviour or a format changes, update `docs/design.md`, `docs/formats.md` and

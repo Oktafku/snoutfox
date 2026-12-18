@@ -1,4 +1,4 @@
-"""Evidence report: JSON (machine-readable, input to the next diff) and Markdown (for people)."""
+"""Evidence report: JSON (machine-readable, input to the next diff), Markdown and HTML (for people)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from .formats import FormatError, Pack, Results
+from .htmlreport import render_html
 from .judge import GAPS, Verdict, ranked_gaps
 
 REPORT_SCHEMA = "evidence-report/0"
@@ -31,7 +32,7 @@ def build_report(
     verdicts: list[Verdict],
     results: Results | None,
     packs: list[Pack],
-    inputs: list[tuple[str, Path]],
+    inputs: list[tuple[str, str, Path]],
     previous: dict | None = None,
 ) -> dict:
     report = {
@@ -41,7 +42,7 @@ def build_report(
         "release": results.release if results else "unversioned",
         "results_generated_at": results.generated_at if results else None,
         "commit": results.commit if results else None,
-        "inputs": [{"role": role, "path": str(p), "sha256": _sha256(p)} for role, p in inputs],
+        "inputs": [{"role": role, "path": shown, "sha256": _sha256(p)} for role, shown, p in inputs],
         "summary": {s: sum(v.status == s for v in verdicts) for s in STATUSES},
         "requirements": [
             {
@@ -228,11 +229,12 @@ def _components(reqs: list[dict]) -> list[str]:
     return lines
 
 
-def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path]:
+def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path, Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     stem = "evidence-" + (re.sub(r"[^A-Za-z0-9._-]+", "_", report["release"]) or "unversioned")
-    json_path, md_path = out / f"{stem}.json", out / f"{stem}.md"
+    json_path, md_path, html_path = (out / f"{stem}.{ext}" for ext in ("json", "md", "html"))
     json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     md_path.write_text(render_markdown(report), encoding="utf-8")
-    return json_path, md_path
+    html_path.write_text(render_html(report), encoding="utf-8")
+    return json_path, md_path, html_path

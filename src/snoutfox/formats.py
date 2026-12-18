@@ -26,6 +26,7 @@ REQUIREMENT_COLUMNS = [
 OPTIONAL_COLUMNS = {"metric", "comparator", "threshold", "rationale", "statement", "clauses", "component"}
 RESULTS_SCHEMA = "evidence-results/0"
 PACK_SCHEMA = "evidence-pack/0"
+BUNDLED_PACKS = Path(__file__).parent / "packs"
 
 
 class FormatError(ValueError):
@@ -216,6 +217,19 @@ def load_results(path: str | Path) -> Results:
     if problems:
         raise FormatError(path, problems)
     return Results(data["release"], data["generated_at"], data.get("commit"), tuple(results))
+
+
+def bundled_packs() -> list[str]:
+    return sorted(p.stem for p in BUNDLED_PACKS.glob("*.toml"))
+
+
+def resolve_pack(arg: str) -> tuple[Path, bool]:
+    """A clause pack argument is a TOML file or the name of a pack shipped in the package. Returns (path, bundled)."""
+    if Path(arg).is_file():
+        return Path(arg), False
+    if arg in bundled_packs():
+        return BUNDLED_PACKS / f"{arg}.toml", True
+    raise FormatError(Path(arg), [f"no such file, and not a bundled pack ({', '.join(bundled_packs())})"])
 
 
 def load_pack(path: str | Path) -> Pack:

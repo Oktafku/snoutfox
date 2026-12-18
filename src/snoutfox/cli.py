@@ -13,6 +13,7 @@ from .formats import (
     load_pack,
     load_requirements,
     load_results,
+    resolve_pack,
 )
 from .judge import GAPS, judge, ranked_gaps
 from .junit import load_junit
@@ -20,17 +21,23 @@ from .report import build_report, load_previous, write_report
 
 
 def _load(args: argparse.Namespace):
-    """Load and cross-check all inputs. Returns (reqs, results, tests) or None after printing problems."""
+    """Load and cross-check all inputs.
+
+    Returns (reqs, results, packs, tests, pack files), or None after printing problems."""
     try:
         mapping = load_mapping(args.mapping) if args.mapping else None
         reqs = load_requirements(args.requirements, mapping)
         results = load_results(args.results) if args.results else None
-        packs = [load_pack(p) for p in args.pack]
+        pack_files = [resolve_pack(p) for p in args.pack]
+        packs = [load_pack(path) for path, _ in pack_files]
         tests = [t for j in args.junit for t in load_junit(j, {r.id for r in reqs})]
     except FormatError as e:
         print(f"invalid: {e.path}", file=sys.stderr)
         for p in e.problems:
             print(f"  - {p}", file=sys.stderr)
+        return None
+    except OSError as e:  # missing or unreadable file: invalid input (exit 2), not a gap (exit 1)
+        print(f"invalid: {e.filename}: {e.strerror}", file=sys.stderr)
         return None
     problems = cross_check(reqs, results, packs)
     known = {r.id for r in reqs}
@@ -42,14 +49,14 @@ def _load(args: argparse.Namespace):
         for p in problems:
             print(f"  - {p}", file=sys.stderr)
         return None
-    return reqs, results, packs, tests
+    return reqs, results, packs, tests, pack_files
 
 
 def _validate(args: argparse.Namespace) -> int:
     loaded = _load(args)
     if loaded is None:
         return 2
-    reqs, results, packs, tests = loaded
+    reqs, results, packs, tests, _ = loaded
     n_res = len(results.results) if results else 0
     print(f"ok: {len(reqs)} requirements, {n_res} results, {len(tests)} tests, {len(packs)} clause pack(s)")
     return 0
@@ -59,7 +66,7 @@ def _check(args: argparse.Namespace) -> int:
     loaded = _load(args)
     if loaded is None:
         return 2
-    reqs, results, packs, tests = loaded
+    reqs, results, packs, tests, pack_files = loaded
     if args.previous and not args.report_dir:
         print("invalid: --previous needs --report-dir", file=sys.stderr)
         return 2
@@ -70,11 +77,13 @@ def _check(args: argparse.Namespace) -> int:
         except FormatError as e:
             print(f"invalid: {e.path}: {'; '.join(e.problems)}", file=sys.stderr)
             return 2
-        inputs = [("requirements", args.requirements)]
-        inputs += [("mapping", args.mapping)] if args.mapping else []
-        inputs += [("results", args.results)] if args.results else []
-        inputs += [("junit", j) for j in args.junit] + [("pack", p) for p in args.pack]
-        report = build_report(verdicts, results, packs, [(r, Path(p)) for r, p in inputs], previous)
+        files = [("requirements", args.requirements)]
+        files += [("mapping", args.mapping)] if args.mapping else []
+        files += [("results", args.results)] if args.results else []
+        files += [("junit", j) for j in args.junit]
+        inputs = [(role, f, Path(f)) for role, f in files]
+        inputs += [("pack", f"bundled:{path.stem}" if bundled else str(path), path) for path, bundled in pack_files]
+        report = build_report(verdicts, results, packs, inputs, previous)
         for path in write_report(report, args.report_dir):
             print(f"wrote {path}")
     counts = {s: sum(v.status == s for v in verdicts) for s in ("pass", *GAPS)}
@@ -99,9 +108,14 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--mapping", help="column mapping (TOML) for a tool export")
         p.add_argument("--results", help="metric results (JSON)")
         p.add_argument("--junit", action="append", default=[], help="JUnit XML; repeatable")
-        p.add_argument("--pack", action="append", default=[], help="clause pack (TOML); repeatable")
+        p.add_argument(
+            "--pack",
+            action="append",
+            default=[],
+            help="clause pack: a TOML file or a bundled pack (ai-act, cra, example-ai-act); repeatable",
+        )
         if name == "check":
-            p.add_argument("--report-dir", help="write evidence-<release>.json and .md here")
+            p.add_argument("--report-dir", help="write evidence-<release>.json, .md and .html here")
             p.add_argument("--previous", help="earlier report JSON to diff against (needs --report-dir)")
         p.set_defaults(func=func)
     args = parser.parse_args(argv)
