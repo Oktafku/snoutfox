@@ -69,7 +69,8 @@ Example: `fix: count skipped JUnit tests as no result`.
 
 ## Security
 
-Please don't open a public issue for a security problem. Email info@bugzapper-testing.com instead.
+Please don't open a public issue for a security problem. Follow [`SECURITY.md`](SECURITY.md): use private
+vulnerability reporting or email info@bugzapper-testing.com.
 
 ## Licence
 

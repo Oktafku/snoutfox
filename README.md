@@ -145,3 +145,4 @@ DOORS, codebeamer, Polarion, PTC Integrity and Jira are trademarks of their owne
 affiliated with them.
 
 Maintained by Bug Zapper. Apache-2.0 licence (`LICENSE`, `NOTICE`). How to contribute: [`CONTRIBUTING.md`](https://github.com/Oktafku/snoutfox/blob/main/CONTRIBUTING.md).
+Security issues: [`SECURITY.md`](https://github.com/Oktafku/snoutfox/blob/main/SECURITY.md).
