@@ -20,6 +20,8 @@ supports.
 
 It is domain-neutral. The first demo uses public vehicle telemetry
 ([vehicle-telemetry-evidence](https://github.com/Oktafku/vehicle-telemetry-evidence)).
+[Tuftlynx](https://github.com/Oktafku/tuftlynx), a workshop environment monitor written in Rust, runs Snoutfox
+through the GitHub Action on every push to main and every pull request, and keeps the HTML report as a build artifact.
 
 ## How it works
 
