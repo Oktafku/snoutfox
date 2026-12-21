@@ -17,10 +17,11 @@ reproduce it, and the version or commit you tested.
 
 ## Supported versions
 
-Fixes go into the next release on PyPI. Older releases are not patched.
+Fixes go into the next release: a new version on PyPI and a new tag for the GitHub Action
+(`Oktafku/snoutfox@<tag>`). Older releases are not patched, so update to the latest.
 
 ## Scope
 
 The code in this repository: the `snoutfox` package (CLI, pytest plugin, report writers), the bundled clause packs,
-the GitHub Action (`action.yml`) and the CI and release workflows. For bugs in third-party tools used to build or test
-Snoutfox, please report upstream too.
+the GitHub Action (`action.yml`) and the CI and release workflows. For bugs in third-party actions and tools that
+Snoutfox uses or is built with (for example `actions/upload-artifact` in the Action), please report upstream too.
