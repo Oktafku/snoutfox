@@ -40,8 +40,8 @@ Give it what you have. At least one of these is needed:
 1. Open `review.csv`. Each row is one open point with its wording, up to three close matches with a similarity score,
    and an empty `answer` column for you.
 2. Where a requirement covers the point, add the clause ID to its `clauses` column. Where only a test does, write the
-   requirement it checks. If a point does not apply, CRA Article 13(4) asks for a clear justification in the technical
-   documentation.
+   requirement it checks. If a point of Part I does not apply, CRA Article 13(4) asks for a clear
+   justification in the technical documentation. For Part II, Article 13(3) asks how you apply it, not whether.
 3. Run it again under a new file name to see what is still open, then `snoutfox validate` and `snoutfox check` as usual.
 
 The add-on never changes your files and refuses to overwrite a review file. "Nothing close found" does not mean that
