@@ -1,11 +1,15 @@
 """The text-embedding model all-MiniLM-L6-v2, run with numpy only. This module reads two local files and has no
-network code: the user puts the files in place, and their SHA-256 is checked on every load."""
+network code: the user puts the files in place, and their SHA-256 is checked on every load.
+
+A user can name an embedding function of their own instead (`load_own`)."""
 
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import math
+import sys
 import unicodedata
 from pathlib import Path
 
@@ -131,3 +135,30 @@ def load(directory: Path):
     weights = read_tensors(data["model.safetensors"])
     vocab = {token: i for i, token in enumerate(data["vocab.txt"].decode("utf-8").splitlines())}
     return lambda texts: np.stack([_encode(token_ids(t, vocab), weights) for t in texts])
+
+
+def load_own(spec: str):
+    """The user's function, as `module:function`: takes a list of texts, returns one list of numbers per text."""
+    module, _, function = spec.partition(":")
+    if not module or not function:
+        raise ModelError(f"--embedder must be module:function, got {spec!r}")
+    sys.path.insert(0, str(Path.cwd()))
+    try:
+        own = getattr(importlib.import_module(module), function)
+    except (ImportError, AttributeError) as e:
+        raise ModelError(f"cannot load {spec}: {e}") from e
+
+    def embed(texts):
+        returned = own(list(texts))
+        try:
+            rows = np.asarray(returned, dtype=float)
+        except ValueError:
+            rows = np.empty(0)
+        if rows.ndim != 2 or len(rows) != len(texts):
+            raise ModelError(f"{spec} must return one row per text, all of the same length")
+        lengths = np.linalg.norm(rows, axis=1, keepdims=True)
+        if not np.isfinite(lengths).all() or not lengths.all():
+            raise ModelError(f"{spec} returned a row that is not finite or is all zero")
+        return rows / lengths
+
+    return embed
