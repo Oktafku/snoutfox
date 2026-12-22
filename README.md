@@ -62,6 +62,10 @@ snoutfox check --requirements requirements.csv --junit junit.xml --pack cra --re
 The AI Act and CRA clause packs ship inside the package: pass `--pack ai-act`, `--pack cra` or a path to your own
 TOML file. Both packs are drafts and informative only.
 
+Optional: [`suggest/`](https://github.com/Oktafku/snoutfox/tree/main/suggest) is a separate add-on that suggests CRA Annex I
+points for each requirement, from text similarity, for a person to accept or reject. `snoutfox check` and its report do
+not use a model.
+
 ## In CI (GitHub Actions)
 
 ```yaml
