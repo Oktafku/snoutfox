@@ -1,15 +1,19 @@
 """Leave-one-out check on the synthetic examples: hide one, then see whether its own clause is suggested.
 
-Run: uv run python evaluate.py path/to/model/folder"""
+Run: uv run python evaluate.py --model-dir path/to/folder (or --embedder module:function)"""
 
-import sys
+import argparse
 from pathlib import Path
 
 import numpy as np
 from snoutfox_suggest import model
 from snoutfox_suggest.suggest import load_clauses, load_examples, rank
 
-base = model.load(Path(sys.argv[1]) if len(sys.argv) > 1 else model.DEFAULT_DIR)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--model-dir", type=Path, default=model.DEFAULT_DIR)
+parser.add_argument("--embedder", metavar="MODULE:FUNCTION")
+args = parser.parse_args()
+base = model.load_own(args.embedder) if args.embedder else model.load(args.model_dir)
 clauses = load_clauses("cra")
 examples, unrelated = load_examples("cra")
 texts = [*clauses.values(), *unrelated, *(t for group in examples.values() for t in group)]

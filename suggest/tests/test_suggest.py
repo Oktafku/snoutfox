@@ -85,7 +85,7 @@ def test_review_file_leaves_every_decision_to_a_person(requirements, tmp_path, m
     assert {r["requirement"] for r in rows} == {"R1", "R2"}
     assert all(r["decision"] == "" for r in rows)
     assert all("A person must accept or reject each one" in r["notice"] for r in rows)
-    assert all(r["model_sha256"] == model.SHA256 for r in rows)
+    assert all(model.SHA256 in r["model"] for r in rows)
     e = next(r for r in rows if r["suggested_clause"] == "cra:annex1.p1.2e")
     assert e["already_mapped"] == "yes" and "confidentiality" in e["clause_text"]
 
@@ -158,3 +158,61 @@ def test_tensors_are_read_from_the_safetensors_layout():
     header = json.dumps({"__metadata__": {}, "a": {"dtype": "F32", "shape": [1, 2], "data_offsets": [0, 8]}}).encode()
     data = len(header).to_bytes(8, "little") + header + np.array([1.5, -2], "<f4").tobytes()
     assert model.read_tensors(data)["a"].tolist() == [[1.5, -2.0]]
+
+
+def own(tmp_path, monkeypatch, body):
+    (tmp_path / "own_model.py").write_text(body)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delitem(sys.modules, "own_model", raising=False)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+
+
+OWN = """
+def embed(texts):
+    return [[t.lower().count(w) + 0.001 for w in ("encrypt", "confidential", "speed")] for t in texts]
+"""
+
+
+def test_own_function_is_used_and_named_in_the_review_file(requirements, tmp_path, monkeypatch, capsys):
+    own(tmp_path, monkeypatch, OWN)
+    monkeypatch.setattr(model, "load", lambda directory: pytest.fail("built-in model used"))
+    out = tmp_path / "review.csv"
+    assert cli.main(["--requirements", str(requirements), "--out", str(out), "--embedder", "own_model:embed"]) == 0
+    rows = list(csv.DictReader(out.open(encoding="utf-8")))
+    assert any(r["suggested_clause"] == "cra:annex1.p1.2e" for r in rows if r["requirement"] == "R1")
+    assert all(r["model"] == "own function own_model:embed" and r["decision"] == "" for r in rows)
+    assert "receives your requirement texts" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("spec", "body", "message"),
+    [
+        ("own_model", OWN, "module:function"),
+        ("no_such_module:embed", OWN, "no_such_module"),
+        ("own_model:nope", OWN, "nope"),
+        ("own_model:embed", "def embed(texts): return [[1.0, 2.0]]", "one row per text"),
+        ("own_model:embed", "def embed(texts): return [[1.0], [1.0, 2.0]] * len(texts)", "one row per text"),
+        ("own_model:embed", "def embed(texts): return [[float('nan'), 1.0] for t in texts]", "finite"),
+        ("own_model:embed", "def embed(texts): return [[0.0, 0.0] for t in texts]", "zero"),
+    ],
+)
+def test_unusable_own_function_is_explained(requirements, tmp_path, monkeypatch, capsys, spec, body, message):
+    own(tmp_path, monkeypatch, body)
+    out = tmp_path / "review.csv"
+    assert cli.main(["--requirements", str(requirements), "--out", str(out), "--embedder", spec]) == 2
+    assert message in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_error_inside_the_own_function_is_not_hidden(requirements, tmp_path, monkeypatch):
+    own(tmp_path, monkeypatch, "def embed(texts): raise KeyError('their bug')")
+    with pytest.raises(KeyError, match="their bug"):
+        cli.main(
+            ["--requirements", str(requirements), "--out", str(tmp_path / "o.csv"), "--embedder", "own_model:embed"]
+        )
+
+
+def test_model_dir_and_embedder_exclude_each_other(requirements, tmp_path):
+    args = ["--requirements", str(requirements), "--out", str(tmp_path / "r.csv"), "--embedder", "a:b"]
+    with pytest.raises(SystemExit):
+        cli.main([*args, "--model-dir", str(tmp_path)])
