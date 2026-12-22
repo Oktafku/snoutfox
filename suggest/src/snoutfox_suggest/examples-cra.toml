@@ -1,0 +1,244 @@
+# Example requirements per CRA clause, used only to compare wording. Synthetic: drafted by an AI tool (Claude) from the
+# public text of Regulation (EU) 2024/2847, Annex I (https://eur-lex.europa.eu/eli/reg/2024/2847/oj). Not from any real
+# product. Informative, not legal advice.
+pack = "cra"
+
+# Ordinary product requirements that are not about security.
+unrelated = [
+    "The search returns results within 300 milliseconds.",
+    "The pump delivers 5 litres per minute with a tolerance of 2 percent.",
+    "The display shows the time in 24-hour format.",
+    "The app supports English, German and Polish.",
+    "Invoices are exported as PDF.",
+    "The battery lasts at least 12 hours in normal use.",
+    "The motor stops within 0.5 seconds after the stop button is pressed.",
+    "The report lists all orders of the last month.",
+    "The temperature sensor is accurate to 0.3 degrees.",
+    "The user can sort the list by date.",
+    "The thermostat switches the heating on when the room is colder than the set value.",
+    "The system processes 500 orders per minute.",
+    "The scale shows the weight in kilograms.",
+    "The housing withstands a drop from one metre.",
+    "The robot returns to its charging station when the battery is below 15 percent.",
+    "The alarm sounds when the water level rises above the limit.",
+    "The calendar marks public holidays.",
+    "The scanner reads barcodes from a distance of 20 centimetres.",
+    "The model predicts delivery time with a mean error below 10 minutes.",
+    "The printer prints 20 pages per minute.",
+    "The washing machine shows the remaining time.",
+    "The program uses at most 200 MB of memory.",
+    "The dashboard refreshes every five seconds.",
+    "The fan speed rises with the temperature.",
+]
+
+[clauses]
+"annex1.p1.2a" = [
+    "The release is blocked when the dependency scan lists a vulnerability in the known exploited vulnerabilities catalogue.",
+    "The shipped image contains no component with an open CVE rated critical or high at release time.",
+    "A vulnerability scan of the final build reports no known exploitable findings.",
+    "Before each release, all third-party libraries are checked against public vulnerability databases.",
+    "The container base image is scanned and must show zero exploitable CVEs before publication.",
+    "No package with a published exploit may be part of the release candidate.",
+    "The build fails when a dependency has a security advisory without a documented non-exploitability reason.",
+    "Known vulnerabilities in the bootloader are fixed before the product is placed on the market.",
+]
+"annex1.p1.2b" = [
+    "The device forces the user to set an individual password at first start and ships with no default password.",
+    "Remote access is disabled in the factory settings.",
+    "A long press on the reset button returns the router to its factory configuration.",
+    "Debug interfaces are off in the shipped configuration.",
+    "All optional services are disabled until an administrator turns them on.",
+    "The app starts with the strictest security settings selected.",
+    "A factory reset restores the original secure settings.",
+    "Guest accounts are disabled by default after installation.",
+]
+"annex1.p1.2c" = [
+    "The device checks for security updates daily and installs them automatically unless the user opts out.",
+    "The user is notified when a new update is available and can postpone it for up to seven days.",
+    "The controller firmware can be updated in the field.",
+    "Automatic updates are enabled by default and can be switched off in the settings.",
+    "The application shows a message when a security patch is ready to install.",
+    "Every component with software can receive security patches over the support period.",
+    "An update that fails to install leaves the previous working version in place.",
+    "The camera downloads and applies security fixes overnight.",
+]
+"annex1.p1.2d" = [
+    "Users log in with a password and a second factor before they can change settings.",
+    "An account is locked for 15 minutes after five failed login attempts.",
+    "Only users with the administrator role can create other users.",
+    "The API rejects requests without a valid access token.",
+    "The door lock accepts commands only from paired phones.",
+    "Sessions expire after 20 minutes without activity.",
+    "The service port requires authentication with a client certificate.",
+    "The administrator is alerted when someone tries to log in with an unknown account.",
+]
+"annex1.p1.2e" = [
+    "Customer records are encrypted at rest with AES-256.",
+    "All traffic between the app and the server uses TLS 1.2 or higher.",
+    "Passwords are stored as salted hashes.",
+    "Encryption keys are kept in a hardware security module.",
+    "Backups are encrypted before they leave the server.",
+    "The Bluetooth link between sensor and phone is encrypted.",
+    "Log files contain no passwords, tokens or personal data in clear text.",
+    "Secrets are stored in the secure element and cannot be read out.",
+]
+"annex1.p1.2f" = [
+    "The bootloader starts only firmware with a valid digital signature.",
+    "Configuration files carry a checksum and the device refuses to load a modified file.",
+    "Commands carry a message authentication code and altered commands are discarded.",
+    "The database detects and reports corrupted records.",
+    "Messages that were captured and sent again are rejected.",
+    "Software packages are signed and the installer verifies the signature.",
+    "Unauthorised changes to the program memory are detected at start-up.",
+    "Audit entries cannot be altered after they are written.",
+]
+"annex1.p1.2g" = [
+    "The app collects only the data needed to deliver the service.",
+    "The product does not record location because the function does not need it.",
+    "Video is analysed on the camera and only the count of people is sent.",
+    "Telemetry contains no names, addresses or serial numbers of users.",
+    "The registration form asks only for an email address.",
+    "Raw sensor recordings are discarded after the result is computed.",
+    "Diagnostic reports leave out personal data.",
+    "Each data field sent to the cloud has a documented purpose.",
+]
+"annex1.p1.2h" = [
+    "The server stays available during a flood of connection requests.",
+    "Requests from one client are limited to 100 per minute.",
+    "The system recovers its basic functions within 60 seconds after a power failure.",
+    "The device keeps working locally when the cloud service is down.",
+    "Invalid network packets do not crash the service.",
+    "A watchdog restarts the application when it stops responding.",
+    "A second server takes over when the first one fails.",
+    "The control loop continues to run while the network interface is under attack.",
+]
+"annex1.p1.2i" = [
+    "The device limits its outgoing traffic so that it does not overload the home network.",
+    "Clients wait a random time before reconnecting so that they do not hit the server all at once.",
+    "The product does not answer broadcast requests that could be used to amplify attacks.",
+    "A failed update server request is retried with increasing delay.",
+    "The radio module respects the duty cycle so that other devices can transmit.",
+    "The product does not send unsolicited traffic to other hosts on the network.",
+    "A fault in the device does not block the shared bus for other participants.",
+    "Polling of third-party services is capped to avoid degrading them.",
+]
+"annex1.p1.2j" = [
+    "Only port 443 is open on the external interface.",
+    "Unused network services are removed from the image.",
+    "The JTAG interface is locked on production units.",
+    "Input from external interfaces is validated for length and type.",
+    "The product exposes no administrative interface to the internet.",
+    "Unneeded packages and drivers are not part of the build.",
+    "The USB port accepts only the documented device classes.",
+    "Every external interface is listed and has a documented purpose.",
+]
+"annex1.p1.2k" = [
+    "Processes run with the lowest privileges they need.",
+    "The web interface runs in a sandbox separated from the control software.",
+    "The firmware is compiled with stack canaries and address space layout randomisation.",
+    "Memory pages are either writable or executable, never both.",
+    "Network segments are separated so that a compromised part cannot reach the controller.",
+    "Each service runs in its own container with a read-only file system.",
+    "A stolen device key gives access to that one device only.",
+    "The parser runs in an isolated process without file system access.",
+]
+"annex1.p1.2l" = [
+    "Successful and failed logins are written to the audit log.",
+    "The system logs every change of the configuration with user and time.",
+    "Access to patient records is recorded.",
+    "Security events are sent to a central log server.",
+    "The user can turn off activity logging in the settings.",
+    "The device keeps a log of the last 1000 security events.",
+    "Deleting or exporting data creates a log entry.",
+    "The monitoring dashboard shows unusual access to services.",
+]
+"annex1.p1.2m" = [
+    "The user can delete the account and all data permanently.",
+    "Before resale, a wipe function removes all personal settings and data from the device.",
+    "Data exported to a new device is transferred over an encrypted connection.",
+    "After deletion, user data cannot be recovered from the storage.",
+    "The app offers a menu item to erase all stored recordings.",
+    "Decommissioning destroys all keys and customer data on the device.",
+    "Users can move their data to another product through a protected export.",
+    "Removing a user removes all data that belongs to that user.",
+]
+"annex1.p2.1" = [
+    "Each release includes a software bill of materials in SPDX format.",
+    "All open-source components and their versions are listed.",
+    "Vulnerabilities found in the product are documented in a register.",
+    "The build generates a machine-readable list of top-level dependencies.",
+    "Every third-party component is recorded with supplier, name and version.",
+    "The component inventory is updated with each build.",
+    "Each known vulnerability has an entry with affected component and status.",
+    "The SBOM covers the operating system packages of the image.",
+]
+"annex1.p2.2" = [
+    "Critical vulnerabilities are fixed within 14 days after they are confirmed.",
+    "Security fixes are delivered separately from new features.",
+    "Each reported vulnerability is assessed and gets a remediation deadline by severity.",
+    "A patch for a high-severity flaw is released without waiting for the next feature release.",
+    "Vulnerable dependencies are upgraded or replaced without delay.",
+    "The security team tracks each vulnerability until it is resolved.",
+    "Supported versions receive security patches for five years.",
+    "A hotfix process exists for urgent security problems.",
+]
+"annex1.p2.3" = [
+    "A penetration test is carried out once a year by an independent team.",
+    "Static code analysis runs on every merge request.",
+    "The security of the product is reviewed before each major release.",
+    "Fuzz testing of the network protocols runs every night.",
+    "Security regression tests are part of the test suite.",
+    "The threat model is reviewed every six months.",
+    "Code changes in security modules need a review by a second engineer.",
+    "Dynamic application security testing is run against the staging system weekly.",
+]
+"annex1.p2.4" = [
+    "Fixed vulnerabilities are published in a security advisory with severity and affected versions.",
+    "Release notes list the CVE numbers that the update fixes.",
+    "Users find instructions on how to remediate a fixed vulnerability on the website.",
+    "Advisories are published in CSAF format after the fix is available.",
+    "Publication of vulnerability details can be delayed until users had time to patch.",
+    "The advisory describes the impact of the fixed flaw and how to identify affected products.",
+    "A public page lists all resolved security issues.",
+    "The manufacturer requests a CVE identifier for each fixed vulnerability.",
+]
+"annex1.p2.5" = [
+    "The company has a published coordinated vulnerability disclosure policy.",
+    "The disclosure policy states response times for security researchers.",
+    "Reported vulnerabilities are handled under a written disclosure process.",
+    "The policy promises no legal action against researchers acting in good faith.",
+    "The vulnerability disclosure policy is reviewed yearly and enforced.",
+    "Staff follow the coordinated disclosure procedure for each external report.",
+    "Disclosure dates are agreed with the person who reported the vulnerability.",
+    "The website links to the rules for responsible disclosure.",
+]
+"annex1.p2.6" = [
+    "A security contact address is given on the product page.",
+    "The website serves a security.txt file with an email address for reports.",
+    "Researchers can report vulnerabilities through a web form.",
+    "Vulnerabilities found in third-party components are reported to their maintainers.",
+    "The manual names a contact for reporting security problems.",
+    "Reports can be sent encrypted with the published PGP key.",
+    "The manufacturer shares information on potential vulnerabilities with component suppliers.",
+    "The support team forwards incoming vulnerability reports to the security contact.",
+]
+"annex1.p2.7" = [
+    "Updates are downloaded over an authenticated and encrypted channel.",
+    "The update server signs each update package.",
+    "The device verifies the origin of an update before it installs it.",
+    "Updates are distributed through a content network with signed manifests.",
+    "Installing an older firmware version than the current one is refused.",
+    "The update client checks the certificate of the update server.",
+    "Update packages are rolled out automatically in stages.",
+    "Update signing keys are kept offline.",
+]
+"annex1.p2.8" = [
+    "Security updates are free of charge for all customers.",
+    "Each security update comes with a message that tells users what to do.",
+    "Customers are informed by email as soon as a security update is available.",
+    "Security patches are sent out without delay after release approval.",
+    "The advisory tells users about recommended actions after the update.",
+    "Users without a support contract also receive security updates.",
+    "Security updates are made available to all users on the day they are approved.",
+    "The update notice explains which risk the update removes.",
+]

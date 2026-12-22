@@ -72,6 +72,9 @@ then by ID.
 - No network access and no ALM or issue-tracker connectors. The engine reads exported files.
 - The HTML report escapes every input value (`html.escape`) and loads nothing from outside the file, so it can be
   opened offline, attached to a ticket or printed to PDF.
+- `suggest/` is a separate, optional package (`snoutfox-suggest`) with its own dependencies. It imports the loaders from
+  `formats`; nothing in `src/snoutfox/` imports it. It writes a review file and never edits the requirements, so a
+  clause reaches the engine only after a person has put it in the `clauses` column.
 - `action.yml` (GitHub Action) is a thin wrapper: it installs the package from the action's own checkout into a
   separate virtual environment, runs `snoutfox check`, appends the Markdown report to the job summary, uploads the
   report directory and passes the exit code on. It holds no logic of its own.
