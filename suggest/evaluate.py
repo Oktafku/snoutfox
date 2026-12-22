@@ -1,6 +1,6 @@
 """Leave-one-out check on the synthetic examples: hide one, then see whether its own clause is suggested.
 
-Run: uv run python evaluate.py [model directory]"""
+Run: uv run python evaluate.py path/to/model/folder"""
 
 import sys
 from pathlib import Path

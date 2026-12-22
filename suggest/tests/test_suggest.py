@@ -1,12 +1,12 @@
 """The model is replaced by a word-count embedder, so these tests need no download."""
 
 import csv
-import hashlib
-import io
-import os
+import json
+import re
+import subprocess
 import sys
-import tarfile
-import types
+import tomllib
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -103,55 +103,58 @@ def test_existing_review_file_is_not_overwritten(requirements, tmp_path, monkeyp
     assert code == 2 and out.read_text() == "my decisions"
 
 
-def test_missing_model_is_explained_and_nothing_is_downloaded(requirements, tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(model.urllib.request, "urlopen", lambda *a, **k: pytest.fail("network used"))
+def test_missing_model_says_which_files_to_copy_in(requirements, tmp_path, capsys):
     args = ["--requirements", str(requirements), "--out", str(tmp_path / "o.csv"), "--model-dir", str(tmp_path / "m")]
     assert cli.main(args) == 2
-    assert "--download-model" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert all(name in err for name in model.FILES)
+    assert not (tmp_path / "o.csv").exists()
 
 
-def archive():
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as t:
-        for name in model.FILES:
-            t.addfile(tarfile.TarInfo(f"onnx/{name}"), io.BytesIO())
-    return buf.getvalue()
-
-
-def test_download_with_wrong_hash_is_refused(tmp_path, monkeypatch):
-    monkeypatch.setattr(model.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(archive()))
-    with pytest.raises(model.ModelError):
-        model.download(tmp_path / "m")
-    assert not (tmp_path / "m").exists()
-
-
-def test_download_with_right_hash_is_unpacked(tmp_path, monkeypatch):
-    data = archive()
-    monkeypatch.setattr(model, "SHA256", hashlib.sha256(data).hexdigest())
-    monkeypatch.setattr(model.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(data))
-    model.download(tmp_path / "m")
-    assert {p.name for p in (tmp_path / "m").iterdir()} == set(model.FILES)
-
-
-def test_runtime_telemetry_is_off_before_the_runtime_is_imported(tmp_path, monkeypatch):
+def test_changed_model_file_is_refused(tmp_path):
     for name in model.FILES:
-        (tmp_path / name).touch()
-    seen = []
-
-    class Runtime(types.ModuleType):
-        def __getattr__(self, name):
-            seen.append(os.environ.get("ORT_DISABLE_TELEMETRY"))
-            raise RuntimeError("stop here")
-
-    monkeypatch.delenv("ORT_DISABLE_TELEMETRY", raising=False)
-    monkeypatch.setitem(sys.modules, "onnxruntime", Runtime("onnxruntime"))
-    monkeypatch.setitem(sys.modules, "tokenizers", types.SimpleNamespace(Tokenizer=FakeTokenizer))
-    with pytest.raises(RuntimeError, match="stop here"):
+        (tmp_path / name).write_text("something else")
+    with pytest.raises(model.ModelError, match="SHA-256 differs"):
         model.load(tmp_path)
-    assert seen == ["1"]
 
 
-class FakeTokenizer:
-    @staticmethod
-    def from_file(path):
-        return types.SimpleNamespace(enable_truncation=lambda n: None, enable_padding=lambda: None)
+def test_no_module_that_can_open_a_connection_is_imported():
+    code = (
+        "import sys, snoutfox_suggest.cli\n"
+        "bad = {'socket', '_socket', 'ssl', 'http.client', 'urllib.request', 'subprocess'} & set(sys.modules)\n"
+        "print(sorted(bad))"
+    )
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "[]"
+
+
+def test_numpy_and_snoutfox_are_the_only_dependencies():
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert [re.split("[<>=]", d)[0] for d in project["dependencies"]] == ["numpy", "snoutfox"]
+
+
+def test_words_follow_the_uncased_bert_split():
+    assert model.words("Node-to-broker: caf\u00e9, 1 kHz!") == [
+        "node",
+        "-",
+        "to",
+        "-",
+        "broker",
+        ":",
+        "cafe",
+        ",",
+        "1",
+        "khz",
+        "!",
+    ]
+
+
+def test_token_ids_take_the_longest_known_piece():
+    vocab = {"[UNK]": 0, "[CLS]": 1, "[SEP]": 2, "fire": 3, "firm": 4, "##ware": 5, "##w": 6}
+    assert model.token_ids("Firmware fire xyz", vocab) == [1, 4, 5, 3, 0, 2]
+
+
+def test_tensors_are_read_from_the_safetensors_layout():
+    header = json.dumps({"__metadata__": {}, "a": {"dtype": "F32", "shape": [1, 2], "data_offsets": [0, 8]}}).encode()
+    data = len(header).to_bytes(8, "little") + header + np.array([1.5, -2], "<f4").tobytes()
+    assert model.read_tensors(data)["a"].tolist() == [[1.5, -2.0]]

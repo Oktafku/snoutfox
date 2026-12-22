@@ -7,9 +7,7 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2",
-    "onnxruntime>=1.32",
     "snoutfox>=0.1.1",
-    "tokenizers>=0.20,<1",
 ]
 
 [dependency-groups]

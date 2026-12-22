@@ -36,15 +36,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mapping", help="column mapping (TOML) for a tool export")
     parser.add_argument("--pack", choices=["cra"], default="cra")
     parser.add_argument("--out", required=True, type=Path, help="review file to write (CSV); must not exist yet")
-    parser.add_argument("--model-dir", type=Path, default=model.DEFAULT_DIR)
-    parser.add_argument("--download-model", action="store_true", help=f"fetch the model from {model.URL} if missing")
+    parser.add_argument("--model-dir", type=Path, default=model.DEFAULT_DIR, help="folder with the model files")
     args = parser.parse_args(argv)
     try:
         reqs = load_requirements(args.requirements, load_mapping(args.mapping) if args.mapping else None)
         if args.out.exists():
             raise model.ModelError(f"{args.out} already exists and may hold decisions; choose another name")
-        if args.download_model and not all((args.model_dir / f).is_file() for f in model.FILES):
-            model.download(args.model_dir)
         embed = model.load(args.model_dir)
     except (FormatError, model.ModelError, OSError) as e:
         print(f"invalid: {e}", file=sys.stderr)

@@ -10,12 +10,18 @@ Informative, not legal advice.**
 
 ## Use
 
-From a clone (the add-on is not on PyPI):
+Get the model once (91 MB). The add-on cannot download anything, so fetch these two files yourself, on any machine, and
+copy them into one folder:
+
+- [`model.safetensors`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/model.safetensors)
+- [`vocab.txt`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/vocab.txt)
+
+Then, from a clone (the add-on is not on PyPI):
 
 ```bash
 cd suggest
 uv sync
-uv run snoutfox-suggest --requirements ../examples/telemetry/requirements.csv --out review.csv --download-model
+uv run snoutfox-suggest --requirements ../examples/telemetry/requirements.csv --out review.csv --model-dir path/to/folder
 ```
 
 1. Open `review.csv`. Each row holds one suggestion with the clause wording, a similarity score, whether the
@@ -41,25 +47,26 @@ from the public text of [Regulation (EU) 2024/2847](https://eur-lex.europa.eu/el
 
 ## What leaves your machine
 
-The add-on does not send your requirements anywhere. Its only download is the model (83 MB), and only with
-`--download-model`. It comes from `chroma-onnx-models.s3.amazonaws.com`, the copy the Chroma database project publishes,
-and is refused if its SHA-256 differs from the one in `model.py`. The review file records that hash. ONNX Runtime, the
-library that runs the model, sends usage data to Microsoft by default. The add-on sets `ORT_DISABLE_TELEMETRY=1`, which
-switches that off on Linux and macOS. On Windows this switch may have no effect, and Windows may send usage data to
-Microsoft, depending on your settings. After the download the add-on needs no network.
+Nothing. The add-on contains no network code, no download and no usage reporting, and it runs with the network
+unplugged. Its only dependencies are numpy and Snoutfox itself. It reads your requirements file and the two model files,
+and writes one review file where you tell it to.
+
+Each run checks both model files against the SHA-256 values in `model.py` and refuses anything else. The review file
+records the hash of the model. Installing the packages and fetching the model are the only steps that need a connection,
+and you can do both on another machine and copy the files over.
 
 ## How good is it?
 
 Measured on synthetic examples, leaving one out at a time: the example's own clause was among the suggestions for 153
 of 168 and came first for 114. Of 24 unrelated examples, 16 got no suggestion, so expect some to reject. Reproduce it
-with `uv run python evaluate.py`. The same examples were used to choose the method, so expect lower figures on real
+with `uv run python evaluate.py path/to/folder`. The same examples were used to choose the method, so expect lower figures on real
 requirements. There is no independent test on real products yet.
 
 ## Develop
 
 ```bash
 uv sync
-uv run pytest -q     # no download needed
+uv run pytest -q     # the model is not needed
 ```
 
 Apache-2.0, like Snoutfox.
