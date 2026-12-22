@@ -1,7 +1,7 @@
 [project]
 name = "snoutfox-suggest"
 version = "0.0.1"
-description = "Optional Snoutfox add-on: suggests clauses for each requirement, for a person to accept or reject"
+description = "Optional Snoutfox add-on: lists the CRA Annex I points no requirement names yet, with the closest wording, for a person to answer"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
