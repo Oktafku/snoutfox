@@ -69,7 +69,7 @@ answer. `snoutfox check` and its report do not use a model.
 ## In CI (GitHub Actions)
 
 ```yaml
-- uses: Oktafku/snoutfox@v0.1.1
+- uses: Oktafku/snoutfox@v0.1.2
   with:
     requirements: requirements.csv
     results: results.json        # optional: measured values

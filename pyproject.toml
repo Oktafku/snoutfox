@@ -1,6 +1,6 @@
 [project]
 name = "snoutfox"
-version = "0.1.1"
+version = "0.1.2"
 description = "Proof of concept: requirement-traced test evidence for ML and safety-related software components"
 readme = "README.md"
 license = "Apache-2.0"
