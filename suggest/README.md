@@ -47,20 +47,21 @@ from the public text of [Regulation (EU) 2024/2847](https://eur-lex.europa.eu/el
 
 ## What leaves your machine
 
-Nothing. The add-on contains no network code, no download and no usage reporting, and it runs with the network
-unplugged. Its only dependencies are numpy and Snoutfox itself. It reads your requirements file and the two model files,
-and writes one review file where you tell it to.
+Nothing. The add-on contains no network code, no download and no usage reporting, and once installed it runs with the
+network unplugged. Its only dependencies are numpy and Snoutfox itself. It reads your requirements file, your mapping
+file if you give one, the two model files and the clause and example files that come with the packages. It writes one
+review file where you tell it to. That file contains your requirement text, so store it with the same care.
 
 Each run checks both model files against the SHA-256 values in `model.py` and refuses anything else. The review file
-records the hash of the model. Installing the packages and fetching the model are the only steps that need a connection,
-and you can do both on another machine and copy the files over.
+records the hash of the model. Only installing the packages and fetching the model need a connection. You can fetch the
+model on another machine and copy it over.
 
 ## How good is it?
 
 Measured on synthetic examples, leaving one out at a time: the example's own clause was among the suggestions for 153
 of 168 and came first for 114. Of 24 unrelated examples, 16 got no suggestion, so expect some to reject. Reproduce it
-with `uv run python evaluate.py path/to/folder`. The same examples were used to choose the method, so expect lower figures on real
-requirements. There is no independent test on real products yet.
+with `uv run python evaluate.py path/to/folder`. The same examples were used to choose the method, so expect lower
+figures on real requirements. There is no independent test on real products yet.
 
 ## Develop
 
