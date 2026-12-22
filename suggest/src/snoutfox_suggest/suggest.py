@@ -1,4 +1,4 @@
-"""Rank clauses by how close their wording is to a requirement. Suggestions only: a person decides."""
+"""Find the pieces (requirements, tests, notes) whose wording is closest to a clause. A person decides."""
 
 from __future__ import annotations
 
@@ -33,23 +33,28 @@ def _centre(vectors: np.ndarray) -> np.ndarray:
     return mean / np.linalg.norm(mean)
 
 
-def rank(
-    statements: Sequence[str],
+def closest(
     clauses: dict[str, str],
+    pieces: Sequence[str],
+    loose: Sequence[bool],
     examples: dict[str, list[str]],
     unrelated: Sequence[str],
     embed: Embed,
-) -> list[list[tuple[str, float]]]:
-    """Per statement, up to LIMIT (clause ID, similarity), best first.
+) -> dict[str, list[tuple[int, float]]]:
+    """Per clause, up to LIMIT (index into pieces, similarity), best first.
 
-    A clause is the average of its wording and its examples. Clauses that are no closer to the statement than the
-    average unrelated requirement are left out."""
-    ids = list(clauses)
-    centres = np.stack([_centre(embed([clauses[c], *examples.get(c, [])])) for c in ids])
-    vectors = embed(statements)
+    A clause is the average of its wording and its examples. A piece is left out where it is closer to the average
+    unrelated requirement than to the clause. Loose pieces (test names, notes) are short and many, so they must also
+    have the clause among their two closest, and be closer to it than any unrelated example is to any clause."""
+    if not pieces:
+        return {c: [] for c in clauses}
+    centres = np.stack([_centre(embed([text, *examples.get(c, [])])) for c, text in clauses.items()])
+    vectors, others = embed(pieces), embed(unrelated)
     scores = vectors @ centres.T
-    floor = vectors @ _centre(embed(unrelated)) if unrelated else np.full(len(vectors), -1.0)
-    return [
-        [(ids[j], float(row[j])) for j in np.argsort(-row, kind="stable")[:LIMIT] if row[j] > low]
-        for row, low in zip(scores, floor)
-    ]
+    offered = scores > (vectors @ _centre(others))[:, None]
+    second_best = np.sort(scores, axis=1)[:, -2:].min(axis=1, keepdims=True)
+    offered &= ~np.asarray(loose)[:, None] | ((scores >= second_best) & (scores > (others @ centres.T).max()))
+    return {
+        c: [(int(i), float(scores[i, j])) for i in np.argsort(-scores[:, j], kind="stable") if offered[i, j]][:LIMIT]
+        for j, c in enumerate(clauses)
+    }

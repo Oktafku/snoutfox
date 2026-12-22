@@ -1,4 +1,5 @@
-"""Leave-one-out check on the synthetic examples: hide one, then see whether its own clause is suggested.
+"""Check on the synthetic examples: hide one example per clause, then see whether each clause finds its own among
+all the hidden ones and the unrelated examples.
 
 Run: uv run python evaluate.py --model-dir path/to/folder (or --embedder module:function)"""
 
@@ -7,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from snoutfox_suggest import model
-from snoutfox_suggest.suggest import load_clauses, load_examples, rank
+from snoutfox_suggest.suggest import closest, load_clauses, load_examples
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--model-dir", type=Path, default=model.DEFAULT_DIR)
@@ -24,14 +25,18 @@ def embed(batch):
     return np.stack([vectors[t] for t in batch])
 
 
-first = top = total = 0
-for clause, group in examples.items():
-    for text in group:
-        others = {**examples, clause: [t for t in group if t != text]}
-        found = [c for c, _ in rank([text], clauses, others, unrelated, embed)[0]]
-        total += 1
-        first += found[:1] == [clause]
-        top += clause in found
-quiet = sum(rank([t], clauses, examples, [u for u in unrelated if u != t], embed) == [[]] for t in unrelated)
-print(f"own clause suggested first: {first} of {total}; among the suggestions: {top} of {total}")
-print(f"unrelated examples left without a suggestion: {quiet} of {len(unrelated)}")
+for loose in (False, True):
+    first = top = total = 0
+    for n in range(min(map(len, examples.values()))):
+        hidden = {c: group[n] for c, group in examples.items()}
+        others = {c: [t for t in group if t != hidden[c]] for c, group in examples.items()}
+        # Half of the unrelated examples are pieces to be ignored, the other half are what the add-on compares with.
+        pieces = [*hidden.values(), *unrelated[::2]]
+        found = closest(clauses, pieces, [loose] * len(pieces), others, unrelated[1::2], embed)
+        for clause, hits in found.items():
+            names = [pieces[i] for i, _ in hits]
+            total += 1
+            first += names[:1] == [hidden[clause]]
+            top += hidden[clause] in names
+    kind = "tests and notes" if loose else "requirements"
+    print(f"matched as {kind}: own example first for {first} of {total}, among the three for {top}")

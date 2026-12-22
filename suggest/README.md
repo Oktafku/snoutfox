@@ -1,9 +1,10 @@
 # snoutfox-suggest
 
-An optional add-on to [Snoutfox](https://github.com/Oktafku/snoutfox). It compares each requirement with the points of
-CRA Annex I and suggests up to three that use similar wording, for a person to accept or reject.
+An optional add-on to [Snoutfox](https://github.com/Oktafku/snoutfox). It goes through the points of CRA Annex I, picks
+the ones that none of your requirements names yet, and shows the requirements, tests and notes with the closest wording.
+A person then answers each open point: covered by something, does not apply, or still to do.
 
-**Suggestions only, from text similarity. A person must accept or reject each one. They can be wrong or miss clauses.
+**Suggestions only, from text similarity. A person must answer each row. They can be wrong or miss a better match.
 Informative, not legal advice.**
 
 `snoutfox check` and its report do not use a model. This is a separate package, and Snoutfox works without it.
@@ -21,26 +22,39 @@ Then, from a clone (the add-on is not on PyPI):
 ```bash
 cd suggest
 uv sync
-uv run snoutfox-suggest --requirements ../examples/telemetry/requirements.csv --out review.csv --model-dir path/to/folder
+uv run snoutfox-suggest --requirements requirements.csv --junit junit.xml --out review.csv --model-dir path/to/folder
 ```
 
-1. Open `review.csv`. Each row holds one suggestion with the clause wording, a similarity score, whether the
-   requirement already names that clause, and an empty `decision` column for you.
-2. Copy the clause IDs you accept into the `clauses` column of your requirements file. The add-on never changes that
-   file, and it refuses to overwrite an existing review file.
-3. Run `snoutfox validate` and `snoutfox check` as usual.
+Give it what you have. At least one of these is needed:
 
-A requirement without a suggestion gets a row that says so. That does not mean that no clause fits. The similarity
-score only orders the suggestions; it says nothing about whether a mapping is right.
+| Option | What it reads |
+|---|---|
+| `--requirements` | A Snoutfox requirements file, or a tool export with `--mapping` |
+| `--junit` | Test results as JUnit XML; may be repeated. Only the names of tests that passed are compared |
+| `--notes` | A text file with one item per line, such as a copied list; may be repeated. Running text matches poorly |
 
-A tool export works with the same `--mapping` file as Snoutfox. Only the `cra` pack is supported, and only Annex I
-Part I (2)(a) to (m) and Part II (1) to (8).
+- **Requirements already mapped:** only the points that no requirement names are listed, so a good mapping gives a short
+  file.
+- **Starting from scattered pieces:** leave out what you don't have. With only tests or notes, all 21 points are listed.
+
+1. Open `review.csv`. Each row is one open point with its wording, up to three close matches with a similarity score,
+   and an empty `answer` column for you.
+2. Where a requirement covers the point, add the clause ID to its `clauses` column. Where only a test does, write the
+   requirement it checks. If a point does not apply, CRA Article 13(4) asks for a clear justification in the technical
+   documentation.
+3. Run it again under a new file name to see what is still open, then `snoutfox validate` and `snoutfox check` as usual.
+
+The add-on never changes your files and refuses to overwrite a review file. "Nothing close found" does not mean that
+nothing covers the point, and a named clause does not mean that it is met. Only the `cra` pack is supported, and only
+Annex I Part I (2)(a) to (m) and Part II (1) to (8).
 
 ## How it works
 
 A small text-embedding model (all-MiniLM-L6-v2) turns sentences into vectors. Each clause is the average of its
-Official Journal wording and eight example requirements. A clause is suggested when it is closer to the requirement than
-a set of ordinary, unrelated requirements is. The model is used as downloaded. It writes no text.
+Official Journal wording and eight example requirements. A match is shown when it is closer to the clause than to a set
+of ordinary, unrelated requirements. Test names and notes are short and many, so they must pass two more checks: the
+clause is one of their two closest, and they are closer to it than any unrelated example is to any clause.
+The model is used as downloaded. It writes no text.
 
 The example requirements in `src/snoutfox_suggest/examples-cra.toml` are synthetic: an AI tool (Claude) drafted them
 from the public text of [Regulation (EU) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
@@ -60,9 +74,9 @@ def embed(texts: list[str]) -> list[list[float]]:
 uv run snoutfox-suggest --requirements requirements.csv --out review.csv --embedder own_model:embed
 ```
 
-The function gets the requirement statements, the clause wording and the example requirements. **It is your code: what it
-does with those texts, including sending them anywhere, is outside this add-on.** The review file names the function
-instead of a model hash. Chat models do not fit here; it has to be an embedding model.
+The function gets the texts of your requirements, tests and notes, the clause wording and the example requirements. **It
+is your code: what it does with those texts, including sending them anywhere, is outside this add-on.** The review file
+names the function instead of a model hash. Chat models do not fit here; it has to be an embedding model.
 
 The figures below hold only for the built-in model. Check yours first:
 `uv run python evaluate.py --embedder own_model:embed`.
@@ -70,10 +84,10 @@ The figures below hold only for the built-in model. Check yours first:
 ## What leaves your machine
 
 With the built-in model, nothing. The add-on contains no network code, no download and no usage reporting, and once
-installed it runs with the network unplugged. Its only dependencies are numpy and Snoutfox itself. It reads your
-requirements file, your mapping file if you give one, the two model files and the clause and example files that come
-with the packages. It writes one review file where you tell it to. That file contains your requirement text, so store it
-with the same care.
+installed it runs with the network unplugged. Its only dependencies are numpy and Snoutfox itself. It reads the
+files you name, the two model files and the clause and example files that come with the packages. It writes one review
+file where you tell it to. That file contains text from your requirements, tests and notes, so store it with the same
+care.
 
 Each run checks both model files against the SHA-256 values in `model.py` and refuses anything else. The review file
 records the hash of the model. Only installing the packages and fetching the model need a connection. You can fetch the
@@ -81,10 +95,18 @@ model on another machine and copy it over. With `--embedder`, this section holds
 
 ## How good is it?
 
-Measured on synthetic examples, leaving one out at a time: the example's own clause was among the suggestions for 153
-of 168 and came first for 114. Of 24 unrelated examples, 16 got no suggestion, so expect some to reject. Reproduce it
-with `uv run python evaluate.py --model-dir path/to/folder`. The same examples were used to choose the method, so expect lower
-figures on real requirements. There is no independent test on real products yet.
+Good enough to save some searching, not to be trusted on its own.
+
+- **One project with a careful mapping** ([Tuftlynx](https://github.com/Oktafku/tuftlynx), 46 requirements): 3 of 21
+  points were open. To test the matching, each of the 18 mapped points was also looked up: a requirement that belongs to
+  it was among the three closest for 16.
+- **Test names only:** on Tuftlynx and two other open-source projects (their test names read from the source), 26 of the
+  63 rows had a match. In one reading, 14 of those 26 had a fitting test among them, so expect about half to be wrong.
+- **Synthetic examples:** with one example per clause hidden, the clause found its own among the three closest for 138 of
+  168 when matched as requirements and 120 of 168 when matched as test names or notes. Reproduce this with
+  `uv run python evaluate.py --model-dir path/to/folder`.
+
+The same three projects and examples were used to choose the method, so expect lower figures on yours.
 
 ## Develop
 
