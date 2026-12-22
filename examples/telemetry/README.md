@@ -40,7 +40,8 @@ Open `reports/evidence-2017-11-08_2017-11-14-fault-speed-mph.md`. It shows:
   signals and the MAF estimator, with the failing one in red on the speed signal (from the `component` column);
 - fleet-level drift (REQ-MON-01) still passes. The unit error only shows up per vehicle, which is why the
   requirement exists;
-- which AI Act articles each requirement is mapped to (informative, not legal advice);
+- which AI Act articles each requirement is mapped to (informative, not legal advice). The mapping is illustrative: the
+  MAF estimator is not claimed to be a high-risk AI system;
 - SHA-256 of every input, so anyone can re-check the report.
 
 ## Regenerate from the telemetry repo

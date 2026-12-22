@@ -18,10 +18,10 @@ requirement can carry a metric, a threshold and the reason for that threshold, p
 passed, what failed and what has no evidence yet, ranked by risk, and which regulation or standard clause each item
 supports.
 
-It is domain-neutral. The first demo uses public vehicle telemetry
-([vehicle-telemetry-evidence](https://github.com/Oktafku/vehicle-telemetry-evidence)).
-[Tuftlynx](https://github.com/Oktafku/tuftlynx), a workshop environment monitor written in Rust, runs Snoutfox
-through the GitHub Action on every push to main and every pull request, and keeps the HTML report as a build artifact.
+It is domain-neutral. The main demo is [Tuftlynx](https://github.com/Oktafku/tuftlynx), a proof-of-concept workshop
+environment monitor written in Rust, with simulated sensors. It runs Snoutfox through the GitHub Action on every push to
+main and every pull request, and keeps the HTML report as a build artifact. This repo also has a smaller example on public vehicle telemetry
+([`examples/telemetry/`](https://github.com/Oktafku/snoutfox/blob/main/examples/telemetry/README.md)).
 
 ## How it works
 
@@ -62,14 +62,15 @@ snoutfox check --requirements requirements.csv --junit junit.xml --pack cra --re
 The AI Act and CRA clause packs ship inside the package: pass `--pack ai-act`, `--pack cra` or a path to your own
 TOML file. Both packs are drafts and informative only.
 
-Optional: [`suggest/`](https://github.com/Oktafku/snoutfox/tree/main/suggest) is a separate add-on that lists the CRA
-Annex I points no requirement names yet, with the requirements, tests and notes of the closest wording, for a person to
-answer. `snoutfox check` and its report do not use a model.
+Optional: [`suggest/`](https://github.com/Oktafku/snoutfox/tree/main/suggest) is a separate add-on (installed from
+source, not on PyPI) that lists the CRA Annex I points no requirement names yet, with the requirements, tests and notes of
+the closest wording, for a person to answer. It compares wording with a small text model, so matches can be wrong or
+missing. `snoutfox check` and its report do not use a model.
 
 ## In CI (GitHub Actions)
 
 ```yaml
-- uses: Oktafku/snoutfox@v0.1.1
+- uses: Oktafku/snoutfox@v0.1.2
   with:
     requirements: requirements.csv
     results: results.json        # optional: measured values
@@ -133,17 +134,16 @@ Gaps, highest risk first:
 | 4 | Check helpers: metric per data slice, robustness, drift; results writer | done |
 | 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text; AI Act entries include the Regulation (EU) 2026/1744 changes, applied by hand) |
 | 6 | Demo, legal review, decision on open source | done: demo on real telemetry, Apache-2.0 |
-| 7 | v0.1.0: packs inside the package, HTML report, PyPI release with trusted publishing, GitHub Action | ready, released when tagged |
+| 7 | v0.1.0: packs inside the package, HTML report, PyPI release with trusted publishing, GitHub Action | done |
 
 ## Docs
 
 - [`docs/formats.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md): the input files
 - [`docs/design.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design.md): components and the rules the judge applies
 - [`docs/design-log.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design-log.md): decisions and their sources
-- [`docs/walkthrough.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/walkthrough.md): a 10-minute demo script on the telemetry example
 - [`docs/releasing.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/releasing.md): how a version reaches PyPI and the Action
 
-Clause mappings are informative, not legal advice.
+Clause mappings are informative, not legal advice. A report is not a conformity assessment and not a certificate.
 
 DOORS, codebeamer, Polarion, PTC Integrity and Jira are trademarks of their owners; this project is not
 affiliated with them.
