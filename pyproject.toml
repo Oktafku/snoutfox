@@ -1,12 +1,12 @@
 [project]
 name = "snoutfox"
 version = "0.1.2"
-description = "Proof of concept: requirement-traced test evidence for ML and safety-related software components"
+description = "Proof of concept: requirements traceability from JUnit test results to a dated evidence report, with draft, informative CRA and AI Act clause packs"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = []
-keywords = ["test evidence", "traceability", "requirements", "AI Act", "Cyber Resilience Act", "pytest"]
+keywords = ["requirements traceability", "test evidence", "traceability", "requirements", "junit", "pytest", "Cyber Resilience Act", "CRA", "AI Act"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: Pytest",
@@ -17,7 +17,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Oktafku/snoutfox"
+Homepage = "https://www.bugzapper-testing.com/snoutfox/"
+Documentation = "https://github.com/Oktafku/snoutfox/tree/main/docs"
 Source = "https://github.com/Oktafku/snoutfox"
 Issues = "https://github.com/Oktafku/snoutfox/issues"
 
