@@ -107,7 +107,8 @@ the reader's light or dark setting, has an Auto / Light / Dark switch and prints
 `tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
 `requirements` (criterion, reason, value, tests passed/failed, risk, status, reason, components), `gaps` (IDs, highest risk first),
 `clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status
-changes, added and removed requirements; `null` without `--previous`). When any requirement names a component, the
+changes, criterion changes (`criteria`: metric, comparator or threshold), added and removed requirements; `null` without
+`--previous`). `--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. When any requirement names a component, the
 Markdown adds "Requirements by component": a Mermaid diagram (one box per component with its requirements inside, gaps in red, no connecting lines; GitHub renders
 it) and the same data as a table. It helps with the architecture parts of a technical file (CRA Annex VII point 2(a),
 AI Act Annex IV point 2) but is not an architecture description: it shows only what the requirements name.

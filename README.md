@@ -36,8 +36,9 @@ flowchart LR
     E{{"snoutfox check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
     E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
     E --> H["Exit code for CI:<br/>0 clean, 1 gaps, 2 bad input"]
-    E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last release"]
-    P["Last release's report"] -.-> E
+    E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last report"]
+    E --> C2["Pull request comment:<br/>what got worse, better, new,<br/>or has a changed criterion"]
+    P["Last release's report, or the<br/>base branch's on a pull request"] -.-> E
 ```
 
 1. **Requirements** say what must hold. A *measured* requirement has a metric, a threshold and the reason for it
@@ -52,7 +53,7 @@ flowchart LR
 5. **The report** (`--report-dir`) is the evidence record for the release, written as JSON, Markdown and a
    self-contained HTML page (light and dark with a switch, prints to PDF): every requirement with its criterion,
    reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
-   with `--previous` to list what changed.
+   with `--previous` to list what changed, including criteria that were changed, such as a loosened threshold.
 
 ## Install
 
@@ -71,19 +72,59 @@ missing. `snoutfox check` and its report do not use a model.
 
 ## In CI (GitHub Actions)
 
+Save this as `.github/workflows/evidence.yml` and change the test command and file names:
+
 ```yaml
-- uses: Oktafku/snoutfox@v0.1.2
-  with:
-    requirements: requirements.csv
-    results: results.json        # optional: measured values
-    junit: junit.xml             # one file per line
-    pack: cra                    # one pack per line
+name: evidence
+on:
+  push:
+    branches: [main]             # each run here is what pull requests are compared with
+  pull_request:
+permissions:
+  contents: read
+  actions: read                  # find the last report from main
+  pull-requests: write           # post the comment
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
+      - uses: Oktafku/snoutfox@v0.1.2
+        if: ${{ !cancelled() }}      # report failed tests too
+        with:
+          requirements: requirements.csv
+          junit: junit.xml           # one file per line
+          # results: results.json    # optional: measured values
+          # pack: cra                # optional: one pack per line
 ```
 
 The step writes the report to `snoutfox-report/`, adds the Markdown report to the job summary, uploads the folder as
 the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or invalid input (exit 2). Other inputs:
-`mapping`, `previous` (last release's report JSON), `report-dir`, `artifact-name` (empty to skip the upload). Output:
+`mapping`, `previous` (a report JSON to compare with), `pr-diff` (`"false"` turns off the pull request comparison), `report-dir`, `artifact-name` (empty to skip the upload). Output:
 `exit-code`. Python 3.11+ must be on the runner (it is on `ubuntu-latest`; else use `actions/setup-python` first).
+
+### What a pull request shows
+
+On a pull request the step finds the last report from the base branch, compares the two and keeps one comment up to date
+(in versions after 0.1.2):
+
+> ### Snoutfox: 1 open gap
+>
+> 10 pass · 1 fail · 0 no result · 0 untested
+>
+> Compared with the report for `2017-11-08_2017-11-14` (2026-12-23T22:30:00Z):
+>
+> | Change | Requirement | Before | Now | Why |
+> |---|---|---|---|---|
+> | Worse | REQ-MON-02 | pass | fail | 0.3 is not <= 0.1 |
+> | Criterion changed | REQ-ML-02 | maf_mae_current <= 6.25 | maf_mae_current <= 9 | 1.25 x declared MAE (5.0); post-release monitoring of the declared accuracy |
+
+Both sides are judged on real test results, because the base branch's report comes from its own push run. That run has
+to use the same workflow file and artifact name. Until there is one, or after its artifact expires (90 days by default),
+the comment says there is nothing to compare with. Pull requests from forks get a read-only token, so they get the
+comparison in the job summary and no comment. Outside GitHub, `snoutfox check --previous old.json --pr-comment comment.md`
+writes the same text to a file.
 
 ## Try it from a clone
 

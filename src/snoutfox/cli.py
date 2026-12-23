@@ -17,7 +17,7 @@ from .formats import (
 )
 from .judge import GAPS, judge, ranked_gaps
 from .junit import load_junit
-from .report import build_report, load_previous, write_report
+from .report import build_report, load_previous, render_comment, write_report
 
 
 def _load(args: argparse.Namespace):
@@ -70,6 +70,9 @@ def _check(args: argparse.Namespace) -> int:
     if args.previous and not args.report_dir:
         print("invalid: --previous needs --report-dir", file=sys.stderr)
         return 2
+    if args.pr_comment and not args.report_dir:
+        print("invalid: --pr-comment needs --report-dir", file=sys.stderr)
+        return 2
     verdicts = judge(reqs, results, tests)
     if args.report_dir:
         try:
@@ -86,6 +89,8 @@ def _check(args: argparse.Namespace) -> int:
         report = build_report(verdicts, results, packs, inputs, previous)
         for path in write_report(report, args.report_dir):
             print(f"wrote {path}")
+        if args.pr_comment:
+            Path(args.pr_comment).write_text(render_comment(report), encoding="utf-8")
     counts = {s: sum(v.status == s for v in verdicts) for s in ("pass", *GAPS)}
     print(", ".join(f"{n} {s}" for s, n in counts.items()))
     gaps = ranked_gaps(verdicts)
@@ -117,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "check":
             p.add_argument("--report-dir", help="write evidence-<release>.json, .md and .html here")
             p.add_argument("--previous", help="earlier report JSON to diff against (needs --report-dir)")
+            p.add_argument("--pr-comment", help="write what changed since --previous here, as short Markdown")
         p.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)
