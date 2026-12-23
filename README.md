@@ -4,7 +4,7 @@
 
 <h1 align="center">Snoutfox</h1>
 
-<p align="center"><b>Requirement-traced test evidence.</b></p>
+<p align="center"><b>Open-source requirements traceability and test evidence.</b></p>
 
 <p align="center">
   <sub>powered by</sub><br>
@@ -13,10 +13,12 @@
 
 **Proof of concept. Not for production use. The clause packs are drafts: informative, not legal advice.**
 
-The tool turns a component's written requirements and its test results into dated, requirement-traced evidence. Each
+Snoutfox links a component's written requirements to its test results (JUnit XML from any runner) and writes a dated,
+requirement-traced evidence report for each release. Each
 requirement can carry a metric, a threshold and the reason for that threshold, plus a risk score. The tool shows what
 passed, what failed and what has no evidence yet, ranked by risk, and which regulation or standard clause each item
-supports.
+supports. Overview and a full sample report:
+[bugzapper-testing.com/snoutfox](https://www.bugzapper-testing.com/snoutfox/).
 
 It is domain-neutral. The main demo is [Tuftlynx](https://github.com/Oktafku/tuftlynx), a proof-of-concept workshop
 environment monitor written in Rust, with simulated sensors. It runs Snoutfox through the GitHub Action on every push to
