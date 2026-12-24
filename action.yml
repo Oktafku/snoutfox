@@ -1,5 +1,5 @@
-name: Snoutfox evidence check
-description: Judge requirements against test results, write a requirement-traced evidence report, fail on gaps.
+name: Snoutfox requirements traceability
+description: "Proof of concept: links requirements to JUnit test results, writes a dated evidence report, fails the job on gaps."
 author: Bug Zapper
 branding:
   icon: check-square
@@ -118,7 +118,7 @@ runs:
         exit 0
     - name: Upload report
       if: inputs.artifact-name != ''
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ inputs.report-dir }}

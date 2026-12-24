@@ -88,9 +88,9 @@ jobs:
   evidence:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v0.1.2
+      - uses: Oktafku/snoutfox@v0.2.0
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv
@@ -106,8 +106,8 @@ the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or inval
 
 ### What a pull request shows
 
-On a pull request the step finds the last report from the base branch, compares the two and keeps one comment up to date
-(in versions after 0.1.2):
+On a pull request the step finds the last report from the base branch, compares the two and keeps one comment up to date.
+Example, from the telemetry demo with a simulated fault and a threshold loosened for illustration:
 
 > ### Snoutfox: 1 open gap
 >
@@ -178,6 +178,7 @@ Gaps, highest risk first:
 | 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text; AI Act entries include the Regulation (EU) 2026/1744 changes, applied by hand) |
 | 6 | Demo, legal review, decision on open source | done: demo on real telemetry, Apache-2.0 |
 | 7 | v0.1.0: packs inside the package, HTML report, PyPI release with trusted publishing, GitHub Action | done |
+| 8 | v0.2.0: evidence changes shown on pull requests | done |
 
 ## Docs
 
