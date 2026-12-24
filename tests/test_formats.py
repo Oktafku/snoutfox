@@ -197,6 +197,11 @@ def test_malformed_file_is_invalid_input(tmp_path, capsys, kind, content):
     assert f"invalid: {tmp_path / kind}" in capsys.readouterr().err
 
 
+def test_odd_clauses_in_the_previous_report_do_not_crash(tmp_path):
+    old = '[{"id": "R-1", "status": "pass", "value": 1, "clauses": [1, {"a": 2}]}]'
+    assert _broken("previous", (REPORT_JSON % old).encode(), tmp_path) == 1
+
+
 def test_missing_previous_report_is_invalid_input(tmp_path, capsys):
     reqs = tmp_path / "r.csv"
     reqs.write_text("id,impact,likelihood,change\nR-1,1,1,1\n")

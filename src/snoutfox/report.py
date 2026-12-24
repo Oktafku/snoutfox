@@ -110,7 +110,7 @@ EDITABLE = {"statement": "statement", "rationale": "reason", "risk": "risk", "cl
 
 
 def _text(value) -> str:
-    return "; ".join(value) if isinstance(value, list) else _fmt(value)
+    return "; ".join(map(str, value)) if isinstance(value, list) else _fmt(value)
 
 
 def diff(previous: dict, current: dict) -> dict:

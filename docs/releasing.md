@@ -45,7 +45,15 @@ pauses scheduled runs in a public repository after 60 days without activity, so 
 
 A published version can't be replaced on PyPI. If something is wrong, fix it and release the next patch version.
 
-## Optional: GitHub Marketplace
+## GitHub Marketplace
 
-To list the action, edit the GitHub release and tick "Publish this Action to the GitHub Marketplace" (needs accepting
-the Marketplace agreement once). The action works without a listing.
+The listing comes from this repository: `action.yml` at the root gives the name and description, `README.md` the page.
+The name has to stay unique on the Marketplace, and changing it changes the listing.
+
+1. Open `action.yml` on GitHub and use **Draft a release** in the banner, or edit a release that is already out.
+2. Tick **Publish this Action to the GitHub Marketplace**. The first time, accept the Marketplace Developer Agreement
+   from the link next to it. Publishing needs two-factor authentication.
+3. Categories: **Testing** first, **Continuous integration** second.
+4. Tick it again for every later release that should show on the listing.
+
+To take the listing down, untick the box on each release that has it.
