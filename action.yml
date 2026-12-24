@@ -40,9 +40,13 @@ inputs:
     description: On a pull request, compare with the base branch's last report and keep one comment with the changes.
     required: false
     default: "true"
+  fail-on-requirement-change:
+    description: On a pull request, also fail when an existing requirement was changed or removed, or when there is no earlier report to compare with.
+    required: false
+    default: "false"
 outputs:
   exit-code:
-    description: 0 no gaps, 1 at least one gap, 2 invalid input.
+    description: 0 no gaps, 1 at least one gap (or a requirement change, if set to fail on it), 2 invalid input.
     value: ${{ steps.check.outputs.exit-code }}
   report-dir:
     description: Directory that holds the report files.
@@ -97,12 +101,14 @@ runs:
         IN_PACK: ${{ inputs.pack }}
         IN_PREVIOUS: ${{ inputs.previous || steps.base.outputs.report }}
         COMMENT: ${{ github.event_name == 'pull_request' && inputs.pr-diff == 'true' }}
+        STRICT: ${{ github.event_name == 'pull_request' && inputs.fail-on-requirement-change == 'true' }}
         IN_REPORT_DIR: ${{ inputs.report-dir }}
       run: |
         args=(check --requirements "$IN_REQUIREMENTS" --report-dir "$IN_REPORT_DIR")
         if [ -n "$IN_MAPPING" ]; then args+=(--mapping "$IN_MAPPING"); fi
         if [ -n "$IN_RESULTS" ]; then args+=(--results "$IN_RESULTS"); fi
         if [ -n "$IN_PREVIOUS" ]; then args+=(--previous "$IN_PREVIOUS"); fi
+        if [ "$STRICT" = true ] && [ -n "$IN_PREVIOUS" ]; then args+=(--fail-on-requirement-change); fi
         rm -f "$RUNNER_TEMP/snoutfox-comment.md"
         if [ "$COMMENT" = true ]; then args+=(--pr-comment "$RUNNER_TEMP/snoutfox-comment.md"); fi
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--junit "$f"); fi; done <<< "$IN_JUNIT"
@@ -111,6 +117,10 @@ runs:
         "$RUNNER_TEMP/snoutfox-venv/bin/snoutfox" "${args[@]}"
         code=$?
         set -e
+        if [ "$STRICT" = true ] && [ -z "$IN_PREVIOUS" ] && [ "$code" = 0 ]; then
+          echo "::error::Snoutfox has no earlier report, so it can't tell whether a requirement changed"
+          code=1
+        fi
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         for md in "$IN_REPORT_DIR"/evidence-*.md; do
           if [ -f "$md" ]; then cat "$md" >> "$GITHUB_STEP_SUMMARY"; fi
@@ -153,5 +163,5 @@ runs:
       env:
         CODE: ${{ steps.check.outputs.exit-code }}
       run: |
-        echo "::error::snoutfox check exited $CODE (1 = gaps, 2 = invalid input); see the job summary"
+        echo "::error::snoutfox check exited $CODE (1 = gaps or requirement changes, 2 = invalid input); see the job summary"
         exit "$CODE"

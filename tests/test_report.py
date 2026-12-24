@@ -113,7 +113,7 @@ def _comment(before, after):
 
 def test_comment_lists_changes_worst_first():
     md = _comment(
-        [_req("A"), _req("B", "fail"), _req("C"), _req("D"), _req("E"), _req("G", "fail"), _req("H")],
+        [_req("A", risk=2), _req("B", "fail"), _req("C"), _req("D"), _req("E"), _req("G", "fail"), _req("H", risk=9)],
         [
             _req("B"),
             _req("A", "fail", risk=2),
@@ -283,3 +283,56 @@ def test_html_escapes_input_text(tmp_path):
     main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
     html = (tmp_path / "o/evidence-unversioned.html").read_text()
     assert "&lt;script&gt;x&lt;/script&gt; &amp; co" in html and "<script>" not in html
+
+
+def _guard(tmp_path, before, after, *flags):
+    """Run a baseline and a second check against it. Each new requirement has a passing test."""
+    head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale,clauses\n"
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    old.write_text(head + before)
+    new.write_text(head + after)
+    ids = [line.split(",")[0] for line in after.splitlines()]
+    cases = "".join(f'<testcase name="{i}"/>' for i in ids)
+    junit = tmp_path / "junit.xml"
+    junit.write_text(f"<testsuite>{cases}</testsuite>")
+    main(["check", "--requirements", str(old), "--report-dir", str(tmp_path / "old")])
+    args = ["check", "--requirements", str(new), "--junit", str(junit), "--report-dir", str(tmp_path / "new")]
+    args += ["--previous", str(tmp_path / "old/evidence-unversioned.json"), "--pr-comment", str(tmp_path / "c.md")]
+    return main([*args, *flags]), (tmp_path / "c.md").read_text()
+
+
+STRICT = "--fail-on-requirement-change"
+
+
+def test_reworded_requirement_shows_in_every_output(tmp_path, capsys):
+    before = "R-1,Reject replayed messages,3,2,2,,,,why,\n"
+    code, comment = _guard(tmp_path, before, "R-1,Do nothing much,1,1,1,,,,because,x:1\n")
+    assert code == 0  # reported, not failed, unless asked
+    assert "### Snoutfox: no open gaps, 1 requirement changed or removed\n" in comment
+    assert "| Statement changed | R-1 | Reject replayed messages | Do nothing much |  |" in comment
+    assert "| Risk changed | R-1 | 12 | 1 |  |" in comment
+    assert "| Reason changed | R-1 | why | because |  |" in comment
+    assert "| Clauses changed | R-1 |  | x:1 |  |" in comment
+    assert "R-1: statement changed" in capsys.readouterr().out
+    for suffix in ("md", "html"):
+        text = (tmp_path / f"new/evidence-unversioned.{suffix}").read_text()
+        assert "Reject replayed messages → Do nothing much" in text
+
+
+def test_strict_fails_when_a_requirement_is_changed_or_removed(tmp_path):
+    a, b = "R-1,Fast,1,1,1,,,,why,\n", "R-2,Safe,1,1,1,,,,why,\n"
+    assert _guard(tmp_path, a + b, a, STRICT)[0] == 1
+    assert _guard(tmp_path, a, a.replace("Fast", "Slow"), STRICT)[0] == 1
+    assert _guard(tmp_path, a, a + b, STRICT)[0] == 0  # a new requirement weakens nothing
+    assert _guard(tmp_path, a, a, STRICT)[0] == 0
+
+
+def test_strict_needs_a_previous_report(tmp_path, capsys):
+    assert main(BASE + ["--report-dir", str(tmp_path), STRICT]) == 2
+    assert "needs --previous" in capsys.readouterr().err
+
+
+def test_a_report_without_a_field_is_not_read_as_a_change():
+    old = _req("A")
+    del old["risk"]
+    assert diff({"requirements": [old]}, {"requirements": [_req("A")]})["edited"] == []

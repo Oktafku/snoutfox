@@ -113,3 +113,25 @@ jobs:
           pr-diff: "false"
           artifact-name: ""
       - run: test "${{ steps.gap.outputs.exit-code }}" = 1 && test "${{ steps.gap.outcome }}" = failure && ls gap-report/*.html
+      - name: a reworded requirement, to be caught by the next step
+        run: |
+          sed 's/The /A /' examples/telemetry/requirements.csv > "$RUNNER_TEMP/reworded.csv"
+          ! cmp -s examples/telemetry/requirements.csv "$RUNNER_TEMP/reworded.csv"
+          cp snoutfox-report/evidence-*.json "$RUNNER_TEMP/baseline.json"
+      - name: action fails on a changed requirement when asked
+        id: guard
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: ./
+        with:
+          requirements: ${{ runner.temp }}/reworded.csv
+          results: examples/telemetry/real/results-clean.json
+          junit: examples/telemetry/real/junit.xml
+          pack: ai-act
+          previous: ${{ runner.temp }}/baseline.json
+          fail-on-requirement-change: "true"
+          report-dir: guard-report
+          pr-diff: "false"
+          artifact-name: ""
+      - if: github.event_name == 'pull_request'
+        run: test "${{ steps.guard.outputs.exit-code }}" = 1
