@@ -63,12 +63,33 @@ snoutfox check --requirements requirements.csv --junit junit.xml --pack cra --re
 ```
 
 The AI Act and CRA clause packs ship inside the package: pass `--pack ai-act`, `--pack cra` or a path to your own
-TOML file. Both packs are drafts and informative only.
+TOML file. Both packs are drafts and informative only. `snoutfox clauses cra` lists the clause IDs a
+requirement can name.
 
 Optional: [`suggest/`](https://github.com/Oktafku/snoutfox/tree/main/suggest) is a separate add-on (installed from
 source, not on PyPI) that lists the CRA Annex I points no requirement names yet, with the requirements, tests and notes of
 the closest wording, for a person to answer. It compares wording with a small text model, so matches can be wrong or
 missing. `snoutfox check` and its report do not use a model.
+
+## With an AI coding agent
+
+[`skills/snoutfox/`](https://github.com/Oktafku/snoutfox/tree/main/skills/snoutfox) is a skill in the open
+[Agent Skills](https://github.com/agentskills/agentskills) format. It tells an agent how to link tests to requirements, read
+the gaps and stop when a requirement looks wrong, instead of editing it. Copy the folder to where your agent looks for
+skills, for example `.agents/skills/` or `.claude/skills/`. It needs a version after 0.2.0.
+
+If your agent doesn't read skills, put this in `AGENTS.md`:
+
+```markdown
+## Requirements and evidence
+- Requirements are in `requirements.csv`. Never edit, reword or delete one to make a check pass. If one looks wrong, stop and ask.
+- Link each test to the requirement it verifies: `@pytest.mark.req("REQ-1")`, or the ID in the test name.
+- Before you finish: `pytest --junitxml=junit.xml; snoutfox check --requirements requirements.csv --junit junit.xml`.
+  Exit 1 lists the open gaps and the failed tests. Report any you did not close.
+```
+
+These are instructions, and an agent can misread or ignore them. To see whether a requirement was changed, use the pull
+request comment ([below](#when-the-requirements-change-too)).
 
 ## In CI (GitHub Actions)
 

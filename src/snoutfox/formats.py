@@ -81,6 +81,7 @@ class Clause:
     id: str
     ref: str
     title: str
+    text: str = ""  # the wording, for people; the judge never uses it
 
 
 @dataclass(frozen=True)
@@ -252,7 +253,7 @@ def load_pack(path: str | Path) -> Pack:
         if c["id"] in seen:
             problems.append(f"clauses[{i}]: duplicate id {c['id']!r}")
         seen.add(c["id"])
-        clauses.append(Clause(c["id"], c["ref"], c["title"]))
+        clauses.append(Clause(c["id"], c["ref"], c["title"], " ".join(str(c.get("text", "")).split())))
     if not clauses:
         problems.append("no clauses")
     if problems:
@@ -283,5 +284,5 @@ def cross_check(reqs: list[Requirement], results: Results | None, packs: list[Pa
         for r in reqs:
             for c in r.clauses:
                 if c not in known:
-                    problems.append(f"{r.id}: clause {c!r} is not in the loaded packs")
+                    problems.append(f"{r.id}: clause {c!r} is not in the loaded packs (list: `snoutfox clauses PACK`)")
     return problems

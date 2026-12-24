@@ -56,11 +56,11 @@ title = "Accuracy, robustness and cybersecurity"
 text = "1. High-risk AI systems shall be designed ..."   # optional: verbatim wording, for reviewers
 ```
 
-Packs are data, so a new regulation needs no code change. `text` is optional and the engine does not read it; it
+Packs are data, so a new regulation needs no code change. `text` is optional and the judge does not use it; it
 lets a reviewer check the mapping without opening the regulation.
 
 `--pack` takes a file path or the name of a pack shipped inside the package, so `pip install snoutfox` is enough to
-use them (`--pack cra`). A file path wins over a bundled name. In the report, a bundled pack is recorded as
+use them (`--pack cra`). `snoutfox clauses cra` prints a pack's clause IDs with their wording. A file path wins over a bundled name. In the report, a bundled pack is recorded as
 `bundled:<name>` with its SHA-256; the tool version says which copy it was. Shipped packs (in `src/snoutfox/packs/`):
 
 | Name | Pack id | Scope | Status |
@@ -105,7 +105,7 @@ a Rust or Go test named `req_1::works`; the ID must stand as a whole word (`req_
 with the same content. The HTML file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows
 the reader's light or dark setting, has an Auto / Light / Dark switch and prints light on A4. JSON keys:
 `tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
-`requirements` (criterion, reason, value, tests passed/failed, risk, status, reason, components), `gaps` (IDs, highest risk first),
+`requirements` (criterion, reason, value, tests passed/failed, `failed_tests` (names), risk, status, reason, components), `gaps` (IDs, highest risk first),
 `clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status
 changes, criterion changes (`criteria`: metric, comparator or threshold), other edits to a requirement (`edited`: `id`, `field` = statement, reason, risk or clauses, `from`, `to`; a field an older report lacks is skipped), added and removed requirements; `null` without
 `--previous`). `--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. When any requirement names a component, the

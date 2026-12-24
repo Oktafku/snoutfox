@@ -1,4 +1,4 @@
-"""Command line: `snoutfox validate` checks the input files, `snoutfox check` judges them and writes the report."""
+"""Command line: `validate` checks the input files, `check` judges them and writes the report, `clauses` lists IDs."""
 
 from __future__ import annotations
 
@@ -103,11 +103,27 @@ def _check(args: argparse.Namespace) -> int:
         print("\nGaps, highest risk first:")
         for v in gaps:
             print(f"  {v.requirement.risk:>2}  {v.status:<9}  {v.requirement.id}: {v.reason}")
+            for name in v.failed_tests:
+                print(f"      failed test: {name}")
     if touched:
         print("\nRequirements changed or removed since the previous report, for a person to check:")
         for i, what in touched.items():
             print(f"  {i}: {', '.join(what)}")
     return 1 if gaps or (touched and args.fail_on_requirement_change) else 0
+
+
+def _clauses(args: argparse.Namespace) -> int:
+    try:
+        pack = load_pack(resolve_pack(args.pack)[0])
+    except FormatError as e:
+        print(f"invalid: {e.path}: {'; '.join(e.problems)}", file=sys.stderr)
+        return 2
+    print(f"{pack.title} ({pack.status}). Informative, not legal advice.")
+    for c in pack.clauses:
+        print(f"{pack.id}:{c.id}  {c.ref}: {c.title}")
+        if c.text:
+            print(f"    {c.text}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -138,6 +154,9 @@ def main(argv: list[str] | None = None) -> int:
                 help="also exit 1 when a requirement in --previous was changed or removed",
             )
         p.set_defaults(func=func)
+    p = sub.add_parser("clauses", help="list the clause IDs of a pack, for the requirements' clauses column")
+    p.add_argument("pack", help="a TOML file or a bundled pack (ai-act, cra, example-ai-act)")
+    p.set_defaults(func=_clauses)
     args = parser.parse_args(argv)
     return args.func(args)
 
