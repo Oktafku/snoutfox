@@ -21,8 +21,8 @@ from .report import build_report, load_previous, render_comment, requirement_cha
 
 
 def _say(text: str, file=None) -> None:
-    """Print one line. Text from an input file can hold a line break, and CI services read some lines as commands."""
-    print(" ".join(text.splitlines()), file=file)
+    """Print one line. CI services read `::x` at the start of a line and `##[x]` anywhere as commands."""
+    print(" ".join(text.splitlines()).replace("##[", "## ["), file=file)
 
 
 def _load(args: argparse.Namespace):

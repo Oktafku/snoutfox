@@ -61,7 +61,7 @@ runs:
       run: |
         python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
           || { echo "::error::Snoutfox needs Python 3.11 or newer (actions/setup-python before this step)"; exit 2; }
-        python3 -m venv "$RUNNER_TEMP/snoutfox-venv"
+        python3 -I -m venv "$RUNNER_TEMP/snoutfox-venv"
         "$RUNNER_TEMP/snoutfox-venv/bin/pip" install --quiet --disable-pip-version-check "$ACTION_PATH"
     - name: Find the base branch's last report
       id: base
@@ -114,7 +114,7 @@ runs:
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--junit "$f"); fi; done <<< "$IN_JUNIT"
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--pack "$f"); fi; done <<< "$IN_PACK"
         # Input text in the log must not work as a workflow command.
-        token=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+        token=$(python3 -I -c 'import secrets; print(secrets.token_hex(16))')
         echo "::stop-commands::$token"
         set +e
         "$RUNNER_TEMP/snoutfox-venv/bin/snoutfox" "${args[@]}"

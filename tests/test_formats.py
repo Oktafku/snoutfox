@@ -221,9 +221,10 @@ def test_input_text_stays_on_its_own_output_line(tmp_path, capsys):
     good, bad, junit = tmp_path / "good.csv", tmp_path / "bad.csv", tmp_path / "j.xml"
     good.write_text(head + 'REQ-1,s,1,1,1\n"R\n::a",s,1,1,1\n')
     bad.write_text(head + '"R\n::b",s,x,1,1\n')
-    junit.write_text('<testsuite><testcase name="REQ-1 a&#10;::c"><failure/></testcase></testsuite>')
+    junit.write_text('<testsuite><testcase name="REQ-1 a&#10;::c ##[d]"><failure/></testcase></testsuite>')
     assert main(["check", "--requirements", str(good), "--junit", str(junit)]) == 1
     assert main(["check", "--requirements", str(bad)]) == 2
     out = "\n".join(capsys.readouterr())
-    assert all(x in out for x in ("::a", "::b", "::c"))
+    assert all(x in out for x in ("::a", "::b", "::c", "[d]"))
+    assert "##[" not in out
     assert not [line for line in out.splitlines() if line.lstrip().startswith("::")]
