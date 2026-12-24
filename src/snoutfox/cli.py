@@ -17,7 +17,7 @@ from .formats import (
 )
 from .judge import GAPS, judge, ranked_gaps
 from .junit import load_junit
-from .report import build_report, load_previous, render_comment, write_report
+from .report import build_report, load_previous, render_comment, requirement_changes, write_report
 
 
 def _load(args: argparse.Namespace):
@@ -73,7 +73,11 @@ def _check(args: argparse.Namespace) -> int:
     if args.pr_comment and not args.report_dir:
         print("invalid: --pr-comment needs --report-dir", file=sys.stderr)
         return 2
+    if args.fail_on_requirement_change and not args.previous:
+        print("invalid: --fail-on-requirement-change needs --previous", file=sys.stderr)
+        return 2
     verdicts = judge(reqs, results, tests)
+    touched: dict[str, list[str]] = {}
     if args.report_dir:
         try:
             previous = load_previous(args.previous) if args.previous else None
@@ -87,6 +91,7 @@ def _check(args: argparse.Namespace) -> int:
         inputs = [(role, f, Path(f)) for role, f in files]
         inputs += [("pack", f"bundled:{path.stem}" if bundled else str(path), path) for path, bundled in pack_files]
         report = build_report(verdicts, results, packs, inputs, previous)
+        touched = requirement_changes(report["diff"]) if report["diff"] else {}
         for path in write_report(report, args.report_dir):
             print(f"wrote {path}")
         if args.pr_comment:
@@ -98,7 +103,11 @@ def _check(args: argparse.Namespace) -> int:
         print("\nGaps, highest risk first:")
         for v in gaps:
             print(f"  {v.requirement.risk:>2}  {v.status:<9}  {v.requirement.id}: {v.reason}")
-    return 1 if gaps else 0
+    if touched:
+        print("\nRequirements changed or removed since the previous report, for a person to check:")
+        for i, what in touched.items():
+            print(f"  {i}: {', '.join(what)}")
+    return 1 if gaps or (touched and args.fail_on_requirement_change) else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -123,6 +132,11 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--report-dir", help="write evidence-<release>.json, .md and .html here")
             p.add_argument("--previous", help="earlier report JSON to diff against (needs --report-dir)")
             p.add_argument("--pr-comment", help="write what changed since --previous here, as short Markdown")
+            p.add_argument(
+                "--fail-on-requirement-change",
+                action="store_true",
+                help="also exit 1 when a requirement in --previous was changed or removed",
+            )
         p.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)

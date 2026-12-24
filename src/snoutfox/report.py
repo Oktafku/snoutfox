@@ -97,6 +97,14 @@ def load_previous(path: str | Path) -> dict:
     return data
 
 
+# What a requirement asks for, next to its criterion: report key -> name in the outputs.
+EDITABLE = {"statement": "statement", "rationale": "reason", "risk": "risk", "clauses": "clauses"}
+
+
+def _text(value) -> str:
+    return "; ".join(value) if isinstance(value, list) else _fmt(value)
+
+
 def diff(previous: dict, current: dict) -> dict:
     before = {r["id"]: r for r in previous["requirements"]}
     after = {r["id"]: r for r in current["requirements"]}
@@ -119,9 +127,24 @@ def diff(previous: dict, current: dict) -> dict:
             for i in after
             if i in before and _criterion(before[i]) != _criterion(after[i])
         ],
+        "edited": [
+            {"id": i, "field": name, "from": _text(before[i][key]), "to": _text(after[i][key])}
+            for i in after
+            if i in before
+            for key, name in EDITABLE.items()
+            if key in before[i] and key in after[i] and before[i][key] != after[i][key]
+        ],
         "added": [i for i in after if i not in before],
         "removed": [i for i in before if i not in after],
     }
+
+
+def requirement_changes(d: dict) -> dict[str, list[str]]:
+    """Existing requirements that ask for something else now, or are gone: ID -> what changed. For a person to check."""
+    out: dict[str, list[str]] = {c["id"]: ["criterion changed"] for c in d["criteria"]}
+    for c in d["edited"]:
+        out.setdefault(c["id"], []).append(f"{c['field']} changed")
+    return out | {i: ["removed"] for i in d["removed"]}
 
 
 def _fmt(value) -> str:
@@ -163,10 +186,11 @@ def render_markdown(r: dict) -> str:
     if r["diff"]:
         d = r["diff"]
         lines += ["", f"## Changes since {d['previous_release']}", ""]
-        if not (d["changed"] or d["criteria"] or d["added"] or d["removed"]):
+        if not (d["changed"] or d["criteria"] or d["edited"] or d["added"] or d["removed"]):
             lines.append("No changes.")
         lines += [f"- {_cell(c['id'])}: {c['from']} → {c['to']}" for c in d["changed"]]
         lines += [f"- {_cell(c['id'])}: criterion {_cell(c['from'])} → {_cell(c['to'])}" for c in d["criteria"]]
+        lines += [f"- {_cell(c['id'])}: {c['field']} {_cell(c['from'])} → {_cell(c['to'])}" for c in d["edited"]]
         lines += [f"- {_cell(i)}: new requirement" for i in d["added"]]
         lines += [f"- {_cell(i)}: removed" for i in d["removed"]]
     lines += [
@@ -206,8 +230,12 @@ def render_comment(r: dict) -> str:
     """Short Markdown for a pull request comment: what changed since the previous report, worst first."""
     s, d = r["summary"], r["diff"]
     n = len(r["gaps"])
+    title = f"### Snoutfox: {n or 'no'} open {'gap' if n == 1 else 'gaps'}"
+    touched = len(requirement_changes(d)) if d else 0
+    if touched:
+        title += f", {touched} {'requirement' if touched == 1 else 'requirements'} changed or removed"
     lines = [
-        f"### Snoutfox: {n or 'no'} open {'gap' if n == 1 else 'gaps'}",
+        title,
         "",
         f"{s['pass']} pass · {s['fail']} fail · {s['no result']} no result · {s['untested']} untested",
         "",
@@ -223,6 +251,8 @@ def render_comment(r: dict) -> str:
     for c in d["criteria"]:
         why = by_id[c["id"]]["rationale"] or ""
         rows.append(((1, risk[c["id"]]), "Criterion changed", c["id"], c["from"], c["to"], why))
+    for c in d["edited"]:
+        rows.append(((1, risk[c["id"]]), f"{c['field'].capitalize()} changed", c["id"], c["from"], c["to"], ""))
     rows += [((2, 0), "Removed", i, "", "", "") for i in d["removed"]]
     for i in d["added"]:
         q = by_id[i]
@@ -235,7 +265,7 @@ def render_comment(r: dict) -> str:
         if len(rows) > COMMENT_ROWS:
             lines += ["", f"{len(rows) - COMMENT_ROWS} more in the full report."]
     else:
-        lines.append("No requirement changed status or criterion.")
+        lines.append("No requirement changed.")
     return "\n".join(lines) + "\n"
 
 
