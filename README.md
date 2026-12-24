@@ -76,7 +76,7 @@ missing. `snoutfox check` and its report do not use a model.
 [`skills/snoutfox/`](https://github.com/Oktafku/snoutfox/tree/main/skills/snoutfox) is a skill in the open
 [Agent Skills](https://github.com/agentskills/agentskills) format. It tells an agent how to link tests to requirements, read
 the gaps and stop when a requirement looks wrong, instead of editing it. Copy the folder to where your agent looks for
-skills, for example `.agents/skills/` or `.claude/skills/`. It needs a version after 0.2.0.
+skills, for example `.agents/skills/` or `.claude/skills/`. It needs version 0.2.0 or newer.
 
 If your agent doesn't read skills, put this in `AGENTS.md`:
 
@@ -109,9 +109,9 @@ jobs:
   evidence:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v0.1.2
+      - uses: Oktafku/snoutfox@v0.2.0
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv
@@ -127,8 +127,8 @@ the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or inval
 
 ### What a pull request shows
 
-On a pull request the step finds the last report from the base branch, compares the two and keeps one comment up to date
-(in versions after 0.1.2):
+On a pull request the step finds the last report from the base branch, compares the two and keeps one comment up to date.
+Example, from the telemetry demo with a simulated fault and a threshold loosened for illustration:
 
 > ### Snoutfox: 1 open gap, 1 requirement changed or removed
 >
@@ -161,7 +161,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 # ...
-      - uses: Oktafku/snoutfox@<version>      # versions after 0.2.0
+      - uses: Oktafku/snoutfox@v0.2.0
         with:
           # ...
           fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}
@@ -230,6 +230,7 @@ Gaps, highest risk first:
 | 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text; AI Act entries include the Regulation (EU) 2026/1744 changes, applied by hand) |
 | 6 | Demo, legal review, decision on open source | done: demo on real telemetry, Apache-2.0 |
 | 7 | v0.1.0: packs inside the package, HTML report, PyPI release with trusted publishing, GitHub Action | done |
+| 8 | v0.2.0: evidence and requirement changes shown on pull requests, a skill for AI coding agents | done |
 
 ## Docs
 

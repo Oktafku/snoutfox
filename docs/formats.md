@@ -113,6 +113,10 @@ Markdown adds "Requirements by component": a Mermaid diagram (one box per compon
 it) and the same data as a table. It helps with the architecture parts of a technical file (CRA Annex VII point 2(a),
 AI Act Annex IV point 2) but is not an architecture description: it shows only what the requirements name.
 
+Text from the input files is shown as written in all three formats. In Markdown, characters that GitHub would read as
+formatting, links, images or HTML are escaped, web addresses are not clickable, and `@name` gets an
+invisible space so that nobody is notified.
+
 ## Cross-checks (`snoutfox validate` and `snoutfox check`)
 
 - every result points to a known requirement and the same metric;
@@ -123,3 +127,6 @@ AI Act Annex IV point 2) but is not an architecture description: it shows only w
 `validate` exits 0 when valid, 2 when not. `check` also exits 1 when any requirement fails or lacks evidence, and, with
 `--fail-on-requirement-change`, when a requirement in the `--previous` report was changed or removed. Every
 problem in a file is listed, not only the first.
+
+A file that can't be read at all is invalid input too and exits 2, also for `--previous`: one that is missing, not UTF-8,
+or not valid CSV, JSON, TOML or XML.

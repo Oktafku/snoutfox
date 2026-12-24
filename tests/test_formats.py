@@ -139,3 +139,77 @@ def test_missing_input_file_is_invalid_input(tmp_path, capsys):
     assert main(["check", "--requirements", str(tmp_path / "nope.csv")]) == 2
     assert main(["check", "--requirements", str(REQS), "--junit", str(tmp_path / "nope.xml")]) == 2
     assert "nope.xml: No such file or directory" in capsys.readouterr().err
+
+
+def _broken(kind, content, tmp_path):
+    """Run `check` with valid files except one, which holds `content`."""
+    files = {
+        "requirements": b"id,statement,impact,likelihood,change,metric,comparator,threshold,rationale\n"
+        b"R-1,s,1,1,1,m,<=,1,why\n",
+        "mapping": b"",
+        "results": b'{"schema": "evidence-results/0", "release": "r", "generated_at": "t", "results": []}',
+        "junit": b"<testsuite/>",
+        "pack": b'schema = "evidence-pack/0"\nid = "p"\ntitle = "t"\nstatus = "s"\nsource = "s"\n'
+        b'[[clauses]]\nid = "1"\nref = "r"\ntitle = "t"\n',
+        "previous": b'{"schema": "evidence-report/0", "requirements": []}',
+    }
+    args = ["check", "--report-dir", str(tmp_path / "out")]
+    for name, valid in files.items():
+        path = tmp_path / name
+        path.write_bytes(content if name == kind else valid)
+        args += [f"--{name}", str(path)]
+    return main(args)
+
+
+@pytest.mark.parametrize("kind", ["requirements", "mapping", "results", "junit", "pack", "previous"])
+def test_file_that_is_not_utf8_is_invalid_input(tmp_path, capsys, kind):
+    assert _broken("none", b"", tmp_path) == 1  # the valid set is judged: one gap
+    capsys.readouterr()
+    assert _broken(kind, b"\xff\xfe\x00", tmp_path) == 2
+    assert f"invalid: {tmp_path / kind}" in capsys.readouterr().err
+
+
+RESULTS_JSON = '{"schema": "evidence-results/0", "release": "r", "generated_at": "t", "results": [%s]}'
+REPORT_JSON = '{"schema": "evidence-report/0", "requirements": %s}'
+
+
+@pytest.mark.parametrize(
+    ("kind", "content"),
+    [
+        ("requirements", "id,impact,likelihood,change\n" + "x" * 200_000 + ",1,1,1\n"),
+        ("mapping", "columns = 'id'"),
+        ("mapping", "[columns]\nid = 1"),
+        ("mapping", "clause_separator = ''"),
+        ("results", "[" * 200_000),
+        ("results", RESULTS_JSON % '{"requirement": ["R-1"], "metric": "m", "value": 1}'),
+        ("results", RESULTS_JSON % f'{{"requirement": "R-1", "metric": "m", "value": 1{"0" * 400}}}'),
+        ("results", (RESULTS_JSON % "").replace('"r"', r'"\ud800"')),
+        ("junit", '<?xml version="1.0" encoding="nope"?><testsuite/>'),
+        ("pack", 'schema = "evidence-pack/0"\nclauses = ["x"]'),
+        ("previous", '{"schema": "evidence-report/0"}'),
+        ("previous", REPORT_JSON % '["R-1"]'),
+        ("previous", REPORT_JSON % '[{"id": "R-1", "status": "pass"}]'),
+        ("previous", REPORT_JSON % '[{"id": "R-1", "status": "pass", "value": 1, "metric": "m"}]'),
+    ],
+)
+def test_malformed_file_is_invalid_input(tmp_path, capsys, kind, content):
+    assert _broken(kind, content.encode(), tmp_path) == 2
+    assert f"invalid: {tmp_path / kind}" in capsys.readouterr().err
+
+
+def test_odd_clauses_in_the_previous_report_do_not_crash(tmp_path):
+    old = '[{"id": "R-1", "status": "pass", "value": 1, "clauses": [1, {"a": 2}]}]'
+    assert _broken("previous", (REPORT_JSON % old).encode(), tmp_path) == 1
+
+
+def test_missing_previous_report_is_invalid_input(tmp_path, capsys):
+    reqs = tmp_path / "r.csv"
+    reqs.write_text("id,impact,likelihood,change\nR-1,1,1,1\n")
+    args = ["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "out")]
+    assert main([*args, "--previous", str(tmp_path / "gone.json")]) == 2
+    assert "gone.json" in capsys.readouterr().err
+
+
+def test_very_long_release_name_still_gives_a_report(tmp_path):
+    assert _broken("results", (RESULTS_JSON % "").replace('"r"', f'"{"9" * 500}"').encode(), tmp_path) == 1
+    assert len(list((tmp_path / "out").iterdir())) == 3

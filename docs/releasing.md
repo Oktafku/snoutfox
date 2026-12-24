@@ -31,16 +31,29 @@ the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. 
    ```
 
 3. The `release` workflow checks that the tag equals `v` + the version, runs the tests, builds, checks that the
-   installed wheel runs with its bundled packs, then (after your approval, if you set a reviewer) uploads to PyPI and
-   creates the GitHub release with generated notes.
+   installed wheel runs with its bundled packs, makes the component list (SBOM, CycloneDX JSON), then (after your approval, if you set a reviewer) uploads to PyPI and
+   creates the GitHub release with generated notes, the built files and the component list.
 4. Check: `pip install snoutfox==0.1.0` in a fresh environment, then `snoutfox validate --requirements <file> --pack cra`.
 
 You can also create the tag from the GitHub web page (Releases → Draft a new release → new tag on publish, target
 `main`). The workflow then adds the built files to that release instead of creating one.
 
+The workflows use other people's actions by commit, with the version in a comment, and `hatchling` by exact version.
+Nothing updates these by itself: before a release, look for newer versions, change the commit and the comment together, and
+let CI run. CI also runs every Monday and checks the locked packages and `hatchling` for known vulnerabilities. GitHub
+pauses scheduled runs in a public repository after 60 days without activity, so check the Actions tab after a quiet period.
+
 A published version can't be replaced on PyPI. If something is wrong, fix it and release the next patch version.
 
-## Optional: GitHub Marketplace
+## GitHub Marketplace
 
-To list the action, edit the GitHub release and tick "Publish this Action to the GitHub Marketplace" (needs accepting
-the Marketplace agreement once). The action works without a listing.
+The listing comes from this repository: `action.yml` at the root gives the name and description, `README.md` the page.
+The name has to stay unique on the Marketplace, and changing it changes the listing.
+
+1. Open `action.yml` on GitHub and use **Draft a release** in the banner, or edit a release that is already out.
+2. Tick **Publish this Action to the GitHub Marketplace**. The first time, accept the Marketplace Developer Agreement
+   from the link next to it. Publishing needs two-factor authentication.
+3. Categories: **Testing** first, **Continuous integration** second.
+4. Tick it again for every later release that should show on the listing.
+
+To take the listing down, untick the box on each release that has it.

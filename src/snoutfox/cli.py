@@ -36,9 +36,6 @@ def _load(args: argparse.Namespace):
         for p in e.problems:
             print(f"  - {p}", file=sys.stderr)
         return None
-    except OSError as e:  # missing or unreadable file: invalid input (exit 2), not a gap (exit 1)
-        print(f"invalid: {e.filename}: {e.strerror}", file=sys.stderr)
-        return None
     problems = cross_check(reqs, results, packs)
     known = {r.id for r in reqs}
     problems += sorted(
@@ -158,7 +155,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("pack", help="a TOML file or a bundled pack (ai-act, cra, example-ai-act)")
     p.set_defaults(func=_clauses)
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except OSError as e:  # missing or unreadable file: invalid input (exit 2), not a gap (exit 1)
+        print(f"invalid: {e.filename}: {e.strerror}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
