@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -22,7 +23,8 @@ from .report import build_report, load_previous, render_comment, requirement_cha
 
 def _say(text: str, file=None) -> None:
     """Print one line. CI services read `::x` at the start of a line and `##[x]` anywhere as commands."""
-    print(" ".join(text.splitlines()).replace("##[", "## ["), file=file)
+    line = " ".join(text.splitlines()).replace("##[", "## [")
+    print(re.sub(r"^(\s*)::", r"\1: :", line), file=file)
 
 
 def _load(args: argparse.Namespace):

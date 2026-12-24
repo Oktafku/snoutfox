@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from snoutfox.cli import main
+from snoutfox.cli import _say, main
 from snoutfox.formats import (
     FormatError,
     cross_check,
@@ -228,3 +228,8 @@ def test_input_text_stays_on_its_own_output_line(tmp_path, capsys):
     assert all(x in out for x in ("::a", "::b", "::c", "[d]"))
     assert "##[" not in out
     assert not [line for line in out.splitlines() if line.lstrip().startswith("::")]
+
+
+def test_message_never_starts_with_a_command(capsys):
+    _say("  ::error::x")
+    assert capsys.readouterr().out == "  : :error::x\n"
