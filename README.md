@@ -234,6 +234,7 @@ Gaps, highest risk first:
 
 ## Docs
 
+- [`docs/user-information.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/user-information.md): safe use, what the Action puts on GitHub, updates, removal
 - [`docs/formats.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md): the input files
 - [`docs/design.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design.md): components and the rules the judge applies
 - [`docs/design-log.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design-log.md): decisions and their sources

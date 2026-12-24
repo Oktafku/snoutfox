@@ -1,0 +1,113 @@
+# Information for users
+
+What to know before you use Snoutfox, in the order of the user information list in the Cyber Resilience Act (Regulation
+(EU) 2024/2847, Annex II). Informative, not legal advice: this is a free, open-source proof of concept, and it claims
+no CRA conformity.
+
+## Who makes it, and how to reach us
+
+Bug Zapper, https://www.bugzapper-testing.com/, info@bugzapper-testing.com. To report a vulnerability, follow
+[`SECURITY.md`](../SECURITY.md).
+
+## Which version you have
+
+- Command line: `pip show snoutfox`.
+- GitHub Action: the tag or commit after `Oktafku/snoutfox@` in your workflow.
+- A report: the version is at the top, next to the date, and under `tool` in the JSON file.
+
+## What it is for
+
+Linking requirements to test results and writing a report that shows which requirements have passing evidence. It is for
+engineers, on their own computer or in a CI job.
+
+It is not for production use. It does not decide whether a product meets a law or is safe, so have a person read the
+report before a decision depends on it.
+
+What protects you and your data:
+
+- The command line tool opens no network connection and needs no third-party package at run time.
+- It keeps no settings and writes only to the report folder and to the comment file, if you ask for them.
+- Text from your input files is shown as text in the report, not as markup. [`formats.md`](formats.md) says what GitHub
+  may still turn into a link.
+- XML that loads external entities, or whose entities expand to an extreme size, is refused. The size limit comes from
+  the XML library in your Python, so keep Python up to date.
+
+## Uses and situations that raise the risk
+
+- **Someone else can change the input files.** Snoutfox believes the test results it is given. Whoever can write the
+  JUnit or results file can make a requirement pass. The hashes in the report show which file was used, not that it was
+  honest. Protect the job that makes these files.
+- **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
+  changes are recorded, or keep its hash somewhere else.
+- **Your requirements are confidential.** The report holds their full text, unencrypted, and the paths of the input files
+  as you typed them. The Action puts it on GitHub (next section).
+- **The Action runs on pull requests from forks.** Use the `pull_request` trigger, not `pull_request_target`, so that code
+  from a fork runs without write access and without your secrets. In a private repository, check that the
+  settings for pull requests from forks don't give them either.
+- **Very large inputs.** There is no size limit, and the time grows with requirements times tests. In one run, 2,000
+  requirements and 20,000 tests took about 10 seconds.
+
+## What the Action puts on GitHub
+
+Everyone who can read the repository can see these. In a public repository, that is everyone.
+
+| What | Where | How to turn it off |
+|---|---|---|
+| The Markdown report | Job summary | Can't be turned off; run the command line tool in a step of your own instead |
+| Everything in the report folder (`report-dir`), so use a folder that holds nothing else | Artifact `snoutfox-evidence` | `artifact-name: ""`, which also ends the comparison on pull requests |
+| The number of open gaps, and what changed in requirements and results, with old and new text | One comment on the pull request | `pr-diff: "false"` |
+| Gaps, failed test names, IDs of changed requirements and messages about invalid input | Job log | Can't be turned off |
+
+It needs `contents: read`, `actions: read` to find the earlier report, and `pull-requests: write` for the comment. Leave out
+the last two if you don't want the comparison.
+
+## Support and updates
+
+No support period is promised while this is a proof of concept. Fixes go into the next release; older releases are not
+patched. Nothing updates itself, and the tool doesn't tell you about new versions.
+
+To hear about updates, choose **Watch**, **Custom** on the GitHub repository and tick releases and security alerts. GitHub
+then notifies you. From 0.2.1 on, the release notes say whether a release fixes a security problem, and
+[security advisories](https://github.com/Oktafku/snoutfox/security/advisories) describe the problem and the fix.
+
+To update:
+
+- Command line: `pip install --upgrade snoutfox`.
+- Action: change the version after `Oktafku/snoutfox@`. A tag can be moved, so use the full commit hash of the release if
+  you want to be sure that the code stays the same.
+
+## Setting it up safely
+
+- Install it from PyPI, in a virtual environment. To use the pytest marker, install it in the one your tests run in; pytest
+  then loads the plugin by itself.
+- In a workflow, start from the example in the [README](../README.md#in-ci-github-actions) and give the job only the
+  permissions listed above.
+- To notice a loosened requirement, turn on `fail-on-requirement-change` and require a review of the requirements file.
+
+## Changes that affect the security of your data
+
+- Turning on the pull request comment or the artifact in a public repository publishes that content.
+- Making a private repository public also shows its old job summaries, artifacts and comments, unless they have expired or
+  you deleted them.
+- The pytest plugin runs inside your test process, with the same rights as your tests.
+
+## Removing it and your data
+
+- Command line: `pip uninstall snoutfox`, then delete the report folders. It keeps no settings and no other files.
+- Action: remove the step from the workflow. Then delete the workflow runs, which removes their summaries, logs and
+  artifacts, and delete the comments on pull requests. Otherwise artifacts and logs stay until GitHub's retention time ends
+  (90 days by default), and comments stay for good. GitHub may already
+  have sent a comment by email; deleting it doesn't recall that.
+
+## If you build it into something else
+
+The report's JSON format is in [`formats.md`](formats.md) and may still change between versions, so fix the version you use.
+Act on the exit code: 0 means no gaps, 1 at least one gap (or a changed or removed requirement, if you use
+`--fail-on-requirement-change`), 2 invalid input. Treat 2 as a failure, never as a pass.
+
+## What it is built from
+
+The package has no runtime dependencies except Python itself, which you keep up to date. Each release from 0.2.0 carries a
+component list (SBOM, CycloneDX JSON) on the [releases page](https://github.com/Oktafku/snoutfox/releases). The Action also
+downloads its build tool, `hatchling`, and what that needs from PyPI when it runs. These are not in the component list, and
+only `hatchling` itself is fixed to one version.
