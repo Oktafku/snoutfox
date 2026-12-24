@@ -44,12 +44,12 @@ flowchart LR
 | `formats` | Load and validate requirements (with an optional column mapping), results and clause packs; resolve a pack argument to a file or a pack bundled in `src/snoutfox/packs/`; cross-check them | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`; a list of every problem found |
 | `junit` | Read JUnit XML and link each test case to requirement IDs (property `req`, else a known ID in the test name, ignoring case and `-`/`_`) | JUnit XML | `TestCase` (name, outcome, requirement IDs) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
-| `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report (status, criterion, added, removed); render Markdown and the short pull request comment; write JSON, Markdown and HTML | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md` and `.html` |
+| `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report (status, criterion, other requirement edits, added, removed); render Markdown and the short pull request comment; write JSON, Markdown and HTML | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md` and `.html` |
 | `htmlreport` | Render the report JSON as one self-contained HTML page: headline and status bar (one slice per requirement, fails at the right end), changes, gaps, requirements, a bar per component, clause-coverage cells, provenance, and a "powered by Bug Zapper" footer. Inline CSS and the bundled SVG marks (`src/snoutfox/assets/`) only, no JavaScript and nothing fetched. Light or dark follows the browser, and an Auto / Light / Dark switch (CSS `:has`) overrides it; print is always light on A4 | report dict | HTML text |
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
 | `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/0` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
-| `cli` | `snoutfox validate` and `snoutfox check` (with `--report-dir`, `--previous`, `--pr-comment`); exit codes for CI. A missing input file is invalid input (2) | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
+| `cli` | `snoutfox validate` and `snoutfox check` (with `--report-dir`, `--previous`, `--pr-comment`, `--fail-on-requirement-change`); exit codes for CI. A missing input file is invalid input (2) | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
 
 ## Rules the judge applies
 
@@ -63,7 +63,7 @@ then by ID.
 
 ## Exit codes
 
-`0` valid and no gaps · `1` at least one gap (`check` only) · `2` input files invalid or inconsistent.
+`0` valid and no gaps · `1` at least one gap, or a changed or removed requirement with `--fail-on-requirement-change` (`check` only) · `2` input files invalid or inconsistent.
 
 ## Boundaries
 
@@ -80,6 +80,7 @@ then by ID.
   separate virtual environment, runs `snoutfox check`, appends the Markdown report to the job summary, uploads the
   report directory and passes the exit code on. On a pull request it also downloads the base branch's last report
   (artifact of the newest push run of the same workflow that has one) as `--previous`, and posts or updates one comment
-  with the text the engine wrote. It judges and compares nothing itself, and missing permissions never fail the job.
+  with the text the engine wrote. It judges and compares nothing itself. Missing
+  permissions never fail the job, except with `fail-on-requirement-change`, which fails when there is no earlier report.
 - The report JSON is the evidence record and the input for the next release's diff; the Markdown is a rendering of
   it. The report records which inputs it was built from, by hash, so a reviewer can re-run and compare.

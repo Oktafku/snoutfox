@@ -143,6 +143,7 @@ def _side(r: dict) -> str:
     if d:
         lines = [f"<b>{_e(c['id'])}</b> {_e(c['from'])} → {_e(c['to'])}" for c in d["changed"]]
         lines += [f"<b>{_e(c['id'])}</b> criterion {_e(c['from'])} → {_e(c['to'])}" for c in d["criteria"]]
+        lines += [f"<b>{_e(c['id'])}</b> {_e(c['field'])} {_e(c['from'])} → {_e(c['to'])}" for c in d["edited"]]
         lines += [f"<b>{_e(i)}</b> new requirement" for i in d["added"]]
         lines += [f"<b>{_e(i)}</b> removed" for i in d["removed"]]
         parts.append(

@@ -107,7 +107,7 @@ the reader's light or dark setting, has an Auto / Light / Dark switch and prints
 `tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
 `requirements` (criterion, reason, value, tests passed/failed, risk, status, reason, components), `gaps` (IDs, highest risk first),
 `clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status
-changes, criterion changes (`criteria`: metric, comparator or threshold), added and removed requirements; `null` without
+changes, criterion changes (`criteria`: metric, comparator or threshold), other edits to a requirement (`edited`: `id`, `field` = statement, reason, risk or clauses, `from`, `to`; a field an older report lacks is skipped), added and removed requirements; `null` without
 `--previous`). `--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. When any requirement names a component, the
 Markdown adds "Requirements by component": a Mermaid diagram (one box per component with its requirements inside, gaps in red, no connecting lines; GitHub renders
 it) and the same data as a table. It helps with the architecture parts of a technical file (CRA Annex VII point 2(a),
@@ -120,5 +120,6 @@ AI Act Annex IV point 2) but is not an architecture description: it shows only w
 - tests name only known requirement IDs;
 - every clause ID in the requirements exists in a loaded pack (only when at least one pack is given).
 
-`validate` exits 0 when valid, 2 when not. `check` also exits 1 when any requirement fails or lacks evidence. Every
+`validate` exits 0 when valid, 2 when not. `check` also exits 1 when any requirement fails or lacks evidence, and, with
+`--fail-on-requirement-change`, when a requirement in the `--previous` report was changed or removed. Every
 problem in a file is listed, not only the first.

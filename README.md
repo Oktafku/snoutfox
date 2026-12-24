@@ -35,7 +35,7 @@ flowchart LR
     D["Clause pack<br/>(AI Act, CRA: bundled,<br/>or your own TOML)"] --> E
     E{{"snoutfox check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
     E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
-    E --> H["Exit code for CI:<br/>0 clean, 1 gaps, 2 bad input"]
+    E --> H["Exit code for CI:<br/>0 clean, 1 gaps (or changed<br/>requirements, if you ask), 2 bad input"]
     E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last report"]
     E --> C2["Pull request comment:<br/>what got worse, better, new,<br/>or has a changed criterion"]
     P["Last release's report, or the<br/>base branch's on a pull request"] -.-> E
@@ -53,7 +53,7 @@ flowchart LR
 5. **The report** (`--report-dir`) is the evidence record for the release, written as JSON, Markdown and a
    self-contained HTML page (light and dark with a switch, prints to PDF): every requirement with its criterion,
    reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
-   with `--previous` to list what changed, including criteria that were changed, such as a loosened threshold.
+   with `--previous` to list what changed, including requirements that were reworded, removed or given a looser threshold.
 
 ## Install
 
@@ -101,7 +101,7 @@ jobs:
 
 The step writes the report to `snoutfox-report/`, adds the Markdown report to the job summary, uploads the folder as
 the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or invalid input (exit 2). Other inputs:
-`mapping`, `previous` (a report JSON to compare with), `pr-diff` (`"false"` turns off the pull request comparison), `report-dir`, `artifact-name` (empty to skip the upload). Output:
+`mapping`, `previous` (a report JSON to compare with), `pr-diff` (`"false"` turns off the pull request comparison), `fail-on-requirement-change`, `report-dir`, `artifact-name` (empty to skip the upload). Output:
 `exit-code`. Python 3.11+ must be on the runner (it is on `ubuntu-latest`; else use `actions/setup-python` first).
 
 ### What a pull request shows
@@ -109,7 +109,7 @@ the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or inval
 On a pull request the step finds the last report from the base branch, compares the two and keeps one comment up to date
 (in versions after 0.1.2):
 
-> ### Snoutfox: 1 open gap
+> ### Snoutfox: 1 open gap, 1 requirement changed or removed
 >
 > 10 pass · 1 fail · 0 no result · 0 untested
 >
@@ -125,6 +125,37 @@ to use the same workflow file and artifact name. Until there is one, or after it
 the comment says there is nothing to compare with. Pull requests from forks get a read-only token, so they get the
 comparison in the job summary and no comment. Outside GitHub, `snoutfox check --previous old.json --pr-comment comment.md`
 writes the same text to a file.
+
+### When the requirements change too
+
+A check can go green because the code got better or because the requirement got easier. That matters more when an AI
+coding agent works on both. So Snoutfox reports every existing requirement that was removed or whose statement, criterion,
+reason, risk score or clauses changed, and counts them in the comment's headline. New requirements are listed but not
+counted.
+
+To make the check fail on such a pull request until someone adds a label, add one input and pick a label name:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+# ...
+      - uses: Oktafku/snoutfox@<version>      # versions after 0.2.0
+        with:
+          # ...
+          fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}
+```
+
+It also fails when there is no earlier report to compare with, so run it on `main` once first. From the command line,
+the same switch is `snoutfox check --previous old.json --fail-on-requirement-change`.
+
+What this doesn't cover:
+
+- **Who accepts.** Anyone who can label, including an agent with write access, can accept, and the label stays on for
+  later commits. To require a named person, list the requirements file, the pack files and the workflow in
+  [`CODEOWNERS`](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
+  and turn on "Require review from Code Owners" for `main`. Whether a failed check blocks a merge is also a repository setting.
+- **Test code.** Snoutfox reads test results. It can't see that a test was emptied, so test changes still need a review.
 
 ## Try it from a clone
 
