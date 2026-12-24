@@ -217,6 +217,15 @@ def test_markdown_keeps_ordinary_text_readable(tmp_path):
     assert "| REQ_1-a | mae_worst < 5 & x@y.eu (see #3) |" in (tmp_path / "o/evidence-unversioned.md").read_text()
 
 
+def test_diagram_labels_are_plain_text(tmp_path):
+    reqs = tmp_path / "r.csv"
+    reqs.write_text('id,statement,impact,likelihood,change,component\nR_1.a-b,s,1,1,1,"`<a href=//x>` ""é"" #35"\n')
+    main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
+    md = (tmp_path / "o/evidence-unversioned.md").read_text()
+    assert '["#96;#60;a href#61;#47;#47;x#62;#96; #34;é#34; #35;35"]' in md
+    assert '("R_1.a-b"):::gap' in md
+
+
 def test_requirements_by_component(tmp_path):
     tel = ROOT / "examples/telemetry"
     out = tmp_path / "out"
