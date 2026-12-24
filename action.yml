@@ -113,10 +113,14 @@ runs:
         if [ "$COMMENT" = true ]; then args+=(--pr-comment "$RUNNER_TEMP/snoutfox-comment.md"); fi
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--junit "$f"); fi; done <<< "$IN_JUNIT"
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--pack "$f"); fi; done <<< "$IN_PACK"
+        # Input text in the log must not work as a workflow command.
+        token=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+        echo "::stop-commands::$token"
         set +e
         "$RUNNER_TEMP/snoutfox-venv/bin/snoutfox" "${args[@]}"
         code=$?
         set -e
+        echo "::$token::"
         if [ "$STRICT" = true ] && [ -z "$IN_PREVIOUS" ] && [ "$code" = 0 ]; then
           echo "::error::Snoutfox has no earlier report, so it can't tell whether a requirement changed"
           code=1

@@ -111,7 +111,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v0.2.0
+      - uses: Oktafku/snoutfox@v0.2.1
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv
@@ -161,7 +161,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 # ...
-      - uses: Oktafku/snoutfox@v0.2.0
+      - uses: Oktafku/snoutfox@v0.2.1
         with:
           # ...
           fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}

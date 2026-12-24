@@ -213,3 +213,17 @@ def test_missing_previous_report_is_invalid_input(tmp_path, capsys):
 def test_very_long_release_name_still_gives_a_report(tmp_path):
     assert _broken("results", (RESULTS_JSON % "").replace('"r"', f'"{"9" * 500}"').encode(), tmp_path) == 1
     assert len(list((tmp_path / "out").iterdir())) == 3
+
+
+def test_input_text_stays_on_its_own_output_line(tmp_path, capsys):
+    """A CI service reads a line that starts with `::` as a command."""
+    head = "id,statement,impact,likelihood,change\n"
+    good, bad, junit = tmp_path / "good.csv", tmp_path / "bad.csv", tmp_path / "j.xml"
+    good.write_text(head + 'REQ-1,s,1,1,1\n"R\n::a",s,1,1,1\n')
+    bad.write_text(head + '"R\n::b",s,x,1,1\n')
+    junit.write_text('<testsuite><testcase name="REQ-1 a&#10;::c"><failure/></testcase></testsuite>')
+    assert main(["check", "--requirements", str(good), "--junit", str(junit)]) == 1
+    assert main(["check", "--requirements", str(bad)]) == 2
+    out = "\n".join(capsys.readouterr())
+    assert all(x in out for x in ("::a", "::b", "::c"))
+    assert not [line for line in out.splitlines() if line.lstrip().startswith("::")]

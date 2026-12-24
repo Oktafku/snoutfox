@@ -290,7 +290,8 @@ def render_comment(r: dict) -> str:
 
 
 def _mermaid(text: str) -> str:
-    return " ".join(text.splitlines()).replace('"', "#quot;")
+    """A diagram label shown as written: Mermaid renders HTML, links and Markdown in labels, but not character codes."""
+    return re.sub(r"[^\w .-]", lambda m: f"#{ord(m[0])};", " ".join(text.splitlines()))
 
 
 def _components(reqs: list[dict]) -> list[str]:

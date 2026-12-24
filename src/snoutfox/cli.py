@@ -20,6 +20,11 @@ from .junit import load_junit
 from .report import build_report, load_previous, render_comment, requirement_changes, write_report
 
 
+def _say(text: str, file=None) -> None:
+    """Print one line. Text from an input file can hold a line break, and CI services read some lines as commands."""
+    print(" ".join(text.splitlines()), file=file)
+
+
 def _load(args: argparse.Namespace):
     """Load and cross-check all inputs.
 
@@ -32,9 +37,9 @@ def _load(args: argparse.Namespace):
         packs = [load_pack(path) for path, _ in pack_files]
         tests = [t for j in args.junit for t in load_junit(j, {r.id for r in reqs})]
     except FormatError as e:
-        print(f"invalid: {e.path}", file=sys.stderr)
+        _say(f"invalid: {e.path}", file=sys.stderr)
         for p in e.problems:
-            print(f"  - {p}", file=sys.stderr)
+            _say(f"  - {p}", file=sys.stderr)
         return None
     problems = cross_check(reqs, results, packs)
     known = {r.id for r in reqs}
@@ -42,9 +47,9 @@ def _load(args: argparse.Namespace):
         {f"test {t.name} names unknown requirement {i}" for t in tests for i in t.requirements if i not in known}
     )
     if problems:
-        print("invalid: files do not agree", file=sys.stderr)
+        _say("invalid: files do not agree", file=sys.stderr)
         for p in problems:
-            print(f"  - {p}", file=sys.stderr)
+            _say(f"  - {p}", file=sys.stderr)
         return None
     return reqs, results, packs, tests, pack_files
 
@@ -55,7 +60,7 @@ def _validate(args: argparse.Namespace) -> int:
         return 2
     reqs, results, packs, tests, _ = loaded
     n_res = len(results.results) if results else 0
-    print(f"ok: {len(reqs)} requirements, {n_res} results, {len(tests)} tests, {len(packs)} clause pack(s)")
+    _say(f"ok: {len(reqs)} requirements, {n_res} results, {len(tests)} tests, {len(packs)} clause pack(s)")
     return 0
 
 
@@ -65,13 +70,13 @@ def _check(args: argparse.Namespace) -> int:
         return 2
     reqs, results, packs, tests, pack_files = loaded
     if args.previous and not args.report_dir:
-        print("invalid: --previous needs --report-dir", file=sys.stderr)
+        _say("invalid: --previous needs --report-dir", file=sys.stderr)
         return 2
     if args.pr_comment and not args.report_dir:
-        print("invalid: --pr-comment needs --report-dir", file=sys.stderr)
+        _say("invalid: --pr-comment needs --report-dir", file=sys.stderr)
         return 2
     if args.fail_on_requirement_change and not args.previous:
-        print("invalid: --fail-on-requirement-change needs --previous", file=sys.stderr)
+        _say("invalid: --fail-on-requirement-change needs --previous", file=sys.stderr)
         return 2
     verdicts = judge(reqs, results, tests)
     touched: dict[str, list[str]] = {}
@@ -79,7 +84,7 @@ def _check(args: argparse.Namespace) -> int:
         try:
             previous = load_previous(args.previous) if args.previous else None
         except FormatError as e:
-            print(f"invalid: {e.path}: {'; '.join(e.problems)}", file=sys.stderr)
+            _say(f"invalid: {e.path}: {'; '.join(e.problems)}", file=sys.stderr)
             return 2
         files = [("requirements", args.requirements)]
         files += [("mapping", args.mapping)] if args.mapping else []
@@ -90,22 +95,24 @@ def _check(args: argparse.Namespace) -> int:
         report = build_report(verdicts, results, packs, inputs, previous)
         touched = requirement_changes(report["diff"]) if report["diff"] else {}
         for path in write_report(report, args.report_dir):
-            print(f"wrote {path}")
+            _say(f"wrote {path}")
         if args.pr_comment:
             Path(args.pr_comment).write_text(render_comment(report), encoding="utf-8")
     counts = {s: sum(v.status == s for v in verdicts) for s in ("pass", *GAPS)}
-    print(", ".join(f"{n} {s}" for s, n in counts.items()))
+    _say(", ".join(f"{n} {s}" for s, n in counts.items()))
     gaps = ranked_gaps(verdicts)
     if gaps:
-        print("\nGaps, highest risk first:")
+        print()
+        _say("Gaps, highest risk first:")
         for v in gaps:
-            print(f"  {v.requirement.risk:>2}  {v.status:<9}  {v.requirement.id}: {v.reason}")
+            _say(f"  {v.requirement.risk:>2}  {v.status:<9}  {v.requirement.id}: {v.reason}")
             for name in v.failed_tests:
-                print(f"      failed test: {name}")
+                _say(f"      failed test: {name}")
     if touched:
-        print("\nRequirements changed or removed since the previous report, for a person to check:")
+        print()
+        _say("Requirements changed or removed since the previous report, for a person to check:")
         for i, what in touched.items():
-            print(f"  {i}: {', '.join(what)}")
+            _say(f"  {i}: {', '.join(what)}")
     return 1 if gaps or (touched and args.fail_on_requirement_change) else 0
 
 
@@ -113,13 +120,13 @@ def _clauses(args: argparse.Namespace) -> int:
     try:
         pack = load_pack(resolve_pack(args.pack)[0])
     except FormatError as e:
-        print(f"invalid: {e.path}: {'; '.join(e.problems)}", file=sys.stderr)
+        _say(f"invalid: {e.path}: {'; '.join(e.problems)}", file=sys.stderr)
         return 2
-    print(f"{pack.title} ({pack.status}). Informative, not legal advice.")
+    _say(f"{pack.title} ({pack.status}). Informative, not legal advice.")
     for c in pack.clauses:
-        print(f"{pack.id}:{c.id}  {c.ref}: {c.title}")
+        _say(f"{pack.id}:{c.id}  {c.ref}: {c.title}")
         if c.text:
-            print(f"    {c.text}")
+            _say(f"    {c.text}")
     return 0
 
 
@@ -158,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except OSError as e:  # missing or unreadable file: invalid input (exit 2), not a gap (exit 1)
-        print(f"invalid: {e.filename}: {e.strerror}", file=sys.stderr)
+        _say(f"invalid: {e.filename}: {e.strerror}", file=sys.stderr)
         return 2
 
 

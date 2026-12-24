@@ -115,7 +115,9 @@ AI Act Annex IV point 2) but is not an architecture description: it shows only w
 
 Text from the input files is shown as written in all three formats. In Markdown, characters that GitHub would read as
 formatting, links, images or HTML are escaped, web addresses are not clickable, and `@name` gets an
-invisible space so that nobody is notified.
+invisible space so that nobody is notified. Diagram labels use character codes for everything
+except letters, digits, spaces and `_ . -`. On the command line, each message stays on one line, because CI services read some
+lines as commands; the Action also switches those commands off while the check runs.
 
 ## Cross-checks (`snoutfox validate` and `snoutfox check`)
 
