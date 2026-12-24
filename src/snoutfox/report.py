@@ -15,6 +15,7 @@ from .judge import GAPS, Verdict, ranked_gaps
 
 REPORT_SCHEMA = "evidence-report/0"
 STATUSES = ("pass", *GAPS)
+COMMENT_ROWS = 30  # GitHub rejects a comment over 65,536 characters
 
 
 def _sha256(path: Path) -> str:
@@ -113,6 +114,11 @@ def diff(previous: dict, current: dict) -> dict:
             for i in after
             if i in before and before[i]["status"] != after[i]["status"]
         ],
+        "criteria": [
+            {"id": i, "from": _criterion(before[i]), "to": _criterion(after[i])}
+            for i in after
+            if i in before and _criterion(before[i]) != _criterion(after[i])
+        ],
         "added": [i for i in after if i not in before],
         "removed": [i for i in before if i not in after],
     }
@@ -124,6 +130,12 @@ def _fmt(value) -> str:
 
 def _cell(text) -> str:
     return _fmt(text).replace("|", "\\|").replace("\n", " ")
+
+
+def _criterion(q: dict) -> str:
+    if not q.get("metric"):
+        return "linked tests pass (no acceptance criterion)"
+    return f"{q['metric']} {q['comparator']} {_fmt(q['threshold'])}"
 
 
 def render_markdown(r: dict) -> str:
@@ -151,9 +163,10 @@ def render_markdown(r: dict) -> str:
     if r["diff"]:
         d = r["diff"]
         lines += ["", f"## Changes since {d['previous_release']}", ""]
-        if not (d["changed"] or d["added"] or d["removed"]):
-            lines.append("No status changes.")
+        if not (d["changed"] or d["criteria"] or d["added"] or d["removed"]):
+            lines.append("No changes.")
         lines += [f"- {_cell(c['id'])}: {c['from']} → {c['to']}" for c in d["changed"]]
+        lines += [f"- {_cell(c['id'])}: criterion {_cell(c['from'])} → {_cell(c['to'])}" for c in d["criteria"]]
         lines += [f"- {_cell(i)}: new requirement" for i in d["added"]]
         lines += [f"- {_cell(i)}: removed" for i in d["removed"]]
     lines += [
@@ -164,13 +177,8 @@ def render_markdown(r: dict) -> str:
         "|---|---|---|---|---:|---|---:|---|",
     ]
     for q in r["requirements"]:
-        crit = (
-            f"{q['metric']} {q['comparator']} {_fmt(q['threshold'])}"
-            if q["metric"]
-            else "linked tests pass (no acceptance criterion)"
-        )
         lines.append(
-            f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(crit)} | {_cell(q['rationale'])} "
+            f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(_criterion(q))} | {_cell(q['rationale'])} "
             f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']} | {q['risk']} "
             f"| {q['status']} |"
         )
@@ -191,6 +199,43 @@ def render_markdown(r: dict) -> str:
             lines.append(f"| {_cell(c['ref'])} | {_cell(c['title'])} | {_cell(reqs)} | {gaps} |")
     lines += ["", "## Provenance", "", "| Input | File | SHA-256 |", "|---|---|---|"]
     lines += [f"| {i['role']} | {_cell(i['path'])} | `{i['sha256']}` |" for i in r["inputs"]]
+    return "\n".join(lines) + "\n"
+
+
+def render_comment(r: dict) -> str:
+    """Short Markdown for a pull request comment: what changed since the previous report, worst first."""
+    s, d = r["summary"], r["diff"]
+    n = len(r["gaps"])
+    lines = [
+        f"### Snoutfox: {n or 'no'} open {'gap' if n == 1 else 'gaps'}",
+        "",
+        f"{s['pass']} pass · {s['fail']} fail · {s['no result']} no result · {s['untested']} untested",
+        "",
+    ]
+    if not d:
+        return "\n".join([*lines, "No earlier report to compare with yet."]) + "\n"
+    by_id = {q["id"]: q for q in r["requirements"]}
+    risk = {i: -q["risk"] for i, q in by_id.items()}
+    rows = []  # (sort key, what, requirement, before, now, why)
+    for c in d["changed"]:
+        rank, what = (0, "Worse") if c["from"] == "pass" else (5, "Better") if c["to"] == "pass" else (3, "Changed")
+        rows.append(((rank, risk[c["id"]]), what, c["id"], c["from"], c["to"], by_id[c["id"]]["reason"]))
+    for c in d["criteria"]:
+        why = by_id[c["id"]]["rationale"] or ""
+        rows.append(((1, risk[c["id"]]), "Criterion changed", c["id"], c["from"], c["to"], why))
+    rows += [((2, 0), "Removed", i, "", "", "") for i in d["removed"]]
+    for i in d["added"]:
+        q = by_id[i]
+        rows.append(((6 if q["status"] == "pass" else 4, risk[i]), "New", i, "", q["status"], q["reason"]))
+    rows.sort(key=lambda row: row[0])
+    lines += [f"Compared with the report for `{d['previous_release']}` ({d['previous_generated_at']}):", ""]
+    if rows:
+        lines += ["| Change | Requirement | Before | Now | Why |", "|---|---|---|---|---|"]
+        lines += ["| " + " | ".join(_cell(x) for x in row[1:]) + " |" for row in rows[:COMMENT_ROWS]]
+        if len(rows) > COMMENT_ROWS:
+            lines += ["", f"{len(rows) - COMMENT_ROWS} more in the full report."]
+    else:
+        lines.append("No requirement changed status or criterion.")
     return "\n".join(lines) + "\n"
 
 

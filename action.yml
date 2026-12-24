@@ -25,7 +25,7 @@ inputs:
     required: false
     default: ""
   previous:
-    description: Last release's report JSON, to list what changed.
+    description: Report JSON to list changes against. Empty on a pull request means the base branch's last report.
     required: false
     default: ""
   report-dir:
@@ -36,6 +36,10 @@ inputs:
     description: Name of the uploaded report artifact. Empty to skip the upload.
     required: false
     default: snoutfox-evidence
+  pr-diff:
+    description: On a pull request, compare with the base branch's last report and keep one comment with the changes.
+    required: false
+    default: "true"
 outputs:
   exit-code:
     description: 0 no gaps, 1 at least one gap, 2 invalid input.
@@ -55,6 +59,33 @@ runs:
           || { echo "::error::Snoutfox needs Python 3.11 or newer (actions/setup-python before this step)"; exit 2; }
         python3 -m venv "$RUNNER_TEMP/snoutfox-venv"
         "$RUNNER_TEMP/snoutfox-venv/bin/pip" install --quiet --disable-pip-version-check "$ACTION_PATH"
+    - name: Find the base branch's last report
+      id: base
+      if: github.event_name == 'pull_request' && inputs.pr-diff == 'true' && inputs.previous == '' && inputs.artifact-name != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        WORKFLOW_REF: ${{ github.workflow_ref }}
+        BASE_REF: ${{ github.base_ref }}
+        ARTIFACT: ${{ inputs.artifact-name }}
+      run: |
+        # Push runs only: a pull request can't supply the report it is compared with.
+        workflow="${WORKFLOW_REF%%@*}"
+        runs=$(gh api -X GET "repos/$GH_REPO/actions/workflows/${workflow##*/}/runs" -f branch="$BASE_REF" \
+          -f event=push -f status=completed -F per_page=10 --jq '.workflow_runs[].id') \
+          || { echo "::notice::Snoutfox can't list runs of $BASE_REF (needs 'actions: read'), so there is nothing to compare with"; exit 0; }
+        shopt -s nullglob
+        for run in $runs; do
+          dir=$(mktemp -d "$RUNNER_TEMP/snoutfox-base.XXXXXX")
+          gh run download "$run" --name "$ARTIFACT" --dir "$dir" 2>/dev/null || continue
+          for report in "$dir"/evidence-*.json; do
+            echo "comparing with $BASE_REF, run $run"
+            echo "report=$report" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+        done
+        echo "no '$ARTIFACT' report from the last runs on $BASE_REF"
     - name: Check evidence
       id: check
       shell: bash
@@ -64,13 +95,16 @@ runs:
         IN_RESULTS: ${{ inputs.results }}
         IN_JUNIT: ${{ inputs.junit }}
         IN_PACK: ${{ inputs.pack }}
-        IN_PREVIOUS: ${{ inputs.previous }}
+        IN_PREVIOUS: ${{ inputs.previous || steps.base.outputs.report }}
+        COMMENT: ${{ github.event_name == 'pull_request' && inputs.pr-diff == 'true' }}
         IN_REPORT_DIR: ${{ inputs.report-dir }}
       run: |
         args=(check --requirements "$IN_REQUIREMENTS" --report-dir "$IN_REPORT_DIR")
         if [ -n "$IN_MAPPING" ]; then args+=(--mapping "$IN_MAPPING"); fi
         if [ -n "$IN_RESULTS" ]; then args+=(--results "$IN_RESULTS"); fi
         if [ -n "$IN_PREVIOUS" ]; then args+=(--previous "$IN_PREVIOUS"); fi
+        rm -f "$RUNNER_TEMP/snoutfox-comment.md"
+        if [ "$COMMENT" = true ]; then args+=(--pr-comment "$RUNNER_TEMP/snoutfox-comment.md"); fi
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--junit "$f"); fi; done <<< "$IN_JUNIT"
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--pack "$f"); fi; done <<< "$IN_PACK"
         set +e
@@ -89,6 +123,30 @@ runs:
         name: ${{ inputs.artifact-name }}
         path: ${{ inputs.report-dir }}
         if-no-files-found: ignore
+    - name: Comment on the pull request
+      if: github.event_name == 'pull_request' && inputs.pr-diff == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        ARTIFACT: ${{ inputs.artifact-name }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        # One comment per artifact name, updated on every push.
+        marker="<!-- snoutfox $ARTIFACT -->"
+        body="$RUNNER_TEMP/snoutfox-comment.md"
+        text=$(cat "$body" 2>/dev/null) || text="### Snoutfox: invalid input, no report for this commit"
+        printf '%s\n%s\n\n[Full report](%s)\n' "$marker" "$text" "$RUN_URL" > "$body"
+        skip() { echo "::notice::Snoutfox can't comment on this pull request (needs 'pull-requests: write'; forks never get it). The report is in the job summary"; exit 0; }
+        # Only the bot's own comment: anyone can write a comment that starts with the marker.
+        ids=$(MARKER="$marker" gh api "repos/$GH_REPO/issues/$PR/comments?per_page=100" --paginate \
+          --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.MARKER))) | .id') || skip
+        if [ -n "$ids" ]; then
+          gh api -X PATCH "repos/$GH_REPO/issues/comments/${ids%%$'\n'*}" -F body=@"$body" --silent || skip
+        else
+          gh api "repos/$GH_REPO/issues/$PR/comments" -F body=@"$body" --silent || skip
+        fi
     - name: Fail on gaps or invalid input
       if: steps.check.outputs.exit-code != '0'
       shell: bash

@@ -142,11 +142,12 @@ def _side(r: dict) -> str:
     d = r["diff"]
     if d:
         lines = [f"<b>{_e(c['id'])}</b> {_e(c['from'])} → {_e(c['to'])}" for c in d["changed"]]
+        lines += [f"<b>{_e(c['id'])}</b> criterion {_e(c['from'])} → {_e(c['to'])}" for c in d["criteria"]]
         lines += [f"<b>{_e(i)}</b> new requirement" for i in d["added"]]
         lines += [f"<b>{_e(i)}</b> removed" for i in d["removed"]]
         parts.append(
             f'<p><span class="lbl">Changes since <span class="v">{_e(d["previous_release"])}</span></span><br>'
-            + ("<br>".join(lines) or "No status changes.")
+            + ("<br>".join(lines) or "No changes.")
             + "</p>"
         )
     packs = list(dict.fromkeys((c["pack"], c["pack_status"]) for c in r["clauses"]))

@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from snoutfox.cli import main
-from snoutfox.report import REPORT_SCHEMA, diff
+from snoutfox.report import COMMENT_ROWS, REPORT_SCHEMA, diff, render_comment
 
 ROOT = Path(__file__).resolve().parents[1]
 RM = ROOT / "examples/rm-export"
@@ -84,6 +84,88 @@ def test_diff_added_and_removed():
     cur = {"requirements": [{"id": "Y", "status": "pass", "value": None}]}
     d = diff(prev, cur)
     assert (d["added"], d["removed"], d["changed"]) == (["Y"], ["X"], [])
+
+
+def _req(id, status="pass", threshold=100, risk=1):
+    return {
+        "id": id,
+        "status": status,
+        "value": 90,
+        "metric": "latency_ms",
+        "comparator": "<=",
+        "threshold": threshold,
+        "rationale": "loop period",
+        "risk": risk,
+        "reason": f"{id} is {status}",
+    }
+
+
+def _comment(before, after):
+    cur = {
+        "requirements": after,
+        "gaps": [q["id"] for q in after if q["status"] != "pass"],
+        "summary": {s: sum(q["status"] == s for q in after) for s in ("pass", "fail", "no result", "untested")},
+    }
+    prev = {"release": "abc1234", "generated_at": "2026-12-20T10:00:00Z", "requirements": before}
+    cur["diff"] = diff(prev, cur) if before else None
+    return render_comment(cur)
+
+
+def test_comment_lists_changes_worst_first():
+    md = _comment(
+        [_req("A"), _req("B", "fail"), _req("C"), _req("D"), _req("E"), _req("G", "fail"), _req("H")],
+        [
+            _req("B"),
+            _req("A", "fail", risk=2),
+            _req("C", threshold=250),
+            _req("E"),
+            _req("F"),
+            _req("G", "no result"),
+            _req("H", "untested", risk=9),
+            _req("I", "untested"),
+        ],
+    )
+    assert "4 open gaps" in md and "`abc1234`" in md
+    rows = [line for line in md.splitlines() if line.startswith("|")][2:]
+    assert rows == [
+        "| Worse | H | pass | untested | H is untested |",
+        "| Worse | A | pass | fail | A is fail |",
+        "| Criterion changed | C | latency_ms <= 100 | latency_ms <= 250 | loop period |",
+        "| Removed | D |  |  |  |",
+        "| Changed | G | fail | no result | G is no result |",
+        "| New | I |  | untested | I is untested |",
+        "| Better | B | fail | pass | B is pass |",
+        "| New | F |  | pass | F is pass |",
+    ]
+
+
+def test_comment_without_changes_or_without_a_previous_report():
+    assert "No requirement changed" in _comment([_req("A", "fail")], [_req("A", "fail")])
+    assert "1 open gap\n" in _comment([_req("A", "fail")], [_req("A", "fail")])
+    first = _comment([], [_req("A")])
+    assert "no open gaps" in first and "No earlier report" in first
+
+
+def test_comment_is_capped():
+    md = _comment([_req("A")], [_req("A")] + [_req(f"N{i}") for i in range(COMMENT_ROWS + 7)])
+    assert "7 more in the full report." in md
+
+
+def test_loosened_threshold_shows_in_every_output(tmp_path):
+    out = tmp_path / "out"
+    head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale\n"
+    for limit, name in ((100, "a"), (250, "b")):
+        reqs = tmp_path / f"{name}.csv"
+        reqs.write_text(f"{head}R-1,Fast,1,1,1,latency,<=,{limit},why\n")
+        args = ["check", "--requirements", str(reqs), "--report-dir", str(out / name)]
+        if name == "b":
+            args += ["--previous", str(out / "a/evidence-unversioned.json"), "--pr-comment", str(tmp_path / "c.md")]
+        assert main(args) == 1
+    change = "latency <= 100 → latency <= 250"
+    assert change in (out / "b/evidence-unversioned.md").read_text()
+    assert change.replace("<", "&lt;") in (out / "b/evidence-unversioned.html").read_text()
+    assert "| Criterion changed | R-1 | latency <= 100 | latency <= 250 | why |" in (tmp_path / "c.md").read_text()
+    assert main(["check", "--requirements", str(reqs), "--pr-comment", str(tmp_path / "c.md")]) == 2
 
 
 def test_previous_must_be_a_report(tmp_path, capsys):
