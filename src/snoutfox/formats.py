@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -102,23 +103,40 @@ def _score(raw: str, field: str, row: str, problems: list[str]) -> int:
     return int(raw)
 
 
+def load_toml(path: Path) -> dict:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, RecursionError) as e:  # also text that is not UTF-8
+        raise FormatError(path, [f"not valid TOML: {e}"]) from None
+
+
+def load_json(path: Path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        json.dumps(data, ensure_ascii=False).encode()  # a lone surrogate can be read but not written to a report
+    except (ValueError, RecursionError) as e:
+        raise FormatError(path, [f"not valid JSON: {e}"]) from None
+    return data
+
+
 def load_mapping(path: str | Path) -> dict:
     """Column mapping for a tool export (DOORS, codebeamer, Jira CSV, ...). Spec: docs/formats.md section 4."""
     path = Path(path)
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as e:
-        raise FormatError(path, [f"not valid TOML: {e}"]) from None
+    data = load_toml(path)
     columns, defaults = data.get("columns", {}), data.get("defaults", {})
+    if not isinstance(columns, dict) or not isinstance(defaults, dict):
+        raise FormatError(path, ["columns and defaults must be tables"])
     problems = [f"unknown field {k!r}" for k in [*columns, *defaults] if k not in REQUIREMENT_COLUMNS]
-    if not isinstance(data.get("clause_separator", ";"), str):
+    problems += [f"column name for {k!r} must be text" for k, v in columns.items() if not isinstance(v, str)]
+    separator = data.get("clause_separator", ";")
+    if not isinstance(separator, str) or not separator:
         problems.append("clause_separator must be text")
     if problems:
         raise FormatError(path, problems)
     return {
         "columns": columns,
         "defaults": {k: str(v) for k, v in defaults.items()},
-        "clause_separator": data.get("clause_separator", ";"),
+        "clause_separator": separator,
     }
 
 
@@ -127,20 +145,23 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
     mapping = mapping or {"columns": {}, "defaults": {}, "clause_separator": ";"}
     source = {f: mapping["columns"].get(f, f) for f in REQUIREMENT_COLUMNS}
     problems: list[str] = []
-    with path.open(newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        header = reader.fieldnames or []
-        required = [c for c in REQUIREMENT_COLUMNS if c not in mapping["defaults"] and c not in OPTIONAL_COLUMNS]
-        missing = [source[c] for c in required if source[c] not in header]
-        if missing:
-            raise FormatError(path, [f"missing columns: {', '.join(missing)}"])
-        rows = [
-            {
-                f: (raw.get(source[f]) if source[f] in header else mapping["defaults"].get(f)) or ""
-                for f in REQUIREMENT_COLUMNS
-            }
-            for raw in reader
-        ]
+    try:
+        with path.open(newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            header = reader.fieldnames or []
+            required = [c for c in REQUIREMENT_COLUMNS if c not in mapping["defaults"] and c not in OPTIONAL_COLUMNS]
+            missing = [source[c] for c in required if source[c] not in header]
+            if missing:
+                raise FormatError(path, [f"missing columns: {', '.join(missing)}"])
+            rows = [
+                {
+                    f: (raw.get(source[f]) if source[f] in header else mapping["defaults"].get(f)) or ""
+                    for f in REQUIREMENT_COLUMNS
+                }
+                for raw in reader
+            ]
+    except (UnicodeDecodeError, csv.Error) as e:
+        raise FormatError(path, [f"not valid CSV: {e}"]) from None
     reqs, seen = [], set()
     for n, r in enumerate(rows, start=2):
         r = {k: v.strip() for k, v in r.items()}
@@ -184,10 +205,7 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
 
 def load_results(path: str | Path) -> Results:
     path = Path(path)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        raise FormatError(path, [f"not valid JSON: {e}"]) from None
+    data = load_json(path)
     problems: list[str] = []
     if not isinstance(data, dict):
         raise FormatError(path, ["top level must be an object"])
@@ -207,10 +225,10 @@ def load_results(path: str | Path) -> Results:
             problems.append(f"{where}: must be an object")
             continue
         value = item.get("value")
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not abs(value) <= sys.float_info.max:
             problems.append(f"{where}: value must be a finite number")
             continue
-        if not item.get("requirement") or not item.get("metric"):
+        if not all(isinstance(item.get(k), str) and item[k] for k in ("requirement", "metric")):
             problems.append(f"{where}: requirement and metric are required")
             continue
         results.append(Result(item["requirement"], item["metric"], float(value), item.get("source")))
@@ -234,10 +252,7 @@ def resolve_pack(arg: str) -> tuple[Path, bool]:
 
 def load_pack(path: str | Path) -> Pack:
     path = Path(path)
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as e:
-        raise FormatError(path, [f"not valid TOML: {e}"]) from None
+    data = load_toml(path)
     problems: list[str] = []
     if data.get("schema") != PACK_SCHEMA:
         problems.append(f"schema must be {PACK_SCHEMA!r}")
@@ -245,8 +260,9 @@ def load_pack(path: str | Path) -> Pack:
         if not isinstance(data.get(key), str) or not data.get(key):
             problems.append(f"{key} is missing")
     clauses, seen = [], set()
-    for i, c in enumerate(data.get("clauses", [])):
-        if not all(isinstance(c.get(k), str) and c.get(k) for k in ("id", "ref", "title")):
+    items = data.get("clauses", [])
+    for i, c in enumerate(items if isinstance(items, list) else []):
+        if not isinstance(c, dict) or not all(isinstance(c.get(k), str) and c.get(k) for k in ("id", "ref", "title")):
             problems.append(f"clauses[{i}]: id, ref and title are required")
             continue
         if c["id"] in seen:

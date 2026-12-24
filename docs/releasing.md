@@ -31,12 +31,17 @@ the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. 
    ```
 
 3. The `release` workflow checks that the tag equals `v` + the version, runs the tests, builds, checks that the
-   installed wheel runs with its bundled packs, then (after your approval, if you set a reviewer) uploads to PyPI and
-   creates the GitHub release with generated notes.
+   installed wheel runs with its bundled packs, makes the component list (SBOM, CycloneDX JSON), then (after your approval, if you set a reviewer) uploads to PyPI and
+   creates the GitHub release with generated notes, the built files and the component list.
 4. Check: `pip install snoutfox==0.1.0` in a fresh environment, then `snoutfox validate --requirements <file> --pack cra`.
 
 You can also create the tag from the GitHub web page (Releases → Draft a new release → new tag on publish, target
 `main`). The workflow then adds the built files to that release instead of creating one.
+
+The workflows use other people's actions by commit, with the version in a comment, and `hatchling` by exact version.
+Nothing updates these by itself: before a release, look for newer versions, change the commit and the comment together, and
+let CI run. CI also runs every Monday and checks the locked packages and `hatchling` for known vulnerabilities. GitHub
+pauses scheduled runs in a public repository after 60 days without activity, so check the Actions tab after a quiet period.
 
 A published version can't be replaced on PyPI. If something is wrong, fix it and release the next patch version.
 

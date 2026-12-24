@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from .formats import FormatError, Pack, Results
+from .formats import FormatError, Pack, Results, load_json
 from .htmlreport import render_html
 from .judge import GAPS, Verdict, ranked_gaps
 
@@ -86,14 +86,21 @@ def build_report(
     return report
 
 
+def _comparable(q) -> bool:
+    """Whether a requirement from an earlier report has what `diff` reads."""
+    if not isinstance(q, dict) or not isinstance(q.get("id"), str) or not {"status", "value"} <= q.keys():
+        return False
+    return not q.get("metric") or {"comparator", "threshold"} <= q.keys()
+
+
 def load_previous(path: str | Path) -> dict:
     path = Path(path)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        raise FormatError(path, [f"not valid JSON: {e}"]) from None
+    data = load_json(path)
     if not isinstance(data, dict) or data.get("schema") != REPORT_SCHEMA:
         raise FormatError(path, [f"not an {REPORT_SCHEMA!r} report"])
+    reqs = data.get("requirements")
+    if not isinstance(reqs, list) or not all(_comparable(q) for q in reqs):
+        raise FormatError(path, ["requirements are missing or incomplete"])
     return data
 
 
@@ -128,8 +135,20 @@ def _fmt(value) -> str:
     return "" if value is None else f"{value:g}" if isinstance(value, float) else str(value)
 
 
-def _cell(text) -> str:
-    return _fmt(text).replace("|", "\\|").replace("\n", " ")
+# What GitHub would read as markup: punctuation, web addresses, and `_` unless it stands inside a word.
+_MARKUP = re.compile(r"[\\`*\[~|]|(?<=:)//|(?<=www)\.|(?<![^\W_])_|_(?![^\W_])|^[#>+-](?=\s|$)|^>", re.IGNORECASE)
+
+
+def _cell(value) -> str:
+    """Text from an input file, on one line and shown as written: no links, images, HTML or mentions."""
+    text = _MARKUP.sub(r"\\\g<0>", " ".join(_fmt(value).splitlines()).strip())
+    text = re.sub(r"&(?=#?\w+;)", "&amp;", text)
+    text = re.sub(r"<(?=[A-Za-z/!?])", "&lt;", text)
+    return re.sub(r"(?<!\w)@(?=\w)", "@\u200b", text)  # a zero-width space keeps @name from notifying anyone
+
+
+def _code(value) -> str:
+    return "`" + " ".join(str(value).splitlines()).replace("`", "'") + "`"
 
 
 def _criterion(q: dict) -> str:
@@ -141,11 +160,11 @@ def _criterion(q: dict) -> str:
 def render_markdown(r: dict) -> str:
     s = r["summary"]
     lines = [
-        f"# Evidence report: {r['release']}",
+        f"# Evidence report: {_cell(r['release'])}",
         "",
         f"Generated {r['generated_at']} by {r['tool']['name']} {r['tool']['version']}"
-        + (f" · commit `{r['commit']}`" if r["commit"] else "")
-        + (f" · results from {r['results_generated_at']}" if r["results_generated_at"] else ""),
+        + (f" · commit {_code(r['commit'])}" if r["commit"] else "")
+        + (f" · results from {_cell(r['results_generated_at'])}" if r["results_generated_at"] else ""),
         "",
         f"**{s['pass']} pass · {s['fail']} fail · {s['no result']} no result · {s['untested']} untested**",
         "",
@@ -162,10 +181,10 @@ def render_markdown(r: dict) -> str:
         lines.append("None.")
     if r["diff"]:
         d = r["diff"]
-        lines += ["", f"## Changes since {d['previous_release']}", ""]
+        lines += ["", f"## Changes since {_cell(d['previous_release'])}", ""]
         if not (d["changed"] or d["criteria"] or d["added"] or d["removed"]):
             lines.append("No changes.")
-        lines += [f"- {_cell(c['id'])}: {c['from']} → {c['to']}" for c in d["changed"]]
+        lines += [f"- {_cell(c['id'])}: {_cell(c['from'])} → {c['to']}" for c in d["changed"]]
         lines += [f"- {_cell(c['id'])}: criterion {_cell(c['from'])} → {_cell(c['to'])}" for c in d["criteria"]]
         lines += [f"- {_cell(i)}: new requirement" for i in d["added"]]
         lines += [f"- {_cell(i)}: removed" for i in d["removed"]]
@@ -228,7 +247,7 @@ def render_comment(r: dict) -> str:
         q = by_id[i]
         rows.append(((6 if q["status"] == "pass" else 4, risk[i]), "New", i, "", q["status"], q["reason"]))
     rows.sort(key=lambda row: row[0])
-    lines += [f"Compared with the report for `{d['previous_release']}` ({d['previous_generated_at']}):", ""]
+    lines += [f"Compared with the report for {_code(d['previous_release'])} ({_cell(d['previous_generated_at'])}):", ""]
     if rows:
         lines += ["| Change | Requirement | Before | Now | Why |", "|---|---|---|---|---|"]
         lines += ["| " + " | ".join(_cell(x) for x in row[1:]) + " |" for row in rows[:COMMENT_ROWS]]
@@ -240,7 +259,7 @@ def render_comment(r: dict) -> str:
 
 
 def _mermaid(text: str) -> str:
-    return text.replace('"', "#quot;")
+    return " ".join(text.splitlines()).replace('"', "#quot;")
 
 
 def _components(reqs: list[dict]) -> list[str]:
@@ -277,7 +296,7 @@ def _components(reqs: list[dict]) -> list[str]:
 def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path, Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    stem = "evidence-" + (re.sub(r"[^A-Za-z0-9._-]+", "_", report["release"]) or "unversioned")
+    stem = "evidence-" + (re.sub(r"[^A-Za-z0-9._-]+", "_", report["release"]) or "unversioned")[:100]
     json_path, md_path, html_path = (out / f"{stem}.{ext}" for ext in ("json", "md", "html"))
     json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     md_path.write_text(render_markdown(report), encoding="utf-8")

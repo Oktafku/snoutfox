@@ -32,7 +32,7 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
     path = Path(path)
     try:
         root = ET.parse(path).getroot()
-    except ET.ParseError as e:
+    except (ET.ParseError, LookupError, ValueError) as e:  # the last two: an encoding Python can't read
         raise FormatError(path, [f"not valid XML: {e}"]) from None
     if root.tag not in ("testsuites", "testsuite"):
         raise FormatError(path, [f"not JUnit XML (root element is <{root.tag}>)"])

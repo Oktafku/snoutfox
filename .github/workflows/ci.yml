@@ -3,23 +3,46 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays: a vulnerability can become known while the code is idle
+permissions:
+  contents: read
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+  components:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - name: no known vulnerabilities in the locked packages or the build tool
+        run: |
+          for dir in . suggest; do
+            uv export --quiet --locked --all-groups --no-emit-local --project "$dir" --output-file "$RUNNER_TEMP/locked.txt"
+            grep -q == "$RUNNER_TEMP/locked.txt"
+            uvx pip-audit==2.10.1 --disable-pip --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          done
+          sed -n 's/^requires = \["\(hatchling==.*\)"\]$/\1/p' pyproject.toml > "$RUNNER_TEMP/build.txt"
+          grep -q == "$RUNNER_TEMP/build.txt"
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/build.txt"
+      - name: the component list that a release carries can be made
+        run: |
+          uv export --quiet --locked --no-dev --format cyclonedx1.5 --output-file "$RUNNER_TEMP/sbom.cdx.json"
+          python3 -c "import json, sys; assert json.load(open(sys.argv[1]))['metadata']['component']['name'] == 'snoutfox'" "$RUNNER_TEMP/sbom.cdx.json"
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python: ["3.11", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked
@@ -44,7 +67,7 @@ jobs:
           test $? -eq 1
       - name: real telemetry demo, clean week passes
         run: uv run snoutfox check --requirements examples/telemetry/requirements.csv --results examples/telemetry/real/results-clean.json --junit examples/telemetry/real/junit.xml --pack example-ai-act --report-dir reports
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: evidence-report-py${{ matrix.python }}
           path: reports/
@@ -54,8 +77,8 @@ jobs:
       run:
         working-directory: suggest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
       - run: uv sync --locked
       - run: uv run pytest -q
       - run: uv build
@@ -66,7 +89,7 @@ jobs:
       actions: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: action passes on the clean telemetry week
         uses: ./
         with:

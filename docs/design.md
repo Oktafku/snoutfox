@@ -71,6 +71,7 @@ then by ID.
   numpy arrays or pandas columns work after `list(...)`, and the engine never imports an ML framework. XML is parsed with `xml.etree`, which does not fetch
   external entities.
 - The engine has no network access and no ALM or issue-tracker connectors. The engine reads exported files.
+- The Markdown report and the pull request comment escape input text (`_cell` in `report`), because GitHub renders them.
 - The HTML report escapes every input value (`html.escape`) and loads nothing from outside the file, so it can be
   opened offline, attached to a ticket or printed to PDF.
 - `suggest/` is a separate, optional package (`snoutfox-suggest`) with its own dependencies. It imports the loaders from

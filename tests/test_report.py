@@ -184,6 +184,39 @@ def test_markdown_escapes_pipes(tmp_path):
     assert "a \\| b" in md
 
 
+def test_markdown_shows_input_text_as_text(tmp_path):
+    hostile = r"<img src=x> &lt;b&gt; ![a](u) [b](u) **c** _d_ `e` ~~f~~ \| https://x.eu<b>g</b> www.x.eu @ghost"
+    release = "1.0\n\n# x `<b>`"
+    reqs, res, junit = tmp_path / "r.csv", tmp_path / "res.json", tmp_path / "j.xml"
+    reqs.write_text(f'id,statement,impact,likelihood,change,component\n{hostile},{hostile},1,1,1,"<b>x</b>\n```"\n')
+    meta = {"schema": "evidence-results/0", "release": release, "generated_at": hostile, "commit": release}
+    res.write_text(json.dumps(meta | {"results": []}))
+    junit.write_text("<testsuite/>")
+    args = ["check", "--requirements", str(reqs), "--results", str(res), "--report-dir", str(tmp_path / "o")]
+    comment = tmp_path / "c.md"
+    main(args)
+    report = next((tmp_path / "o").glob("*.json"))
+    old = json.loads(report.read_text())
+    old["requirements"][0].update(id="gone " + hostile, status=hostile)
+    (tmp_path / "old.json").write_text(json.dumps(old))
+    main([*args, "--previous", str(tmp_path / "old.json"), "--pr-comment", str(comment)])
+    shown = r"&lt;img src=x> &amp;lt;b&amp;gt; !\[a](u) \[b](u) \*\*c\*\* \_d\_ \`e\` \~\~f\~\~ \\\| "
+    shown += "https:\\//x.eu&lt;b>g&lt;/b> www\\.x.eu @\u200bghost"
+    for md in (report.with_suffix(".md").read_text(), comment.read_text()):
+        assert shown in md
+        text = re.sub(r"```mermaid\n.*?\n```\n", "", md, flags=re.S)  # a diagram is drawn, not read as Markdown
+        text = re.sub(r"(?<!\\)`[^`\n]+`", "", text)  # nothing inside `code` is markup
+        assert not re.search(r"(?<!\\)(<\w|\[a|\[b|\*\*c|_d|~~f|&lt;b&|://|www\.)|@ghost", text)
+        assert "\n# x" not in md and len(re.findall("^```", md, re.M)) in (0, 2)
+
+
+def test_markdown_keeps_ordinary_text_readable(tmp_path):
+    reqs = tmp_path / "r.csv"
+    reqs.write_text("id,statement,impact,likelihood,change\nREQ_1-a,mae_worst < 5 & x@y.eu (see #3),1,1,1\n")
+    main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
+    assert "| REQ_1-a | mae_worst < 5 & x@y.eu (see #3) |" in (tmp_path / "o/evidence-unversioned.md").read_text()
+
+
 def test_requirements_by_component(tmp_path):
     tel = ROOT / "examples/telemetry"
     out = tmp_path / "out"
