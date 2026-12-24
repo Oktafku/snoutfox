@@ -10,7 +10,7 @@ traces and reports.
 |---|---|
 | `requirements.csv` | The 11 telemetry requirements, with an AI Act article mapping in `clauses` (example pack, titles only) and the system part each one covers in `component` |
 | `results.json`, `junit.xml` | Small illustrative inputs used by `snoutfox validate` |
-| `real/telemetry-report-*.json` | Real reports from the telemetry repo at commit `15847ea`: reference week 2017-11-01..07, current week 2017-11-08..14 |
+| `real/telemetry-report-*.json` | Real reports from the telemetry repo at commit `51b910a` (recorded in the reports as `15847ea`, its hash before that repo's history was rewritten; same files): reference week 2017-11-01..07, current week 2017-11-08..14 |
 | `real/results-*.json` | The same reports converted with `from_telemetry_report.py` |
 | `real/junit.xml` | The telemetry repo's own pytest run with this engine's plugin: 22 passed. The 2 Great Expectations contract tests error because that run did not build their Spark input file; they link to no requirement, so the engine ignores them. Edited for publication: hostname and timestamp removed, and the two error tracebacks (local paths) replaced by a one-line message |
 
