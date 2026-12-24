@@ -67,8 +67,8 @@ No support period is promised while this is a proof of concept. Fixes go into th
 patched. Nothing updates itself, and the tool doesn't tell you about new versions.
 
 To hear about updates, choose **Watch**, **Custom** on the GitHub repository and tick releases and security alerts. GitHub
-then notifies you. From 0.2.1 on, the release notes say whether a release fixes a security problem, and
-[security advisories](https://github.com/Oktafku/snoutfox/security/advisories) describe the problem and the fix.
+then notifies you. From 0.2.1 on, the release notes say whether a release fixes a security problem. When we publish a
+[security advisory](https://github.com/Oktafku/snoutfox/security/advisories), it describes the problem and the fix.
 
 To update:
 
