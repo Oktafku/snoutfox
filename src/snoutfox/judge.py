@@ -20,8 +20,12 @@ class Verdict:
     status: str
     value: float | None
     tests_passed: int
-    tests_failed: int
+    failed_tests: tuple[str, ...]
     reason: str
+
+    @property
+    def tests_failed(self) -> int:
+        return len(self.failed_tests)
 
 
 def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase]) -> list[Verdict]:
@@ -30,7 +34,8 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
     for req in reqs:
         linked = [t for t in tests if req.id in t.requirements and t.outcome != "skipped"]
         passed = sum(t.outcome == "passed" for t in linked)
-        failed = len(linked) - passed
+        failed_tests = tuple(t.name for t in linked if t.outcome != "passed")
+        failed = len(failed_tests)
         value = values.get(req.id)
         if req.measured:
             if value is None:
@@ -48,7 +53,7 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
                 status, reason = PASS, f"{passed} linked test(s) passed; no acceptance criterion"
             else:
                 status, reason = UNTESTED, "no metric and no linked test"
-        verdicts.append(Verdict(req, status, value, passed, failed, reason))
+        verdicts.append(Verdict(req, status, value, passed, failed_tests, reason))
     return verdicts
 
 

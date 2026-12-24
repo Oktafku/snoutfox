@@ -182,3 +182,23 @@ def test_pytest_plugin_writes_req_property(pytester):
     pytester.runpytest("--junitxml=out.xml")  # plugin auto-loads via its pytest11 entry point
     (case,) = load_junit(pytester.path / "out.xml", {"REQ-9"})
     assert case.requirements == ("REQ-9",) and case.outcome == "passed"
+
+
+def test_failed_linked_tests_are_named(tmp_path, capsys):
+    reqs = write(tmp_path, "r.csv", HEADER + "R-1,Safe,,,,,1,1,1,\n")
+    cases = '<testcase classname="m" name="r-1 bad"><failure/></testcase><testcase classname="m" name="r-1 good"/>'
+    xml = junit(tmp_path, cases)
+    (v,) = judge(load_requirements(reqs), None, load_junit(xml, {"R-1"}))
+    assert v.failed_tests == ("m::r-1 bad",)
+    main(["check", "--requirements", str(reqs), "--junit", str(xml), "--report-dir", str(tmp_path)])
+    assert "failed test: m::r-1 bad" in capsys.readouterr().out
+    assert '"m::r-1 bad"' in (tmp_path / "evidence-unversioned.json").read_text()
+
+
+def test_clauses_lists_the_ids_a_requirement_can_name(tmp_path, capsys):
+    assert main(["clauses", "example-ai-act"]) == 0
+    assert "aia:art15  Article 15: " in capsys.readouterr().out
+    assert main(["clauses", "nope"]) == 2
+    reqs = write(tmp_path, "r.csv", HEADER + "R-1,Safe,,,,,1,1,1,aia:art99\n")
+    assert main(["validate", "--requirements", str(reqs), "--pack", "example-ai-act"]) == 2
+    assert "snoutfox clauses" in capsys.readouterr().err

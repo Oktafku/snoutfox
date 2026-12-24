@@ -49,7 +49,7 @@ flowchart LR
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
 | `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/0` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
-| `cli` | `snoutfox validate` and `snoutfox check` (with `--report-dir`, `--previous`, `--pr-comment`, `--fail-on-requirement-change`); exit codes for CI. A missing input file is invalid input (2) | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
+| `cli` | `snoutfox validate`, `snoutfox clauses` (lists a pack's clause IDs) and `snoutfox check` (with `--report-dir`, `--previous`, `--pr-comment`, `--fail-on-requirement-change`); exit codes for CI. A missing input file is invalid input (2) | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
 
 ## Rules the judge applies
 
@@ -82,5 +82,7 @@ then by ID.
   (artifact of the newest push run of the same workflow that has one) as `--previous`, and posts or updates one comment
   with the text the engine wrote. It judges and compares nothing itself. Missing
   permissions never fail the job, except with `fail-on-requirement-change`, which fails when there is no earlier report.
+- `skills/snoutfox/SKILL.md` holds instructions for AI coding agents and no code. Nothing in the package reads it. It can only
+  ask an agent to leave requirements alone; the diff on the pull request is what shows whether it did.
 - The report JSON is the evidence record and the input for the next release's diff; the Markdown is a rendering of
   it. The report records which inputs it was built from, by hash, so a reviewer can re-run and compare.

@@ -60,6 +60,7 @@ def build_report(
                 "components": list(v.requirement.components),
                 "tests_passed": v.tests_passed,
                 "tests_failed": v.tests_failed,
+                "failed_tests": list(v.failed_tests),
                 "reason": v.reason,
             }
             for v in verdicts
