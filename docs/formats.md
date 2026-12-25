@@ -1,7 +1,19 @@
-# Input formats, v0
+# File formats, version 1
 
-Plain files. Any tool or language can write them; the engine only reads them. A breaking change bumps the
-version in the `schema` field (or adds a column version for the CSV).
+Plain files. Any tool or language can write them; the engine only reads them.
+
+## What stays the same
+
+Version 1 covers the requirements CSV, the results file, clause packs, the mapping and links files and the report JSON.
+
+- A file that is valid in Snoutfox 0.4.0 stays valid, and keeps its meaning, in every release before 2.0.
+- New columns and fields may be added, and they are optional. So ignore fields you don't know when you read a report.
+- Removing or renaming a field, or changing what it means, needs a new format version and Snoutfox 2.0.
+- Files with `evidence-results/0`, `evidence-pack/0` or `evidence-report/0` from Snoutfox 0.x are still read. Snoutfox before
+  0.4.0 can't read version 1 files.
+- The Markdown and HTML reports and the text on the command line are for people. Their wording and layout can change, so let
+  scripts read the JSON and the exit code.
+- A verdict can get stricter in a 1.x release if Snoutfox counted something as passed that did not run. The release notes say so.
 
 ## 1. Requirements: CSV, UTF-8, one row per requirement
 
@@ -20,13 +32,14 @@ The separator is a comma or, from version 0.3.1 on, a semicolon, as Excel writes
 | `component` | text | Optional. The parts of the system the requirement applies to, separated by `;`, e.g. `Speed signal;RPM signal`. The report groups requirements by component |
 
 `metric`, `comparator` and `threshold` are given together or not at all. Required columns: `id`, `impact`,
-`likelihood`, `change` (or defaults for them in a mapping file). Extra columns are allowed and ignored.
+`likelihood`, `change` (or defaults for them in a mapping file). Extra columns are allowed and ignored. A row with
+more filled cells than the header has columns is an error, and so is a column that Snoutfox reads and that appears twice.
 
 ## 2. Results: JSON, one file per run
 
 ```json
 {
-  "schema": "evidence-results/0",
+  "schema": "evidence-results/1",
   "release": "v1.4.0",
   "generated_at": "2026-12-15T21:30:00Z",
   "commit": "9e6b0f6",
@@ -45,7 +58,7 @@ The separator is a comma or, from version 0.3.1 on, a semicolon, as Excel writes
 ## 3. Clause pack: TOML
 
 ```toml
-schema = "evidence-pack/0"
+schema = "evidence-pack/1"
 id = "aia"                       # prefix used in the requirements' clauses column
 title = "EU AI Act, Regulation (EU) 2024/1689"
 status = "draft"                 # example | draft | reviewed
@@ -67,8 +80,8 @@ use them (`--pack cra`). `snoutfox clauses cra` prints a pack's clause IDs with 
 
 | Name | Pack id | Scope | Status |
 |---|---|---|---|
-| `ai-act` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft, OJ 2024 text with the Regulation (EU) 2026/1744 changes to these entries applied by hand |
-| `cra` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft, OJ 2024 text; the clause titles are our own short labels |
+| `ai-act` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft; wording matches the consolidated text of 27 July 2026, which includes Regulation (EU) 2026/1744 |
+| `cra` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft; wording matches the Official Journal text of 20 November 2024; the clause titles are our own short labels |
 | `example-ai-act` | `aia` | three article titles | format example only |
 
 `ai-act` and `example-ai-act` share the id `aia`, so load one of them, not both.
@@ -107,7 +120,8 @@ is not looked up by label or name.
 
 1. **Property**: `<property name="req" value="ID"/>`. The pytest plugin writes it for `@pytest.mark.req("ID")`.
 2. **CTest label**: `set_tests_properties(crypto PROPERTIES LABELS "REQ-1")`. Labels that are no requirement ID are ignored.
-3. **Name**: a known requirement ID in the class, test or suite name.
+3. **Name**: a known requirement ID in the class, test or suite name. A suite that stands for a class is left out, because
+   the tests carry their own class name.
 4. **Links file**: a list of test names per requirement, for tests you can't or don't want to change.
 
 ### IDs in names
@@ -139,24 +153,51 @@ text, everything else is taken literally. A name that no test has is invalid inp
 
 ### Passed, failed, not run
 
-Failure and error count as failed. Not run: `<skipped>`, and `status="notrun"` or `"disabled"` (GoogleTest writes its
-`DISABLED_` tests this way).
+A test counts as failed if it has `<failure>` or `<error>`, or a `status` such as `failed` or `error`. It counts as not run if
+it has `<skipped>`, or a `status` such as `notrun`, `disabled`, `skipped`, `pending` or `inconclusive` (GoogleTest writes its
+`DISABLED_` tests this way). A test that counts as not run is never a pass, and the reason in the report
+says how many there are.
+
+Some tools write a test like a pass although nothing was checked, or lose a failure. From version 0.4.0 on:
+
+- **A suite reports a failure that none of its tests shows**, such as a crash or a failed set-up. Every requirement that the
+  suite's tests link to fails.
+- **A parent test whose subtests were all skipped** (Go: `t.Run` with `t.Skip`) counts as not run, also if the parent
+  checked something itself: the file doesn't show that. If some were skipped, the parent stays a pass with a note.
+- **Jest's `test.todo`** looks like a pass in `jest-junit` output, but the suite's test count leaves it out. The file doesn't
+  say which test it was. So if a suite lists more tests than it counts, every test in it that took 0 seconds counts as not
+  run. That can include a real, very fast test: move the to-do test to another file, or link the fast test with a slower one.
+  This works only while the file has `jest-junit`'s default root name, `jest tests`. With another `suiteName`, a to-do
+  test still looks like a pass.
+- **A known failure** (pytest's `xfail`, Playwright's `test.fail()`) counts as failed: the test says that the requirement is
+  not met yet.
+- **A test without a single assertion** (`assertions="0"`, written by PHPUnit and Boost.Test) counts as not run, if the tool
+  counted assertions in another test of that file. If every count is 0, the checks may come from a library that the tool
+  doesn't count, so the test stays a pass with a note.
+- **A test that passed only on a retry** (`<flakyFailure>`, `<flakyError>`) stays a pass, with a note.
 
 Meson and CTest report a whole test program as one test, which passes even if the program skipped every check. So Snoutfox
-also reads the program's output in `<system-out>`. If it is [TAP](https://testanything.org/tap-version-14-specification.html)
-and every check has `# SKIP`, the test counts as not run. If some have, it keeps its result and the report says how many. A
-summary in another format ("3 skipped") is only quoted. CTest cuts long output off, so a summary at the end can be missing.
+also reads the program's output in `<system-out>` and `<system-err>`. If it is [TAP](https://testanything.org/tap-version-14-specification.html)
+and every check has `# SKIP` or `# TODO`, the test counts as not run. If some have, it keeps its result and the report says how
+many. It also reads the summary lines of GoogleTest, cmocka, Rust, pytest, unittest, JUnit, doctest and Catch2, and counts the test as
+not run if they say that nothing ran. Other text ("3 skipped") is only quoted. CTest cuts long output off, so a summary at the
+end can be missing.
 
-A test marked as to do in Jest (`test.todo`) looks the same as a passed one in `jest-junit` output, so Snoutfox counts it as
-passed. Don't put a requirement ID in its name.
+What Snoutfox can't see, because the file looks the same as for a real pass:
+
+- an empty `describe` in Node's test runner, an inconclusive NUnit test written by `JunitXml.TestLogger`, `test.fails` in
+  Vitest, a Meson TAP check marked `not ok # TODO`, and every test of a Robot Framework `--dryrun`;
+- an old result file. Some tools, such as Maven Surefire, leave the files of earlier runs in the report folder, so a deleted or
+  crashed test can still show its last pass. Empty the folder before each run;
+- a test that was emptied or checks the wrong thing. So a person still has to review the tests.
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 
-`evidence-<release>.json` (schema `evidence-report/0`), plus `evidence-<release>.md` and `evidence-<release>.html`
+`evidence-<release>.json` (schema `evidence-report/1`), plus `evidence-<release>.md` and `evidence-<release>.html`
 from the same data; the Markdown gives the number of linked tests, the other two also their names. The HTML file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows
 the reader's light or dark setting, has an Auto / Light / Dark switch and prints light on A4. JSON keys:
 `tool`, `generated_at`, `release` and `commit` (from the results file, else `--release` and `--commit`), `results_generated_at`, `inputs` (role, path, SHA-256), `summary`,
-`requirements` (criterion, reason, value, tests passed/failed, `failed_tests` (names), `tests` (every linked test: `name`, `outcome` = passed, failed or skipped, and a `note` on checks skipped inside it), risk, status, reason, components), `gaps` (IDs, highest risk first),
+`requirements` (criterion, reason, value, `tests_passed`, `tests_failed`, `tests_not_run`, `failed_tests` (names), `tests` (every linked test: `name`, `outcome` = passed, failed or skipped, and a `note` if the result needs a second look), risk, status, reason, components), `gaps` (IDs, highest risk first),
 `clauses` (each pack clause with its mapped requirements and their status; a pass is about the requirement and its tests, not about the clause) and `diff` (against `--previous`: status
 changes, criterion changes (`criteria`: metric, comparator or threshold), other edits to a requirement (`edited`: `id`, `field` = statement, reason, risk or clauses, `from`, `to`; a field an older report lacks is skipped), added and removed requirements; `null` without
 `--previous`). `--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. When any requirement names a component, the

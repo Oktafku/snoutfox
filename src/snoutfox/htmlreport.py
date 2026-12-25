@@ -139,7 +139,7 @@ def _tests(tests: list[dict]) -> str:
         f"<li>{_e(t['name'])} ({_e(t['outcome'])}{', ' + _e(t['note']) if t['note'] else ''})</li>" for t in tests
     )
     summary = f"{len(tests)} linked test{'s' if len(tests) > 1 else ''}"
-    summary += " (skips inside)" if any(t["note"] for t in tests) else ""
+    summary += " (with a note)" if any(t["note"] for t in tests) else ""
     return f'<details class="tests mono"><summary>{summary}</summary><ul>{items}</ul></details>'
 
 
@@ -261,7 +261,8 @@ def render_html(r: dict) -> str:
         + (f"<small>{_e(q['rationale'])}</small>" if q["rationale"] else "")
         + _tests(q["tests"])
         + f'</td><td class="mono">{_crit(q)}</td><td class="num mono">{_e(q["value"])}</td>'
-        f'<td class="num">{q["tests_passed"]}/{q["tests_failed"]}</td><td class="num">{_e(q["risk"])}</td>'
+        f'<td class="num">{q["tests_passed"]}/{q["tests_failed"]}/{q["tests_not_run"]}</td>'
+        f'<td class="num">{_e(q["risk"])}</td>'
         f'<td class="s-{_cls(q["status"])}">{_e(q["status"])}</td></tr>'
         for q in reqs
     ]
@@ -270,7 +271,7 @@ def render_html(r: dict) -> str:
         f'<td class="mono hash">{_e(i["sha256"])}</td></tr>'
         for i in r["inputs"]
     ]
-    head = ["ID", "Requirement and reason", "Criterion", "Value", "Tests pass/fail", "Risk", "Status"]
+    head = ["ID", "Requirement and reason", "Criterion", "Value", "Tests pass/fail/not run", "Risk", "Status"]
     return (
         "\n".join(
             [

@@ -169,6 +169,15 @@ def test_file_that_is_not_utf8_is_invalid_input(tmp_path, capsys, kind):
     assert f"invalid: {tmp_path / kind}" in capsys.readouterr().err
 
 
+def test_cells_that_would_shift_or_hide_a_value_are_errors(tmp_path):
+    with pytest.raises(FormatError, match="line 2: more cells than columns"):
+        load_requirements(write(tmp_path, "r.csv", "id,impact,likelihood,change,statement\nR-1,1,1,1,Safe, always\n"))
+    with pytest.raises(FormatError, match="more than one column is named 'impact'"):
+        load_requirements(write(tmp_path, "r.csv", "id,impact,impact,likelihood,change\nR-1,3,1,1,1\n"))
+    jira = "id,impact,likelihood,change,Comment,Comment,\nR-1,1,1,1,a,b,\n"  # unused columns may repeat
+    assert len(load_requirements(write(tmp_path, "r.csv", jira))) == 1
+
+
 RESULTS_JSON = '{"schema": "evidence-results/0", "release": "r", "generated_at": "t", "results": [%s]}'
 REPORT_JSON = '{"schema": "evidence-report/0", "requirements": %s}'
 
@@ -204,7 +213,7 @@ def test_odd_clauses_in_the_previous_report_do_not_crash(tmp_path):
 
 def test_missing_previous_report_is_invalid_input(tmp_path, capsys):
     reqs = tmp_path / "r.csv"
-    reqs.write_text("id,impact,likelihood,change\nR-1,1,1,1\n")
+    reqs.write_text("id,impact,likelihood,change\nR-1,1,1,1\n", encoding="utf-8")
     args = ["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "out")]
     assert main([*args, "--previous", str(tmp_path / "gone.json")]) == 2
     assert "gone.json" in capsys.readouterr().err
@@ -219,9 +228,11 @@ def test_input_text_stays_on_its_own_output_line(tmp_path, capsys):
     """A CI service reads a line that starts with `::` as a command."""
     head = "id,statement,impact,likelihood,change\n"
     good, bad, junit = tmp_path / "good.csv", tmp_path / "bad.csv", tmp_path / "j.xml"
-    good.write_text(head + 'REQ-1,s,1,1,1\n"R\n::a",s,1,1,1\n')
-    bad.write_text(head + '"R\n::b",s,x,1,1\n')
-    junit.write_text('<testsuite><testcase name="REQ-1 a&#10;::c ##[d]"><failure/></testcase></testsuite>')
+    good.write_text(head + 'REQ-1,s,1,1,1\n"R\n::a",s,1,1,1\n', encoding="utf-8")
+    bad.write_text(head + '"R\n::b",s,x,1,1\n', encoding="utf-8")
+    junit.write_text(
+        '<testsuite><testcase name="REQ-1 a&#10;::c ##[d]"><failure/></testcase></testsuite>', encoding="utf-8"
+    )
     assert main(["check", "--requirements", str(good), "--junit", str(junit)]) == 1
     assert main(["check", "--requirements", str(bad)]) == 2
     out = "\n".join(capsys.readouterr())
@@ -239,11 +250,12 @@ def test_csv_with_semicolons_as_excel_writes_it(tmp_path):
     p = tmp_path / "r.csv"
     p.write_text(
         "id;statement;metric;comparator;threshold;rationale;impact;likelihood;change;clauses\n"
-        'R-1;Fast, and safe;ms;<=;0.5;why;1;1;1;"a:1;a:2"\n'
+        'R-1;Fast, and safe;ms;<=;0.5;why;1;1;1;"a:1;a:2"\n',
+        encoding="utf-8",
     )
     (req,) = load_requirements(p)
     assert (req.statement, req.threshold, req.clauses) == ("Fast, and safe", 0.5, ("a:1", "a:2"))
-    p.write_text("\ufeff" + p.read_text().replace("0.5", "0,5"))
+    p.write_text("\ufeff" + p.read_text(encoding="utf-8").replace("0.5", "0,5"), encoding="utf-8")
     with pytest.raises(FormatError, match="threshold is not a number: '0,5' .use a decimal point."):
         load_requirements(p)
 
@@ -253,3 +265,54 @@ def test_cra_clauses_have_their_own_titles():
 
     titles = [c.title for c in load_pack(resolve_pack("cra")[0]).clauses]
     assert len(set(titles)) == len(titles) and max(map(len, titles)) <= 80
+
+
+def test_files_and_reports_of_format_version_0_stay_readable(tmp_path, capsys):
+    """Everything Snoutfox 0.x wrote or read keeps working in 1.x."""
+    reqs = write(tmp_path, "r.csv", HEADER + "R-1,s,acc,>=,0.9,why,1,1,1,p:a\n")
+    res = write(tmp_path, "res.json", RESULTS_JSON % '{"requirement": "R-1", "metric": "acc", "value": 1}')
+    pack = write(
+        tmp_path,
+        "p.toml",
+        'schema = "evidence-pack/0"\nid = "p"\ntitle = "t"\nstatus = "s"\nsource = "s"\n'
+        '[[clauses]]\nid = "a"\nref = "r"\ntitle = "t"\n',
+    )
+    old = {"id": "R-1", "status": "fail", "value": 0.5, "metric": "acc", "comparator": ">=", "threshold": 0.9}
+    prev = write(tmp_path, "prev.json", REPORT_JSON % json.dumps([old]))
+    args = [
+        "--requirements",
+        reqs,
+        "--results",
+        res,
+        "--pack",
+        pack,
+        "--previous",
+        prev,
+        "--report-dir",
+        tmp_path / "o",
+    ]
+    assert '/0"' in res.read_text(encoding="utf-8") and '/0"' in prev.read_text(encoding="utf-8")
+    assert main(["check", *map(str, args)]) == 0
+    assert (
+        json.loads((tmp_path / "o/evidence-r.json").read_text(encoding="utf-8"))["diff"]["changed"][0]["from"] == "fail"
+    )
+
+
+def test_report_format_version_1_keeps_its_fields(tmp_path):
+    """Other tools read this file. A field may be added; removing or renaming one needs format version 2."""
+    args = ["--requirements", REQS, "--results", RESULTS, "--pack", PACK, "--report-dir", tmp_path]
+    main(["check", *map(str, args)])
+    (path,) = tmp_path.glob("*.json")
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["schema"] == "evidence-report/1"
+    assert report.keys() >= {
+        *("schema", "tool", "generated_at", "release", "results_generated_at", "commit", "inputs", "summary"),
+        *("requirements", "gaps", "clauses", "diff"),
+    }
+    assert set(report["summary"]) == {"pass", "fail", "no result", "untested"}
+    assert report["inputs"][0].keys() >= {"role", "path", "sha256"}
+    assert report["requirements"][0].keys() >= {
+        *("id", "statement", "status", "value", "metric", "comparator", "threshold", "rationale", "risk", "clauses"),
+        *("components", "tests_passed", "tests_failed", "tests_not_run", "failed_tests", "tests", "reason"),
+    }
+    assert report["clauses"][0].keys() >= {"id", "ref", "title", "pack", "pack_status", "requirements"}

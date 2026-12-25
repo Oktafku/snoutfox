@@ -61,7 +61,7 @@ Link a test only if it would fail when the requirement is broken. One test may n
 | no result | The requirement has a metric, but this run has no value | Run the measurement and write it to the results JSON. Never type in a value by hand |
 | untested | No metric and no linked test that ran | Write a test, or link an existing one that really verifies it. If the linked test was skipped, find out why |
 
-The highest risk is listed first. A pass "with checks skipped inside" is weaker evidence, so report it. For scripts, read
+The highest risk is listed first. A pass "with a note" is weaker evidence, so report it. For scripts, read
 `gaps` and `requirements` in `snoutfox-report/evidence-*.json`.
 
 ## Start a new requirements file

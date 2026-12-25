@@ -37,6 +37,9 @@ What protects you and your data:
 - **Someone else can change the input files.** Snoutfox believes the test results it is given. Whoever can write the
   JUnit, results or links file can make a requirement pass. The hashes in the report show which file was used, not that it was
   honest. Protect the job that makes these files.
+- **A test tool hides that nothing was tested.** Some tools write a test that did not run, or checked nothing, like a pass.
+  Snoutfox recognises the cases listed in [`formats.md`](formats.md#passed-failed-not-run), which also names the ones it can't see.
+- **Old test results are still in the folder.** Snoutfox can't tell them from new ones. Empty the folder before each test run.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
   changes are recorded, or keep its hash somewhere else.
 - **Your requirements are confidential.** The report holds their full text, unencrypted, the names of the linked tests,
@@ -104,7 +107,7 @@ To update:
 
 ## If you build it into something else
 
-The report's JSON format is in [`formats.md`](formats.md) and may still change between versions, so fix the version you use.
+The report's JSON format is in [`formats.md`](formats.md), with what stays the same between versions.
 Act on the exit code: 0 means no gaps, 1 at least one gap (or a changed or removed requirement, if you use
 `--fail-on-requirement-change`), 2 invalid input. Treat 2 as a failure, never as a pass.
 

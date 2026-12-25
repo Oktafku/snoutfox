@@ -76,14 +76,14 @@ flowchart LR
 | Module | Job | Reads | Gives |
 |---|---|---|---|
 | `formats` | Load and validate requirements (with an optional column mapping), results, clause packs and the links file; resolve a pack argument to a file or a pack bundled in `src/snoutfox/packs/`; cross-check them | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`, links per ID; a list of every problem found |
-| `junit` | Find the JUnit files behind files, folders and patterns; link each test case to requirement IDs (property `req`, else a CTest label or a known ID in the class, test or suite name, plus the links file); read from a test program's output what it skipped ([rules](formats.md#5-junit-xml---junit-and-links-file---links-optional)) | JUnit XML, links per ID | `TestCase` (name, outcome, requirement IDs, note on skipped checks) |
+| `junit` | Find the JUnit files behind files, folders and patterns; link each test case to requirement IDs (property `req`, else a CTest label or a known ID in the class, test or suite name, plus the links file); see tests that a tool reports as passed although they did not run, and failures that only a suite reports ([rules](formats.md#5-junit-xml---junit-and-links-file---links-optional)) | JUnit XML, links per ID | `TestCase` (name, outcome, requirement IDs, note if the result needs a second look) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
 | `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report (status, criterion, other requirement edits, added, removed); render Markdown and the short pull request comment; write JSON, Markdown and HTML | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md` and `.html` |
 | `htmlreport` | Render the report JSON as one self-contained HTML page: headline and status bar (one slice per requirement, fails at the right end), changes, gaps, requirements with their linked tests (folded), a bar per component, clause-coverage cells, provenance, and a "powered by Bug Zapper" footer. Inline CSS and the bundled SVG marks (`src/snoutfox/assets/`) only, no JavaScript and nothing fetched. Light or dark follows the browser, and an Auto / Light / Dark switch (CSS `:has`) overrides it; print is always light on A4 | report dict | HTML text |
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
-| `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/0` | requirement ID, metric name, value | results JSON |
+| `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/1` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
-| `cli` | `snoutfox validate`, `snoutfox clauses` (lists a pack's clause IDs) and `snoutfox check` (with `--report-dir`, `--release`, `--commit`, `--previous`, `--pr-comment`, `--fail-on-requirement-change`); exit codes for CI. Says what to do when no test links, and lists passed tests with checks skipped inside. A missing input file is invalid input (2) | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
+| `cli` | `snoutfox validate`, `snoutfox clauses` (lists a pack's clause IDs) and `snoutfox check` (with `--report-dir`, `--release`, `--commit`, `--previous`, `--pr-comment`, `--fail-on-requirement-change`); exit codes for CI. Says what to do when no test links, and lists linked tests with a note. A missing input file is invalid input (2) | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
 
 ## Rules the judge applies
 
@@ -92,8 +92,10 @@ flowchart LR
 | Measured (has metric, comparator, threshold) | **fail** if the value misses the threshold or a linked test failed; **no result** if this run has no value; else **pass** |
 | Test-verified (no metric) | **fail** if a linked test failed; **pass** if at least one linked test passed (reported as "no acceptance criterion"); **untested** if none |
 
-Skipped and disabled tests count as not run, and so does a test program whose own output says that it skipped every check.
-If it skipped some, the requirement can still pass, and the report and the command line say so. Gaps are sorted by risk score (high first), then fail before no result before untested,
+Skipped and disabled tests count as not run, and so do tests that a tool writes as passed although nothing was checked
+([list](formats.md#passed-failed-not-run)). A failure that only a suite reports fails the requirements its tests link to.
+A pass with a weak spot (some checks skipped, a retry, linked tests that did not run) stays a pass, and the report and the
+command line say so. Gaps are sorted by risk score (high first), then fail before no result before untested,
 then by ID.
 
 ## Exit codes

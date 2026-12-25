@@ -1,7 +1,7 @@
-# Example clause pack in format evidence-pack/0. NOT the milestone 5 pack and not legal advice:
+# Example clause pack in format evidence-pack/1. NOT the milestone 5 pack and not legal advice:
 # it only lists article numbers and titles so the format can be tested. The real pack cites each
 # paragraph from the Official Journal text and records its source in docs/design-log.md.
-schema = "evidence-pack/0"
+schema = "evidence-pack/1"
 id = "aia"
 title = "EU AI Act, Regulation (EU) 2024/1689 (example subset)"
 status = "example"
