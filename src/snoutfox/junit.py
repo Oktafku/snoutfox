@@ -135,7 +135,8 @@ def _is_class_name(suite: ET.Element) -> bool:
     outer JUnit 5 class into the suite of a nested one, under its class name or its display name."""
     name = suite.get("name", "")
     classes = {t.get("classname") for t in suite} - {None, ""}
-    return name in classes or any(other.startswith(f"{c}$") for c in classes for other in {*classes, name})
+    outer = {c[:k] for c in {*classes, name} for k, char in enumerate(c) if char == "$"}
+    return name in classes or bool(classes & outer)
 
 
 def _todo(suite: ET.Element) -> set[ET.Element]:
