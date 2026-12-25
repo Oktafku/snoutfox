@@ -10,7 +10,7 @@ runner (it is on `ubuntu-latest`; else use `actions/setup-python` first).
 
 ## Inputs
 
-`links`, `release`, `commit`, and folders and patterns in `junit`, need a version after 0.2.1.
+`links`, `release`, `commit`, and folders and patterns in `junit`, need version 0.3.1 or newer.
 
 | Input | Default | What it does |
 |---|---|---|
@@ -66,7 +66,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 # ...
-      - uses: Oktafku/snoutfox@v0.2.1
+      - uses: Oktafku/snoutfox@v0.3.1
         with:
           # ...
           fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}

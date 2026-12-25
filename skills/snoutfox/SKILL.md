@@ -45,10 +45,10 @@ input. On `2`, read the listed problems: nothing was judged.
 
 - pytest: `@pytest.mark.req("REQ-1")`. The marker ships with the package.
 - Any other runner that writes JUnit XML: put the ID at the start of the test or module name. Case is ignored and `-` equals
-  `_`: `req_1::rejects_replay` links to `REQ-1`. In versions after 0.2.1, an ID in the suite name, `TestREQ_1_RejectsReplay`
+  `_`: `req_1::rejects_replay` links to `REQ-1`. From version 0.3.1 on, an ID in the suite name, `TestREQ_1_RejectsReplay`
   and `t.Run("REQ-1 rejects replay")` link too, and an ID that is only a number or a plain word no longer links by name. In
   0.2.1 and older it does, and can turn an untested requirement into a pass.
-- Tests that must not be edited: list their names in a links file and pass it with `--links` (versions after 0.2.1, see the
+- Tests that must not be edited: list their names in a links file and pass it with `--links` (version 0.3.1 or newer, see the
   file formats below).
 
 Link a test only if it would fail when the requirement is broken. One test may name several requirements.

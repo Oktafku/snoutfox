@@ -39,7 +39,7 @@
    threshold and the reason for it.
 2. **Link the tests.** Use `@pytest.mark.req("REQ-1")`, or put the ID in the test name in any other runner that writes JUnit XML.
    To leave the tests as they are, list their names in a
-   [links file](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#links-file-toml) (in versions after 0.2.1).
+   [links file](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#links-file-toml).
 3. **Run `snoutfox check`.** Every requirement gets a verdict, gaps are ranked by risk, and an open gap fails the build.
 
 ## Install
@@ -130,11 +130,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v0.2.1
+      - uses: Oktafku/snoutfox@v0.3.1
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv
-          junit: junit.xml           # one file per line
+          junit: junit.xml           # a file, folder or pattern per line
           # results: results.json    # optional: measured values
           # pack: cra                # optional: one pack per line
 ```
