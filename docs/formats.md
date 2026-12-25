@@ -163,7 +163,7 @@ Some tools write a test like a pass although nothing was checked, or lose a fail
 - **A suite reports a failure that none of its tests shows**, such as a crash or a failed set-up. Every requirement that the
   suite's tests link to fails.
 - **A parent test whose subtests were all skipped** (Go: `t.Run` with `t.Skip`) counts as not run, also if the parent
-  checked something itself: the file doesn't show that.
+  checked something itself: the file doesn't show that. If some were skipped, the parent stays a pass with a note.
 - **Jest's `test.todo`** looks like a pass in `jest-junit` output, but the suite's test count leaves it out. The file doesn't
   say which test it was. So if a suite lists more tests than it counts, every test in it that took 0 seconds counts as not
   run. That can include a real, very fast test: move the to-do test to another file, or link the fast test with a slower one.

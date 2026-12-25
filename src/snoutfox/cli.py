@@ -50,11 +50,13 @@ def _load(args: argparse.Namespace):
             _say(f"  - {p}", file=sys.stderr)
         return None
     problems = cross_check(reqs, results, packs)
-    tests, unmatched = apply_links(tests, links)
+    known = {r.id for r in reqs}
+    problems += [f"links file: unknown requirement {i}" for i in links if i not in known]
+    tests, unmatched = apply_links(tests, {i: names for i, names in links.items() if i in known})
     problems += unmatched
     unknown: dict[str, list[str]] = {}  # requirement ID -> tests that name it
     for t in tests:
-        for i in {*t.requirements} - {r.id for r in reqs}:
+        for i in {*t.requirements} - known:
             unknown.setdefault(i, []).append(t.name)
     problems += [f"{len(n)} test(s) name unknown requirement {i}, first: {n[0]}" for i, n in sorted(unknown.items())]
     if problems:

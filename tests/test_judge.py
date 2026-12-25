@@ -207,6 +207,10 @@ def test_skips_inside_a_test_program_are_seen(tmp_path):
         ("============ 3 skipped in 0.01s ============", False),
         ("======= 1 passed, 3 skipped in 0.01s =======", True),
         ("1 passed, 3 skipped in 0.01s", True),
+        ("??2 passed??, 1 skipped in 0.01s", True),
+        ("[NON-XML-CHAR-0x1B][32m[NON-XML-CHAR-0x1B][1m2 passed[NON-XML-CHAR-0x1B][0m, 1 skipped in 0.01s", True),
+        ("3 skipped in 0.01s\n2 passed in 0.02s", True),
+        ("1 failed, 3 skipped in 0.01s", True),
         ("[NON-XML-CHAR-0x1B][33m== [NON-XML-CHAR-0x1B][33m3 skipped[NON-XML-CHAR-0x1B][0m in 0.01s ==", False),
         ("\\x1b[33m== \\x1b[33m\\x1b[1m3 skipped\\x1b[0m\\x1b[33m in 0.01s\\x1b[0m", False),
         ("[  PASSED  ] 0 test(s).\n[  SKIPPED ] 2 test(s), listed below:", False),
@@ -283,6 +287,8 @@ def test_a_parent_whose_subtests_were_all_skipped_is_not_a_pass(tmp_path):
     assert outcomes(tmp_path, go(skip, ("b", "<skipped/>")), "REQ-1")[0] == ("skipped", ("REQ-1",))
     assert outcomes(tmp_path, go(skip, ("b", "")), "REQ-1")[0] == ("passed", ("REQ-1",))
     assert outcomes(tmp_path, go(), "REQ-1")[0] == ("passed", ("REQ-1",))
+    partly = write(tmp_path, "j.xml", go(skip, ("b", "")))
+    assert load_junit(partly, {"REQ-1"})[0].note == "1 of its 2 subtests were skipped"
     deep = go(("group", ""), ("group/x", "<skipped/>"))
     assert [o for o, _ in outcomes(tmp_path, deep, "REQ-1")] == ["skipped"] * 3
 
@@ -308,6 +314,8 @@ def test_a_nested_class_name_does_not_link_the_outer_class(tmp_path):
     xml = """<testsuite name="PumpTest$REQ_2_Pressure"><testcase name="startsUp" classname="PumpTest"/>
       <testcase name="closes" classname="PumpTest$REQ_2_Pressure"><skipped/></testcase></testsuite>"""  # Surefire
     assert outcomes(tmp_path, xml, "REQ-2") == [("passed", ()), ("skipped", ("REQ-2",))]
+    two_levels = xml.replace("PumpTest$REQ_2_Pressure", "PumpTest$A$REQ_2_P").replace("PumpTest$A", "REQ-2 p", 1)
+    assert outcomes(tmp_path, two_levels, "REQ-2")[0] == ("passed", ())
     display_name = xml.replace('name="PumpTest$REQ_2_Pressure"', 'name="REQ-2 pressure"', 1)
     assert outcomes(tmp_path, display_name, "REQ-2") == [("passed", ()), ("skipped", ("REQ-2",))]
 
@@ -487,7 +495,8 @@ def test_links_file_links_tests_without_editing_them(tmp_path, capsys):
     ("text", "problem"),
     [
         ('[links]\nR-1 = ["t::gone"]', "R-1: no test is named 't::gone'"),
-        ('[links]\nR-9 = ["t::a"]', "unknown requirement R-9"),
+        ('[links]\nR-9 = ["t::a"]', "links file: unknown requirement R-9"),
+        ('[links]\nR-1 = ["a"]', "no test is named 'a', did you mean 't::a'?"),
         ('[links]\nR-1.1 = ["t::a"]', "R-1: must be a list of test names (an ID with a dot needs quotes)"),
         ('[links]\nR-1 = "t::a"', "R-1: must be a list of test names"),
         ('R-1 = ["t::a"]', "the [links] table is missing"),

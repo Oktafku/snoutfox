@@ -25,7 +25,9 @@ SUMMARIES = [
         r"^Ran (?P<ran>\d+) tests? in .*\s+OK(?: \(.*?skipped=(?P<skipped>\d+))?",  # unittest
         r"Tests run: *(?P<ran>\d+), Failures: *\d+, Errors: *\d+, Skipped: *(?P<skipped>\d+)",  # JUnit
         r"^(?:\[doctest\] )?test cases: *\d+ *\|(?: *(?P<ran>\d+) passed)?.*\bskipped\b",  # doctest, Catch2
-        r"^=* ?(?:(?P<ran>\d+) passed,)?[^=\n]{0,200}?\b\d+ (?:skipped|deselected)\b.{0,200} in [\d.]+s\b",  # pytest
+        r"^.{0,200}?\b(?P<ran>\d+) passed\b.{0,200} in [\d.]+s\b",  # pytest
+        r"^(?!.*\d (?:passed|failed|xfailed|xpassed|error))(?P<ran>)"
+        r".{0,200}?\d (?:skipped|deselected)\b.{0,200} in [\d.]+s\b",  # pytest, nothing ran
         r"^(?P<ran>)No tests ran\b",  # Catch2
     )
 ]
@@ -133,8 +135,7 @@ def _is_class_name(suite: ET.Element) -> bool:
     outer JUnit 5 class into the suite of a nested one, under its class name or its display name."""
     name = suite.get("name", "")
     classes = {t.get("classname") for t in suite} - {None, ""}
-    outer = {c.rpartition("$")[0] for c in classes}
-    return name in classes or bool(classes & outer) or any(name.startswith(f"{c}$") for c in classes)
+    return name in classes or any(other.startswith(f"{c}$") for c in classes for other in {*classes, name})
 
 
 def _todo(suite: ET.Element) -> set[ET.Element]:
@@ -163,16 +164,22 @@ def _hidden_failures(
 
 
 def _parents_of_skipped(cases: list[TestCase]) -> list[TestCase]:
-    """Go reports a parent test as passed even if all its subtests (`Parent/child`) were skipped."""
+    """Go reports a parent test as passed even if its subtests (`Parent/child`) were skipped."""
     out = list(cases)
-    children: dict[str, set[str]] = {}
+    children: dict[str, list[str]] = {}
     for n in sorted(range(len(out)), key=lambda n: -out[n].name.count("/")):  # deepest first
         c = out[n]
-        if c.outcome == "passed" and children.get(c.name) == {"skipped"}:
-            c = out[n] = replace(c, outcome="skipped", note="all its subtests were skipped")
+        inside = children.get(c.name, [])
+        skipped = inside.count("skipped")
+        if c.outcome == "passed" and skipped:
+            if skipped == len(inside):
+                c = replace(c, outcome="skipped", note="all its subtests were skipped")
+            else:
+                c = replace(c, note=f"{skipped} of its {len(inside)} subtests were skipped")
+            out[n] = c
         for k, char in enumerate(c.name):
             if char == "/":
-                children.setdefault(c.name[:k], set()).add(c.outcome)
+                children.setdefault(c.name[:k], []).append(c.outcome)
     return out
 
 
@@ -239,7 +246,9 @@ def apply_links(tests: list[TestCase], links: dict[str, list[str]]) -> tuple[lis
             else:
                 found = by_name.get(wanted, [])
             if not found:
-                problems.append(f"links file, {req}: no test is named {wanted!r}")
+                close = [name for name in by_name if name.endswith(f"::{wanted}")]
+                hint = f", did you mean {close[0]!r}?" if close else ""
+                problems.append(f"links file, {req}: no test is named {wanted!r}{hint}")
             for n in found:
                 added.setdefault(n, set()).add(req)
     linked = [
