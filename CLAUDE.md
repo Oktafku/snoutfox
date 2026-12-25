@@ -13,9 +13,10 @@ Code, docs, examples and commit messages use only public data. Maintainer-only c
 - Clause mappings are informative, not legal advice. Cite the primary source (EUR-Lex) for every clause.
 - Builds and runs use uv (`uv sync`, `uv run`, `uv build`; lockfile `uv.lock` is committed).
 - Before every commit: `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest -q`, plus the checks in `CLAUDE.local.md` if you have it.
-- Docs are part of every change: update `docs/design.md` (components, judge rules, diagram), the README flow diagram
-  and `docs/formats.md` when behaviour or formats change. `tests/test_docs.py` catches missing modules and commands;
-  before asking for a merge, also read both diagrams against the code.
+- Docs are part of every change: update `docs/design.md` (data flow, components, judge rules, both diagrams) and
+  `docs/formats.md` when behaviour or formats change. Keep the README short: what it is, one picture, install, and links.
+  Detail goes to `docs/`. `tests/test_docs.py` catches missing modules, commands and files, and runs the README example;
+  before asking for a merge, also read both diagrams and the README picture against the code.
 - Work on a branch and open a PR. The owner merges.
 
 ## Skills in `.claude/skills/`

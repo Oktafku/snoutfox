@@ -3,6 +3,36 @@
 How the engine is built. Users start with the README; this page is for contributors. `tests/test_docs.py` fails if a
 module in `src/snoutfox/` is missing from the table below, so the page can't silently fall behind the code.
 
+## Data flow
+
+What goes in and what comes out. The README shows one example of it as a picture.
+
+```mermaid
+flowchart LR
+    A["Your requirements<br/>(CSV, or an export from<br/>DOORS, codebeamer, Jira...)"] --> E
+    B["Your test run<br/>(JUnit XML from pytest<br/>or any runner)"] --> E
+    C["Measured values<br/>(accuracy, drift, latency...<br/>as results JSON)"] --> E
+    D["Clause pack<br/>(AI Act, CRA: bundled,<br/>or your own TOML)"] --> E
+    E{{"snoutfox check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
+    E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
+    E --> H["Exit code for CI:<br/>0 clean, 1 gaps (or changed<br/>requirements, if you ask), 2 bad input"]
+    E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last report"]
+    E --> C2["Pull request comment:<br/>what got worse, better, new,<br/>or has a changed criterion"]
+    P["Last release's report, or the<br/>base branch's on a pull request"] -.-> E
+```
+
+1. **Requirements** say what must hold. A *measured* requirement has a metric, a threshold and the reason for it
+   (e.g. "p99 latency <= 100 ms, because the control loop runs at 100 ms"). A *test-verified* requirement has none
+   and passes when its linked tests pass. The report flags those as having no acceptance criterion.
+2. **Tests** link to requirements with `@pytest.mark.req("REQ-1")`, or by putting the ID in the test name for other
+   runners (case and `-`/`_` ignored, so a Rust test module `req_1` works).
+3. **Measured values** come from the user's own evaluation code. Helpers in `snoutfox.checks` cover the usual ML
+   ones (metric per data slice and the worst slice, robustness under a declared perturbation, PSI drift), and
+   `ResultsWriter` writes the results file. The engine only judges the numbers.
+4. **`snoutfox check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
+5. **The report** (`--report-dir`) is the evidence record for the release. Pass last release's report JSON with `--previous`
+   to list what changed, including requirements that were reworded, removed or given a looser threshold.
+
 ## Components
 
 ```mermaid

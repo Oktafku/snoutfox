@@ -1,6 +1,8 @@
 """Keep the docs in step with the code: every module in the design table, every command in the README."""
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from snoutfox.cli import main
@@ -26,9 +28,29 @@ def test_every_cli_command_is_in_the_readme(capsys):
     assert not missing, f"document in README.md: {missing}"
 
 
-def test_readme_and_design_have_a_diagram():
-    for doc in ("README.md", "docs/design.md"):
-        assert "```mermaid" in (ROOT / doc).read_text(encoding="utf-8"), doc
+def test_design_doc_has_its_two_diagrams():
+    assert (ROOT / "docs/design.md").read_text(encoding="utf-8").count("```mermaid") == 2
+
+
+def test_readme_links_point_to_files_in_the_repo():
+    """The README also shows on PyPI, so its links and pictures are full addresses on main."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    base = r"(?:raw\.githubusercontent\.com/Oktafku/snoutfox|github\.com/Oktafku/snoutfox/(?:blob|tree))/main/"
+    paths = re.findall(base + r"([^\s\"#)]+)", readme)
+    assert paths
+    missing = sorted(p for p in paths if not (ROOT / p).exists())
+    assert not missing, f"linked in README.md but not in the repo: {missing}"
+
+
+def test_readme_example_gives_the_output_it_shows(tmp_path, monkeypatch, capsys):
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    csv, code, output = (re.search(rf"```{kind}\n(.+?)```", readme, re.S)[1] for kind in ("csv", "python", "text"))
+    monkeypatch.chdir(tmp_path)
+    Path("requirements.csv").write_text(csv, encoding="utf-8")
+    Path("test_login.py").write_text(code, encoding="utf-8")
+    subprocess.run([sys.executable, "-m", "pytest", "-q", "--junitxml=junit.xml"], check=True)
+    assert main(["check", "--requirements", "requirements.csv", "--junit", "junit.xml"]) == 1
+    assert output.strip() in capsys.readouterr().out
 
 
 def test_agent_skill_has_valid_front_matter_and_a_working_example(tmp_path):
