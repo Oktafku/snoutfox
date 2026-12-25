@@ -66,7 +66,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 # ...
-      - uses: Oktafku/snoutfox@v0.3.1
+      - uses: Oktafku/snoutfox@v0.4.0
         with:
           # ...
           fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}

@@ -1,16 +1,16 @@
-# AI Act clause pack, format evidence-pack/0. Informative mapping aid, NOT legal advice.
+# AI Act clause pack, format evidence-pack/1. Informative mapping aid, NOT legal advice.
 # Scope: requirements for high-risk AI systems (Chapter III, Section 2: Articles 9-15), post-market
 # monitoring (Article 72) and the technical documentation (Annex IV).
 # Wording: copied from Regulation (EU) 2024/1689 as published in OJ L, 12.7.2024 (EN), with the changes
-# Regulation (EU) 2026/1744 (Digital Omnibus on AI, OJ L, 24.7.2026) makes to the entries in this pack applied
-# by hand: Art. 10(1) and 10(6) replaced, Art. 10(5) deleted (entry removed), Art. 11(1) second subparagraph
-# replaced, Art. 72(3) replaced. Art. 9, 12-15 and Annex IV are not amended by 2026/1744. Not covered here:
+# Regulation (EU) 2026/1744 (Digital Omnibus on AI, OJ L, 24.7.2026) makes to the entries in this pack applied:
+# Art. 10(1) and 10(6) replaced, Art. 10(5) deleted (entry removed), Art. 11(1) second subparagraph replaced, Art. 72(3) replaced. Art. 9, 12-15 and Annex IV are not amended by 2026/1744. Not covered here:
 # the new Art. 4a (referred to in Art. 10(1) and 10(6)) and the new Art. 42(3) (high-risk AI systems that meet
 # Regulation (EU) 2024/2847 under its Art. 12(1) are deemed to meet the Art. 15 cybersecurity requirements).
-# Hand consolidation, not the EUR-Lex consolidated text. Footnote markers and page headers removed.
+# Compared word for word with the EUR-Lex consolidated text of 27.7.2026 (CELEX 02024R1689-20260727) on 25.12.2026: no
+# difference. Consolidated texts have no legal effect; the Official Journal counts. Footnote markers and page headers removed.
 # Each article has an article-level entry (e.g. "aia:art15") and one entry per numbered paragraph
 # ("aia:art15.4"). Annex IV has one entry per numbered point.
-schema = "evidence-pack/0"
+schema = "evidence-pack/1"
 id = "aia"
 title = "EU AI Act, Regulation (EU) 2024/1689 as amended by (EU) 2026/1744: high-risk requirements, Art. 72, Annex IV"
 status = "draft"

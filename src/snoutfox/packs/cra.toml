@@ -1,13 +1,14 @@
-# Cyber Resilience Act clause pack, format evidence-pack/0. Informative mapping aid, NOT legal advice.
+# Cyber Resilience Act clause pack, format evidence-pack/1. Informative mapping aid, NOT legal advice.
 # Scope: essential cybersecurity requirements (Annex I, Parts I and II) and the content of the
 # technical documentation (Annex VII). Annex VII point 6 asks for test reports; this engine's report can be one input to them.
 # Wording: copied from Regulation (EU) 2024/2847 as published in OJ L, 20.11.2024 (EN). Page headers
-# removed; text otherwise verbatim. Part II entries repeat the introductory words
+# removed; text otherwise verbatim. Compared word for word with EUR-Lex on 25.12.2026: no difference. The corrigenda and
+# amendments listed there on that day don't touch these entries (Regulation (EU) 2025/327 changes Articles 13, 31 and 32). Part II entries repeat the introductory words
 # "Manufacturers of products with digital elements shall:" so each entry reads on its own.
 # Titles are short labels written for this pack, not wording of the Regulation, which gives these points no titles.
 # They can leave out parts of a point: the text counts.
 # This pack does not cover harmonised standards or common specifications.
-schema = "evidence-pack/0"
+schema = "evidence-pack/1"
 id = "cra"
 title = "Cyber Resilience Act, Regulation (EU) 2024/2847: Annex I and Annex VII"
 status = "draft"

@@ -5,6 +5,7 @@ from __future__ import annotations
 import glob
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -12,7 +13,22 @@ from .formats import FormatError
 
 REQ_PROPERTY = "req"  # written by the pytest plugin; other runners can write the same property
 LABELS_PROPERTY = "cmake_labels"  # CTest writes a test's LABELS here, separated by ";"
-NOT_RUN = {"notrun", "disabled"}  # status of a disabled test in GoogleTest and CTest, with or without <skipped>
+# What tools write in a test's `status`, with or without a <skipped> or <failure> element
+NOT_RUN = {"notrun", "disabled", "skipped", "ignored", "pending", "todo", "undefined", "inconclusive", "aborted"}
+FAILED = {"fail", "failed", "failure", "error", "broken"}
+# Summary lines of test programs: (tests counted, tests skipped among them). A missing group counts as 0.
+SUMMARIES = [
+    re.compile(pattern, re.MULTILINE)
+    for pattern in (
+        r"^\[  PASSED  \] (?P<ran>\d+) tests?\.",  # GoogleTest
+        r"^test result: ok\. (?P<ran>\d+) passed;",  # Rust
+        r"^Ran (?P<ran>\d+) tests? in .*\s+OK(?: \(.*?skipped=(?P<skipped>\d+))?",  # unittest
+        r"Tests run: *(?P<ran>\d+), Failures: *\d+, Errors: *\d+, Skipped: *(?P<skipped>\d+)",  # JUnit
+        r"^(?:\[doctest\] )?test cases: *\d+ *\|(?: *(?P<ran>\d+) passed)?.*\bskipped\b",  # doctest, Catch2
+        r"^=* ?(?:(?P<ran>\d+) passed,)?[^=\n]{0,200}?\b\d+ (?:skipped|deselected)\b.{0,200} in [\d.]+s\b",  # pytest
+        r"^(?P<ran>)No tests ran\b",  # Catch2
+    )
+]
 
 
 @dataclass(frozen=True)
@@ -20,7 +36,7 @@ class TestCase:
     name: str  # classname::name
     outcome: str  # passed | failed | skipped
     requirements: tuple[str, ...]
-    note: str = ""  # what the test program itself skipped, read from its output
+    note: str = ""  # why this result is weaker than it looks, for a person to read
 
 
 def find_junit(given: list[str]) -> list[Path]:
@@ -68,17 +84,93 @@ def _skipped_inside(output: str) -> tuple[bool, str]:
     """(whether nothing ran, a note), from what a test program printed.
 
     Meson and CTest report a whole program as one passed test, even if it skipped every check. TAP says which checks
-    were skipped. A summary in another format is only quoted."""
+    were skipped or still to do. Known summary lines say whether anything ran; other text is only quoted."""
     if re.search(r"^1\.\.0\b.*#\s*skip", output, re.IGNORECASE | re.MULTILINE):
         return True, "the whole program was skipped"
     checks = re.findall(r"^[ \t]*(?:not )?ok \d+\b.*", output, re.MULTILINE)
-    skipped = sum(bool(re.search(r"#\s*skip", c, re.IGNORECASE)) for c in checks)
+    skipped = sum(bool(re.search(r"#\s*(?:skip|todo)", c, re.IGNORECASE)) for c in checks)
     if not skipped:
+        found = [m.groupdict() for rx in SUMMARIES for m in rx.finditer(output)]
+        if found and not checks and all(int(m["ran"] or 0) <= int(m.get("skipped") or 0) for m in found):
+            return True, "its output says that no test ran"
         said = re.findall(r"\b[1-9]\d* skipped\b|\[  SKIPPED \] \d+ tests?\b", output)
         return False, f"its output says {said[-1]!r}" if said else ""
     if skipped == len(checks):
         return True, f"all {skipped} checks inside it were skipped"
     return False, f"{skipped} of {len(checks)} checks inside it were skipped"
+
+
+def _count(element: ET.Element, *names: str) -> int:
+    return sum(int(n) for n in (element.get(name, "") for name in names) if n.isdecimal())
+
+
+def _property(tc: ET.Element, name: str) -> list[str]:
+    return [p.get("value", "") for p in tc.iter("property") if p.get("name") == name]
+
+
+def _outcome(tc: ET.Element) -> tuple[str, str]:
+    """(passed, failed or skipped, a note) for one <testcase>."""
+    status = tc.get("status", "").lower().replace("_", "")
+    output = "\n".join(e.text or "" for e in tc if e.tag in ("system-out", "system-err"))
+    nothing_ran, note = _skipped_inside(output)
+    skipped = tc.find("skipped")
+    if "xfail" in (skipped.get("type", "") if skipped is not None else "") or _property(tc, "fail"):
+        return "failed", "it is marked as known to fail"  # pytest; Playwright's test.fail()
+    if tc.find("failure") is not None or tc.find("error") is not None or status in FAILED:
+        return "failed", note
+    if skipped is not None or status in NOT_RUN or nothing_ran:
+        return "skipped", note
+    retries = sum(e.tag in ("flakyFailure", "flakyError") for e in tc)
+    if retries:
+        note = "; ".join(filter(None, [f"it passed only after {retries} failed run(s)", note]))
+    return "passed", note
+
+
+def _is_class_name(suite: ET.Element) -> bool:
+    """Whether the suite is named after a class. Then the tests' own class names say more: Surefire writes tests of an
+    outer JUnit 5 class into the suite of a nested one."""
+    name = suite.get("name", "")
+    return any(c and (c == name or name.startswith(f"{c}$")) for c in (t.get("classname") for t in suite))
+
+
+def _todo(suite: ET.Element) -> set[ET.Element]:
+    """Tests that may be marked as to do. jest-junit writes `test.todo` like a pass, but leaves it out of the suite's
+    count. Which ones they are is not written, so every test there that took no time is doubtful."""
+    listed = suite.findall("testcase")
+    if not suite.get("tests", "").isdecimal() or int(suite.get("tests")) >= len(listed):
+        return set()
+    return {tc for tc in listed if len(tc) == 0 and tc.get("time", "").strip("0.") == "" and tc.get("time")}
+
+
+def _hidden_failures(
+    root: ET.Element, cases: dict[ET.Element, TestCase], named: Callable[[str], set[str]]
+) -> list[TestCase]:
+    """A failed test for each suite that reports a failure which none of its tests has, such as a crash or a failed
+    set-up. It links to what the suite's name and its tests link to."""
+    found = []
+    for suite in root.iter("testsuite"):
+        inside = [cases[tc] for tc in suite.iter("testcase")]
+        own = suite.find("error") is not None or suite.find("failure") is not None
+        if own or (_count(suite, "failures", "errors") and not any(c.outcome == "failed" for c in inside)):
+            reqs = {i for c in inside for i in c.requirements} | named(suite.get("name", ""))
+            note = "the suite reports a failure that none of its tests shows"
+            found.append(TestCase(f"{suite.get('name', '')}::(suite)", "failed", tuple(sorted(reqs)), note))
+    return found
+
+
+def _parents_of_skipped(cases: list[TestCase]) -> list[TestCase]:
+    """Go reports a parent test as passed even if all its subtests (`Parent/child`) were skipped."""
+    children: dict[str, list[str]] = {}
+    for c in cases:
+        for k, char in enumerate(c.name):
+            if char == "/":
+                children.setdefault(c.name[:k], []).append(c.outcome)
+    return [
+        replace(c, outcome="skipped", note="all its subtests were skipped")
+        if c.outcome == "passed" and {*children.get(c.name, [])} == {"skipped"}
+        else c
+        for c in cases
+    ]
 
 
 def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
@@ -94,30 +186,37 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
         raise FormatError(path, [f"not valid XML: {e}"]) from None
     if root.tag not in ("testsuites", "testsuite"):
         raise FormatError(path, [f"not JUnit XML (root element is <{root.tag}>)"])
+    by_name = _name_patterns(known_ids)
+
+    def named(text: str) -> set[str]:
+        text = text.lower()
+        norm = _norm(text)
+        return {i for i, (short, rx) in by_name.items() if short in norm and rx.search(text)}
+
     suites: dict[ET.Element, str] = {}  # element -> names of the suites around it; outer suites come first
     for suite in root.iter("testsuite"):
-        around = f"{suites.get(suite, '')} {suite.get('name', '')}"
+        around = suites.get(suite, "")
+        if not _is_class_name(suite):
+            around += f" {suite.get('name', '')}"
         suites.update(dict.fromkeys(suite, around))
-    by_name = _name_patterns(known_ids)
-    cases = []
+    counts_assertions = any(_count(tc, "assertions") for tc in root.iter("testcase"))
+    todo = {tc for suite in root.iter("testsuite") for tc in _todo(suite)}
+    cases: dict[ET.Element, TestCase] = {}
     for tc in root.iter("testcase"):
         name = f"{tc.get('classname', '')}::{tc.get('name', '')}"
-        nothing_ran, note = _skipped_inside(tc.findtext("system-out") or "")
-        if tc.find("failure") is not None or tc.find("error") is not None:
-            outcome = "failed"
-        elif tc.find("skipped") is not None or tc.get("status") in NOT_RUN or nothing_ran:
-            outcome = "skipped"
-        else:
-            outcome = "passed"
-        props = [(p.get("name"), p.get("value", "")) for p in tc.iter("property")]
-        reqs = {value for key, value in props if key == REQ_PROPERTY}
+        outcome, note = _outcome(tc)
+        if tc in todo and outcome == "passed":
+            outcome, note = "skipped", "its suite lists tests it doesn't count (Jest: test.todo), and this one took 0 s"
+        elif outcome == "passed" and tc.get("assertions") == "0":
+            if counts_assertions:
+                outcome = "skipped"
+            note = "; ".join(filter(None, ["it made no assertion that the test tool counted", note]))
+        reqs = {*_property(tc, REQ_PROPERTY)}
         if not reqs:
-            reqs = {i for key, value in props if key == LABELS_PROPERTY for i in value.split(";") if i in known_ids}
-            text = f"{name} {suites.get(tc, '')}".lower()
-            norm = _norm(text)
-            reqs |= {i for i, (short, rx) in by_name.items() if short in norm and rx.search(text)}
-        cases.append(TestCase(name, outcome, tuple(sorted(reqs)), note))
-    return cases
+            reqs = {i for value in _property(tc, LABELS_PROPERTY) for i in value.split(";") if i in known_ids}
+            reqs |= named(f"{name} {suites.get(tc, '')}")
+        cases[tc] = TestCase(name, outcome, tuple(sorted(reqs)), note)
+    return _parents_of_skipped([*cases.values()]) + _hidden_failures(root, cases, named)
 
 
 def apply_links(tests: list[TestCase], links: dict[str, list[str]]) -> tuple[list[TestCase], list[str]]:

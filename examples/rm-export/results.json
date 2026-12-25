@@ -1,5 +1,5 @@
 {
-  "schema": "evidence-results/0",
+  "schema": "evidence-results/1",
   "release": "example-1.0.0",
   "generated_at": "2026-12-16T12:00:00Z",
   "note": "Illustrative values, not a measured run.",

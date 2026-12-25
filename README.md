@@ -130,7 +130,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v0.3.1
+      - uses: Oktafku/snoutfox@v0.4.0
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv
@@ -165,7 +165,7 @@ requirement looks wrong, instead of editing it. These are instructions, and an a
 
 ## Limits
 
-- It is a proof of concept, not for production use, and the file formats can still change.
+- It is a proof of concept, not for production use.
 - A report is not a conformity assessment and not a certificate. A person has to read it and decide.
 - The clause packs are drafts. Clause mappings are informative, not legal advice.
 

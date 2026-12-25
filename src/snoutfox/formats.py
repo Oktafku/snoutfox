@@ -1,4 +1,4 @@
-"""Readers and validators for the input files (v0). Spec: docs/formats.md."""
+"""Readers and validators for the input files (v1). Spec: docs/formats.md."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ REQUIREMENT_COLUMNS = [
     "component",
 ]
 OPTIONAL_COLUMNS = {"metric", "comparator", "threshold", "rationale", "statement", "clauses", "component"}
-RESULTS_SCHEMA = "evidence-results/0"
-PACK_SCHEMA = "evidence-pack/0"
+RESULTS_SCHEMA = "evidence-results/1"
+PACK_SCHEMA = "evidence-pack/1"
 BUNDLED_PACKS = Path(__file__).parent / "packs"
 
 
@@ -173,12 +173,21 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
             missing = [source[c] for c in required if source[c] not in header]
             if missing:
                 raise FormatError(path, [f"missing columns: {', '.join(missing)}"])
+            double = [c for c in source.values() if header.count(c) > 1]
+            if double:
+                raise FormatError(path, [f"more than one column is named {', '.join(map(repr, double))}"])
+            raws = list(reader)
+            problems += [
+                f"line {n}: more cells than columns (put text that holds the separator in quotes)"
+                for n, raw in enumerate(raws, start=2)
+                if any(raw.get(None, []))
+            ]
             rows = [
                 {
                     f: (raw.get(source[f]) if source[f] in header else mapping["defaults"].get(f)) or ""
                     for f in REQUIREMENT_COLUMNS
                 }
-                for raw in reader
+                for raw in raws
             ]
     except (UnicodeDecodeError, csv.Error) as e:
         raise FormatError(path, [f"not valid CSV: {e}"]) from None
@@ -229,7 +238,7 @@ def load_results(path: str | Path) -> Results:
     problems: list[str] = []
     if not isinstance(data, dict):
         raise FormatError(path, ["top level must be an object"])
-    if data.get("schema") != RESULTS_SCHEMA:
+    if data.get("schema") not in (RESULTS_SCHEMA, "evidence-results/0"):
         problems.append(f"schema must be {RESULTS_SCHEMA!r}")
     for key in ("release", "generated_at"):
         if not isinstance(data.get(key), str) or not data.get(key):
@@ -274,7 +283,7 @@ def load_pack(path: str | Path) -> Pack:
     path = Path(path)
     data = load_toml(path)
     problems: list[str] = []
-    if data.get("schema") != PACK_SCHEMA:
+    if data.get("schema") not in (PACK_SCHEMA, "evidence-pack/0"):
         problems.append(f"schema must be {PACK_SCHEMA!r}")
     for key in ("id", "title", "status", "source"):
         if not isinstance(data.get(key), str) or not data.get(key):

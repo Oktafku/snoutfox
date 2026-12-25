@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -189,12 +192,147 @@ def test_skips_inside_a_test_program_are_seen(tmp_path):
     assert case("ok 1 /a\nok then # skip\nlooks ok 1 # SKIP") == ("passed", "")
 
 
+@pytest.mark.parametrize(
+    ("output", "ran"),
+    [
+        ("[==========] 2 tests ran.\n[  PASSED  ] 0 tests.\n[  SKIPPED ] 2 tests, listed below:", False),
+        ("[  PASSED  ] 1 test.\n[  SKIPPED ] 2 tests, listed below:", True),
+        ("[==========] 0 tests from 0 test suites ran.\n[  PASSED  ] 0 tests.", False),
+        ("test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s", False),
+        ("test result: ok. 0 passed; 0 failed;\n\ntest result: ok. 4 passed; 0 failed; 0 ignored;", True),
+        ("sss\n-----\nRan 3 tests in 0.001s\n\nOK (skipped=3)", False),
+        ("Ran 3 tests in 0.001s\n\nOK (skipped=2)", True),
+        ("Ran 3 tests in 0.001s\n\nOK", True),
+        ("Ran 0 tests in 0.000s\n\nOK", False),
+        ("============ 3 skipped in 0.01s ============", False),
+        ("======= 1 passed, 3 skipped in 0.01s =======", True),
+        ("1 passed, 3 skipped in 0.01s", True),
+        ("3 skipped, 1 warning in 0.01s", False),
+        ("Tests run: 3, Failures: 0, Errors: 0, Skipped: 3", False),
+        ("Tests run: 3, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.1 s", True),
+        ("[doctest] test cases: 0 | 0 passed | 0 failed | 5 skipped", False),
+        ("test cases: 2 | 2 skipped\nassertions: - none -", False),
+        ("test cases: 3 | 1 passed | 2 skipped", True),
+        ("No tests ran", False),
+        ("ok 1 - a # TODO not written\nok 2 - b # SKIP", False),
+        ("not ok 1 - a # TODO not written\nok 2 - b", True),
+        ("3 tests, 3 skipped", True),  # no known summary: quoted, not judged
+    ],
+)
+def test_a_program_that_ran_nothing_is_not_a_pass(tmp_path, output, ran):
+    for tag in ("system-out", "system-err"):
+        (case,) = load_junit(junit(tmp_path, f"<testcase name='R-1'><{tag}>{output}</{tag}></testcase>"), {"R-1"})
+        assert case.outcome == ("passed" if ran else "skipped")
+
+
+def outcomes(tmp_path, xml, *ids):
+    return [(c.outcome, c.requirements) for c in load_junit(write(tmp_path, "j.xml", xml), set(ids))]
+
+
+def test_jest_todo_is_not_a_pass(tmp_path, capsys):
+    # as jest-junit 17 writes it: four tests listed, three counted
+    xml = """<testsuites name="jest tests" tests="3"><testsuite name="login" skipped="1" tests="3">
+      <testcase name="REQ-1 rejects" time="0.002"></testcase>
+      <testcase name="REQ-2 to do" time="0">
+      </testcase>
+      <testcase name="REQ-3 hardware" time="0"><skipped/></testcase>
+      <testcase name="REQ-4 fast" time="0.001"></testcase></testsuite></testsuites>"""
+    assert [o for o, _ in outcomes(tmp_path, xml, "REQ-1")] == ["passed", "skipped", "skipped", "passed"]
+    counted = xml.replace('tests="3"', 'tests="4"')
+    assert outcomes(tmp_path, counted, "REQ-2")[1] == ("passed", ("REQ-2",))
+    assert check(tmp_path, "--junit", write(tmp_path, "j.xml", xml), reqs="REQ-2,s,,,,,1,1,1,\n") == 1
+    assert "not run: ::REQ-2 to do: its suite lists tests it doesn't count" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("status", "outcome"),
+    [("run", "passed"), ("PASSED", "passed"), ("failed", "failed"), ("Error", "failed"), ("not_run", "skipped")]
+    + [(s, "skipped") for s in ("skipped", "Ignored", "pending", "undefined", "Inconclusive")],
+)
+def test_status_attribute_counts_without_a_child_element(tmp_path, status, outcome):
+    assert outcomes(tmp_path, f'<testsuite><testcase name="R-1" status="{status}"/></testsuite>') == [(outcome, ())]
+
+
+def test_a_failure_that_only_the_suite_reports_is_not_lost(tmp_path, capsys):
+    ok = '<testcase name="R-1 works" time="1"/>'
+    for suite in (
+        f'<testsuite name="s" tests="1" failures="0" errors="1">{ok}</testsuite>',
+        f'<testsuite name="s"><error message="set-up failed"/>{ok}</testsuite>',
+    ):
+        assert outcomes(tmp_path, suite, "R-1") == [("passed", ("R-1",)), ("failed", ("R-1",))]
+    assert check(tmp_path, "--junit", tmp_path / "j.xml") == 1
+    assert "failed test: s::(suite): the suite reports a failure" in capsys.readouterr().out
+    shown = '<testsuite failures="3"><testcase name="R-1"><failure/></testcase></testsuite>'
+    assert outcomes(tmp_path, f"<testsuites failures='3'>{shown}</testsuites>", "R-1") == [("failed", ("R-1",))]
+
+
+def test_a_parent_whose_subtests_were_all_skipped_is_not_a_pass(tmp_path):
+    def go(*children):
+        cases = "".join(f'<testcase classname="p" name="TestREQ_1/{n}">{x}</testcase>' for n, x in children)
+        return f'<testsuite><testcase classname="p" name="TestREQ_1"/>{cases}</testsuite>'
+
+    skip = ("a", "<skipped/>")
+    assert outcomes(tmp_path, go(skip, ("b", "<skipped/>")), "REQ-1")[0] == ("skipped", ("REQ-1",))
+    assert outcomes(tmp_path, go(skip, ("b", "")), "REQ-1")[0] == ("passed", ("REQ-1",))
+    assert outcomes(tmp_path, go(), "REQ-1")[0] == ("passed", ("REQ-1",))
+
+
+def test_a_known_failure_is_a_failure(tmp_path):
+    pytest_xfail = '<testcase name="R-1 b"><skipped type="pytest.xfail" message="known bug"/></testcase>'
+    playwright = '<testcase name="R-1 b"><properties><property name="fail" value=""/></properties></testcase>'
+    for case in (pytest_xfail, playwright):
+        xml = f'<testsuite><testcase name="R-1 a"/>{case}</testsuite>'
+        assert outcomes(tmp_path, xml, "R-1") == [("passed", ("R-1",)), ("failed", ("R-1",))]
+
+
+def test_a_test_without_assertions_is_not_a_pass_where_the_tool_counts_them(tmp_path):
+    empty = '<testcase name="R-1 b" assertions="0"/>'
+    counted = f'<testsuite><testcase name="R-1 a" assertions="2"/>{empty}</testsuite>'  # PHPUnit, Boost.Test
+    assert [o for o, _ in outcomes(tmp_path, counted)] == ["passed", "skipped"]
+    # all 0: the checks may come from a library that the tool doesn't count, so it is only noted
+    (case,) = load_junit(junit(tmp_path, empty), {"R-1"})
+    assert case.outcome == "passed" and "no assertion" in case.note
+
+
+def test_a_nested_class_name_does_not_link_the_outer_class(tmp_path):
+    xml = """<testsuite name="PumpTest$REQ_2_Pressure"><testcase name="startsUp" classname="PumpTest"/>
+      <testcase name="closes" classname="PumpTest$REQ_2_Pressure"><skipped/></testcase></testsuite>"""  # Surefire
+    assert outcomes(tmp_path, xml, "REQ-2") == [("passed", ()), ("skipped", ("REQ-2",))]
+
+
+def test_a_suite_that_failed_before_its_tests_fails_the_requirement_it_names(tmp_path):
+    xml = '<testsuites><testsuite name="REQ-5 group" tests="0" errors="1"/></testsuites>'
+    assert outcomes(tmp_path, xml, "REQ-5") == [("failed", ("REQ-5",))]
+
+
+def test_a_flaky_pass_and_tests_that_did_not_run_are_named(tmp_path, capsys):
+    xml = junit(
+        tmp_path, '<testcase name="R-1 a"><flakyFailure/></testcase><testcase name="R-1 b"><skipped/></testcase>'
+    )
+    assert check(tmp_path, "--junit", xml, "--report-dir", tmp_path / "o") == 0
+    out = capsys.readouterr().out
+    assert "::R-1 a: it passed only after 1 failed run(s)" in out and "R-1: 1 linked test(s) did not run" in out
+    (req,) = json.loads((tmp_path / "o/evidence-unversioned.json").read_text())["requirements"]
+    assert (req["tests_passed"], req["tests_failed"], req["tests_not_run"]) == (1, 0, 1)
+    assert "1 of them with a note; 1 linked test(s) did not run" in req["reason"]
+
+
+def test_output_works_on_a_console_that_lacks_characters(tmp_path):
+    reqs = write(tmp_path, "r.csv", HEADER + "R-ż,s,,,,,1,1,1,\n")
+    done = subprocess.run(
+        [sys.executable, "-m", "snoutfox.cli", "check", "--requirements", str(reqs)],
+        env={**os.environ, "PYTHONIOENCODING": "ascii", "PYTHONUTF8": "0"},
+        capture_output=True,
+    )
+    assert done.returncode == 1 and b"R-\\u017c" in done.stdout and not done.stderr
+
+
 def test_a_pass_says_when_checks_were_skipped_inside(tmp_path):
     reqs = load_requirements(write(tmp_path, "r.csv", HEADER + "R-1,s,,,,,1,1,1,\n"))
     xml = junit(tmp_path, f'<testcase name="R-1"><system-out>{TAP}</system-out></testcase><testcase name="r_1::x"/>')
     (v,) = judge(reqs, None, load_junit(xml, {"R-1"}))
     assert v.status == PASS
-    assert v.reason == "2 linked test(s) passed, 1 of them with checks skipped inside; no acceptance criterion"
+    assert v.reason == "2 linked test(s) passed, 1 of them with a note; no acceptance criterion"
 
 
 def test_junit_rejects_other_xml(tmp_path):
@@ -435,8 +573,8 @@ def test_skips_inside_a_passing_test_show_in_every_output(tmp_path, capsys):
     xml = junit(tmp_path, f'<testcase classname="t" name="R-1"><system-out>{TAP}</system-out></testcase>')
     assert check(tmp_path, "--junit", xml, "--report-dir", tmp_path / "o") == 0
     out = capsys.readouterr().out
-    assert "Passed, with checks skipped inside" in out
+    assert "Passed, with a note" in out
     assert "  R-1: t::R-1: 2 of 3 checks inside it were skipped" in out
-    assert "| 1/0 (skips inside) |" in (tmp_path / "o/evidence-unversioned.md").read_text()
+    assert "| 1/0/0 (with a note) |" in (tmp_path / "o/evidence-unversioned.md").read_text()
     html = (tmp_path / "o/evidence-unversioned.html").read_text()
-    assert "<summary>1 linked test (skips inside)</summary>" in html
+    assert "<summary>1 linked test (with a note)</summary>" in html

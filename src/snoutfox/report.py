@@ -13,7 +13,8 @@ from .formats import FormatError, Pack, Results, load_json
 from .htmlreport import render_html
 from .judge import GAPS, Verdict, ranked_gaps
 
-REPORT_SCHEMA = "evidence-report/0"
+REPORT_SCHEMA = "evidence-report/1"
+REPORT_SCHEMAS = {REPORT_SCHEMA, "evidence-report/0"}  # readable as --previous
 STATUSES = ("pass", *GAPS)
 COMMENT_ROWS = 30  # GitHub rejects a comment over 65,536 characters
 
@@ -63,6 +64,7 @@ def build_report(
                 "components": list(v.requirement.components),
                 "tests_passed": v.tests_passed,
                 "tests_failed": len(v.failed_tests),
+                "tests_not_run": v.tests_not_run,
                 "failed_tests": list(v.failed_tests),
                 "tests": [{"name": t.name, "outcome": t.outcome, "note": t.note} for t in v.tests],
                 "reason": v.reason,
@@ -101,7 +103,7 @@ def _comparable(q) -> bool:
 def load_previous(path: str | Path) -> dict:
     path = Path(path)
     data = load_json(path)
-    if not isinstance(data, dict) or data.get("schema") != REPORT_SCHEMA:
+    if not isinstance(data, dict) or data.get("schema") not in REPORT_SCHEMAS:
         raise FormatError(path, [f"not an {REPORT_SCHEMA!r} report"])
     reqs = data.get("requirements")
     if not isinstance(reqs, list) or not all(_comparable(q) for q in reqs):
@@ -222,15 +224,16 @@ def render_markdown(r: dict) -> str:
         "",
         "## All requirements",
         "",
-        "| Requirement | Statement | Criterion | Reason for threshold | Value | Tests (pass/fail) | Risk | Status |",
+        "| Requirement | Statement | Criterion | Reason for threshold | Value | Tests (pass/fail/not run) "
+        "| Risk | Status |",
         "|---|---|---|---|---:|---|---:|---|",
     ]
     for q in r["requirements"]:
-        skips = " (skips inside)" if any(t["note"] for t in q["tests"]) else ""
+        noted = " (with a note)" if any(t["note"] for t in q["tests"]) else ""
         lines.append(
             f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(_criterion(q))} | {_cell(q['rationale'])} "
-            f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']}{skips} | {q['risk']} "
-            f"| {q['status']} |"
+            f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']}/{q['tests_not_run']}{noted} "
+            f"| {q['risk']} | {q['status']} |"
         )
     lines += _components(r["requirements"])
     if r["clauses"]:

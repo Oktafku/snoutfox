@@ -17,7 +17,7 @@ from .formats import (
     load_results,
     resolve_pack,
 )
-from .judge import GAPS, UNTESTED, judge, ranked_gaps
+from .judge import GAPS, PASS, UNTESTED, judge, ranked_gaps
 from .junit import apply_links, find_junit, load_junit
 from .report import build_report, load_previous, render_comment, requirement_changes, write_report
 
@@ -123,14 +123,18 @@ def _check(args: argparse.Namespace) -> int:
         _say("Gaps, highest risk first:")
         for v in gaps:
             _say(f"  {v.requirement.risk:>2}  {v.status:<9}  {v.requirement.id}: {v.reason}")
-            for name in v.failed_tests:
-                _say(f"      failed test: {name}")
-    partly = [(v.requirement.id, t) for v in verdicts for t in v.tests if t.note and t.outcome == "passed"]
-    if partly:
+            for t in v.tests:
+                if t.outcome == "failed" or t.note:
+                    what = {"failed": "failed test", "skipped": "not run", "passed": "passed test"}[t.outcome]
+                    _say(f"      {what}: {t.name}" + (f": {t.note}" if t.note else ""))
+    passed = [v for v in verdicts if v.status == PASS]
+    noted = [f"{v.requirement.id}: {t.name}: {t.note}" for v in passed for t in v.tests if t.note]
+    noted += [f"{v.requirement.id}: {n} linked test(s) did not run" for v in passed if (n := v.tests_not_run)]
+    if noted:
         print()
-        _say("Passed, with checks skipped inside the test program, for a person to look at:")
-        for i, test in partly:
-            _say(f"  {i}: {test.name}: {test.note}")
+        _say("Passed, with a note, for a person to look at:")
+        for line in noted:
+            _say(f"  {line}")
     if tests and counts[UNTESTED] and not any(t.requirements for t in tests):
         print()
         _say(f"None of the {len(tests)} tests read is linked to a requirement. The first one is {tests[0].name!r}.")
@@ -199,6 +203,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("clauses", help="list the clause IDs of a pack, for the requirements' clauses column")
     p.add_argument("pack", help="a TOML file or a bundled pack (ai-act, cra, example-ai-act)")
     p.set_defaults(func=_clauses)
+    for stream in (sys.stdout, sys.stderr):  # a Windows console or log can't show every character
+        stream.reconfigure(errors="backslashreplace")
     args = parser.parse_args(argv)
     try:
         return args.func(args)
