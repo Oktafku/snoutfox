@@ -35,14 +35,17 @@ def build_report(
     packs: list[Pack],
     inputs: list[tuple[str, str, Path]],
     previous: dict | None = None,
+    release: str | None = None,
+    commit: str | None = None,
 ) -> dict:
+    """`release` and `commit` fill in what the results file doesn't say."""
     report = {
         "schema": REPORT_SCHEMA,
         "tool": {"name": "snoutfox", "version": _tool_version()},
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "release": results.release if results else "unversioned",
+        "release": results.release if results else release or "unversioned",
         "results_generated_at": results.generated_at if results else None,
-        "commit": results.commit if results else None,
+        "commit": (results.commit if results else None) or commit,
         "inputs": [{"role": role, "path": shown, "sha256": _sha256(p)} for role, shown, p in inputs],
         "summary": {s: sum(v.status == s for v in verdicts) for s in STATUSES},
         "requirements": [
@@ -59,8 +62,9 @@ def build_report(
                 "clauses": list(v.requirement.clauses),
                 "components": list(v.requirement.components),
                 "tests_passed": v.tests_passed,
-                "tests_failed": v.tests_failed,
+                "tests_failed": len(v.failed_tests),
                 "failed_tests": list(v.failed_tests),
+                "tests": [{"name": t.name, "outcome": t.outcome, "note": t.note} for t in v.tests],
                 "reason": v.reason,
             }
             for v in verdicts
@@ -119,6 +123,7 @@ def diff(previous: dict, current: dict) -> dict:
     return {
         "previous_release": previous.get("release"),
         "previous_generated_at": previous.get("generated_at"),
+        "previous_commit": previous.get("commit"),
         "changed": [
             {
                 "id": i,
@@ -221,9 +226,10 @@ def render_markdown(r: dict) -> str:
         "|---|---|---|---|---:|---|---:|---|",
     ]
     for q in r["requirements"]:
+        skips = " (skips inside)" if any(t["note"] for t in q["tests"]) else ""
         lines.append(
             f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(_criterion(q))} | {_cell(q['rationale'])} "
-            f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']} | {q['risk']} "
+            f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']}{skips} | {q['risk']} "
             f"| {q['status']} |"
         )
     lines += _components(r["requirements"])
@@ -232,7 +238,8 @@ def render_markdown(r: dict) -> str:
             "",
             "## Clause coverage",
             "",
-            "Informative mapping, not legal advice.",
+            "Informative mapping, not legal advice. Titles can be short labels from the clause pack instead of the "
+            "wording of the law. A pass is about the requirement and its tests, not about the clause.",
             "",
             "| Clause | Title | Requirements | Gaps |",
             "|---|---|---|---|",
@@ -278,7 +285,11 @@ def render_comment(r: dict) -> str:
         q = by_id[i]
         rows.append(((6 if q["status"] == "pass" else 4, risk[i]), "New", i, "", q["status"], q["reason"]))
     rows.sort(key=lambda row: row[0])
-    lines += [f"Compared with the report for {_code(d['previous_release'])} ({_cell(d['previous_generated_at'])}):", ""]
+    commit = f", commit {_code(str(d['previous_commit'])[:12])}" if d["previous_commit"] else ""
+    lines.append(
+        f"Compared with the report for {_code(d['previous_release'])}{commit} ({_cell(d['previous_generated_at'])}):"
+    )
+    lines.append("")
     if rows:
         lines += ["| Change | Requirement | Before | Now | Why |", "|---|---|---|---|---|"]
         lines += ["| " + " | ".join(_cell(x) for x in row[1:]) + " |" for row in rows[:COMMENT_ROWS]]

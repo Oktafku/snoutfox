@@ -19,23 +19,30 @@ class Verdict:
     requirement: Requirement
     status: str
     value: float | None
-    tests_passed: int
-    failed_tests: tuple[str, ...]
+    tests: tuple[TestCase, ...]  # every linked test, also the skipped ones
     reason: str
 
     @property
-    def tests_failed(self) -> int:
-        return len(self.failed_tests)
+    def tests_passed(self) -> int:
+        return sum(t.outcome == "passed" for t in self.tests)
+
+    @property
+    def failed_tests(self) -> tuple[str, ...]:
+        return tuple(t.name for t in self.tests if t.outcome == "failed")
 
 
 def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase]) -> list[Verdict]:
     values = {r.requirement: r.value for r in (results.results if results else ())}
+    by_id: dict[str, list[TestCase]] = {}
+    for t in tests:
+        for i in t.requirements:
+            by_id.setdefault(i, []).append(t)
     verdicts = []
     for req in reqs:
-        linked = [t for t in tests if req.id in t.requirements and t.outcome != "skipped"]
-        passed = sum(t.outcome == "passed" for t in linked)
-        failed_tests = tuple(t.name for t in linked if t.outcome != "passed")
-        failed = len(failed_tests)
+        named = by_id.get(req.id, [])
+        linked = [t for t in named if t.outcome != "skipped"]
+        failed = sum(t.outcome == "failed" for t in linked)
+        passed = len(linked) - failed
         value = values.get(req.id)
         if req.measured:
             if value is None:
@@ -50,10 +57,14 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
             if failed:
                 status, reason = FAIL, f"{failed} of {len(linked)} linked test(s) failed"
             elif passed:
-                status, reason = PASS, f"{passed} linked test(s) passed; no acceptance criterion"
+                part = sum(bool(t.note) for t in linked)
+                inside = f", {part} of them with checks skipped inside" if part else ""
+                status, reason = PASS, f"{passed} linked test(s) passed{inside}; no acceptance criterion"
+            elif named:
+                status, reason = UNTESTED, f"no metric, and its {len(named)} linked test(s) did not run"
             else:
                 status, reason = UNTESTED, "no metric and no linked test"
-        verdicts.append(Verdict(req, status, value, passed, failed_tests, reason))
+        verdicts.append(Verdict(req, status, value, tuple(named), reason))
     return verdicts
 
 

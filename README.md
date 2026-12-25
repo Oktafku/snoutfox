@@ -38,6 +38,8 @@
 1. **Write the requirements in a CSV.** Each has an ID, a sentence and three risk scores. If you measure a value, add its
    threshold and the reason for it.
 2. **Link the tests.** Use `@pytest.mark.req("REQ-1")`, or put the ID in the test name in any other runner that writes JUnit XML.
+   To leave the tests as they are, list their names in a
+   [links file](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#links-file-toml) (in versions after 0.2.1).
 3. **Run `snoutfox check`.** Every requirement gets a verdict, gaps are ranked by risk, and an open gap fails the build.
 
 ## Install
@@ -173,7 +175,7 @@ requirement looks wrong, instead of editing it. These are instructions, and an a
 |---|---|
 | [User information](https://github.com/Oktafku/snoutfox/blob/main/docs/user-information.md) | Safe use, what the Action puts on GitHub, updates, removal |
 | [Examples](https://github.com/Oktafku/snoutfox/blob/main/examples/README.md) | Real telemetry with a simulated fault, an ML component, a requirements-tool export |
-| [File formats](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md) | Requirements, results, clause packs, column mapping, report |
+| [File formats](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md) | Requirements, results, clause packs, column mapping, linking tests, report |
 | [GitHub Action](https://github.com/Oktafku/snoutfox/blob/main/docs/github-action.md) | All inputs, the pull request comment, requirement changes |
 | [Design](https://github.com/Oktafku/snoutfox/blob/main/docs/design.md) | Data flow, components and the rules behind each verdict |
 | [Find open CRA points](https://github.com/Oktafku/snoutfox/tree/main/suggest) | An experimental add-on that lists the Annex I points no requirement names yet |

@@ -35,17 +35,19 @@ What protects you and your data:
 ## Uses and situations that raise the risk
 
 - **Someone else can change the input files.** Snoutfox believes the test results it is given. Whoever can write the
-  JUnit or results file can make a requirement pass. The hashes in the report show which file was used, not that it was
+  JUnit, results or links file can make a requirement pass. The hashes in the report show which file was used, not that it was
   honest. Protect the job that makes these files.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
   changes are recorded, or keep its hash somewhere else.
-- **Your requirements are confidential.** The report holds their full text, unencrypted, and the paths of the input files
-  as you typed them. The Action puts it on GitHub (next section).
+- **Your requirements are confidential.** The report holds their full text, unencrypted, the names of the linked tests,
+  the path of every input file (for a folder or a pattern, of each file found in it), the release name and the commit. Test
+  names can contain test data: pytest, for example, puts parameter values in them. The Action puts the report on GitHub
+  (next section).
 - **The Action runs on pull requests from forks.** Use the `pull_request` trigger, not `pull_request_target`, so that code
   from a fork runs without write access and without your secrets. In a private repository, check that the
   settings for pull requests from forks don't give them either.
-- **Very large inputs.** There is no size limit, and the time grows with requirements times tests. In one run, 2,000
-  requirements and 20,000 tests took about 10 seconds.
+- **Very large inputs.** There is no size limit, and the time grows with requirements times tests. In one run
+  with a version after 0.2.1, 2,000 requirements and 20,000 tests took about 5 seconds.
 
 ## What the Action puts on GitHub
 
@@ -55,8 +57,8 @@ Everyone who can read the repository can see these. In a public repository, that
 |---|---|---|
 | The Markdown report | Job summary | Can't be turned off; run the command line tool in a step of your own instead |
 | Everything in the report folder (`report-dir`), so use a folder that holds nothing else | Artifact `snoutfox-evidence` | `artifact-name: ""`, which also ends the comparison on pull requests |
-| The number of open gaps, and what changed in requirements and results, with old and new text | One comment on the pull request | `pr-diff: "false"` |
-| Gaps, failed test names, IDs of changed requirements and messages about invalid input | Job log | Can't be turned off |
+| The number of open gaps, what changed in requirements and results, with old and new text, and the release and commit of the earlier report | One comment on the pull request | `pr-diff: "false"` |
+| Gaps, test names (failed, with skipped checks, or the first one if none is linked), IDs of changed requirements, and messages about invalid input, which can quote file paths, test names and values from your files | Job log | Can't be turned off |
 
 It needs `contents: read`, `actions: read` to find the earlier report, and `pull-requests: write` for the comment. Leave out
 the last two if you don't want the comparison.
@@ -82,7 +84,8 @@ To update:
   then loads the plugin by itself.
 - In a workflow, start from the example in the [README](../README.md#in-ci-github-actions) and give the job only the
   permissions listed above.
-- To notice a loosened requirement, turn on `fail-on-requirement-change` and require a review of the requirements file.
+- To notice a loosened requirement, turn on `fail-on-requirement-change` and require a review of the requirements
+  file and the links file.
 
 ## Changes that affect the security of your data
 

@@ -10,13 +10,18 @@ runner (it is on `ubuntu-latest`; else use `actions/setup-python` first).
 
 ## Inputs
 
+`links`, `release`, `commit`, and folders and patterns in `junit`, need a version after 0.2.1.
+
 | Input | Default | What it does |
 |---|---|---|
 | `requirements` | required | Requirements CSV, or a tool export used with `mapping` |
 | `mapping` | | Column mapping (TOML) for a tool export |
 | `results` | | Measured values (results JSON) |
-| `junit` | | JUnit XML files, one per line |
+| `junit` | | JUnit XML files, folders or patterns (`reports/*.xml`), one per line |
+| `links` | | [Links file](formats.md#links-file-toml): the tests of each requirement, for tests that don't name it themselves |
 | `pack` | | Clause packs, one per line: a TOML file or a bundled pack (`ai-act`, `cra`, `example-ai-act`) |
+| `release` | | Release name in the report. Empty means the one in `results`, else the tag that was pushed, else "unversioned" |
+| `commit` | | Commit in the report. Empty means the one in `results`, or without `results` the commit of this run (on a pull request, GitHub's temporary merge commit) |
 | `previous` | | Report JSON to list changes against. Empty on a pull request means the base branch's last report |
 | `report-dir` | `snoutfox-report` | Where to write the report |
 | `artifact-name` | `snoutfox-evidence` | Name of the uploaded report. Empty to skip the upload |
@@ -73,7 +78,8 @@ the same switch is `snoutfox check --previous old.json --fail-on-requirement-cha
 What this doesn't cover:
 
 - **Who accepts.** Anyone who can label, including an agent with write access, can accept, and the label stays on for
-  later commits. To require a named person, list the requirements file, the pack files and the workflow in
+  later commits. To require a named person, list the requirements file, the links file, the pack files and the workflow in
   [`CODEOWNERS`](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
   and turn on "Require review from Code Owners" for `main`. Whether a failed check blocks a merge is also a repository setting.
 - **Test code.** Snoutfox reads test results. It can't see that a test was emptied, so test changes still need a review.
+- **Links.** The comparison doesn't list tests that were linked or unlinked. A change in the links file needs a review too.

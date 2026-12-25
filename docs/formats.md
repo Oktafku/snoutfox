@@ -1,9 +1,11 @@
 # Input formats, v0
 
-Three plain files. Any tool or language can write them; the engine only reads them. A breaking change bumps the
+Plain files. Any tool or language can write them; the engine only reads them. A breaking change bumps the
 version in the `schema` field (or adds a column version for the CSV).
 
 ## 1. Requirements: CSV, UTF-8, one row per requirement
+
+The separator is a comma or, in versions after 0.2.1, a semicolon, as Excel writes it in many countries. Numbers use a decimal point.
 
 | Column | Type | Rule |
 |---|---|---|
@@ -66,7 +68,7 @@ use them (`--pack cra`). `snoutfox clauses cra` prints a pack's clause IDs with 
 | Name | Pack id | Scope | Status |
 |---|---|---|---|
 | `ai-act` | `aia` | AI Act Art. 9-15 (article and paragraph level), Art. 72, Annex IV points | draft, OJ 2024 text with the Regulation (EU) 2026/1744 changes to these entries applied by hand |
-| `cra` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft, OJ 2024 text |
+| `cra` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft, OJ 2024 text; the clause titles are our own short labels |
 | `example-ai-act` | `aia` | three article titles | format example only |
 
 `ai-act` and `example-ai-act` share the id `aia`, so load one of them, not both.
@@ -91,22 +93,71 @@ change = 1
 
 Unknown field names are rejected. Example: `examples/rm-export/`.
 
-## 5. JUnit XML (`--junit`, repeatable)
+## 5. JUnit XML (`--junit`) and links file (`--links`, optional)
 
-Standard JUnit XML from any runner. A test case links to requirements through `<property name="req" value="ID"/>`
-(the pytest plugin writes this for `@pytest.mark.req("ID")`), or, if it has no such property, through a known
-requirement ID in its class or test name. The name match ignores case and treats `-` and `_` alike, so `REQ-1` links
-a Rust or Go test named `req_1::works`; the ID must stand as a whole word (`req_10` and `test_req_1_x` do not link to
-`REQ-1`). Failure and error count as failed, skipped as not run.
+The links file, folders and patterns, and the rules below for names, labels, suites, and disabled or skipped tests need a
+version after 0.2.1. Version 0.2.1 and older link more loosely, and can count a disabled test, or a program that skipped
+all its checks, as passed.
+
+Standard JUnit XML from any runner. `--junit` takes files, folders (every `*.xml` in them, also in subfolders) and patterns
+such as `'reports/*.xml'`, and can be repeated. A file that is named twice is read once.
+
+A test case links to a requirement in one of these ways. The links file adds to the others. A test with a `req` property
+is not looked up by label or name.
+
+1. **Property**: `<property name="req" value="ID"/>`. The pytest plugin writes it for `@pytest.mark.req("ID")`.
+2. **CTest label**: `set_tests_properties(crypto PROPERTIES LABELS "REQ-1")`. Labels that are no requirement ID are ignored.
+3. **Name**: a known requirement ID in the class, test or suite name.
+4. **Links file**: a list of test names per requirement, for tests you can't or don't want to change.
+
+### IDs in names
+
+Case is ignored and `-` equals `_`. For `REQ-1`:
+
+| Links | Does not link |
+|---|---|
+| `REQ-1 rejects a replay`, `REQ-1: ...`, `req_1::works` | `REQ-10`, `REQ-1a`, `XREQ-1` |
+| `test_req_1_rejects_replay`, `TestREQ_1_Rejects` | `REQ-1.1`, `REQ-1-2`, `REQ-1-SEC` |
+| `TestAuth/REQ-1_rejects_a_replay` (Go's `t.Run("REQ-1 rejects a replay")`) | `latest_req_1_rejects` |
+
+- A wrong link can turn an untested requirement into a pass, so a doubtful name does not link.
+- An ID that is only a number (`3`, `1.2`) or only a plain word (`login`) is in too many names to be a sign of anything. It
+  links by property, label or links file.
+- An underscore and a word (two letters or more) may follow the ID only if the ID ends in a digit and no other ID in the
+  file continues it. With both `REQ-1` and `REQ-1-SEC` in the file, `req_1_rejects_replay` does not link to `REQ-1`.
+
+### Links file: TOML
+
+```toml
+[links]
+REQ-1 = ["tests.test_login::test_wrong_password", "tests.test_token::*"]
+"SRS-1.1" = ["unit::parses the header"]      # an ID with a dot needs quotes
+```
+
+Names are written as `<class name>::<test name>`, as in the report; the class name is JUnit's `classname`. `*` stands for any
+text, everything else is taken literally. A name that no test has is invalid input, so a renamed test can't drop out unseen.
+
+### Passed, failed, not run
+
+Failure and error count as failed. Not run: `<skipped>`, and `status="notrun"` or `"disabled"` (GoogleTest writes its
+`DISABLED_` tests this way).
+
+Meson and CTest report a whole test program as one test, which passes even if the program skipped every check. So Snoutfox
+also reads the program's output in `<system-out>`. If it is [TAP](https://testanything.org/tap-version-14-specification.html)
+and every check has `# SKIP`, the test counts as not run. If some have, it keeps its result and the report says how many. A
+summary in another format ("3 skipped") is only quoted. CTest cuts long output off, so a summary at the end can be missing.
+
+A test marked as to do in Jest (`test.todo`) looks the same as a passed one in `jest-junit` output, so Snoutfox counts it as
+passed. Don't put a requirement ID in its name.
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 
 `evidence-<release>.json` (schema `evidence-report/0`), plus `evidence-<release>.md` and `evidence-<release>.html`
-with the same content. The HTML file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows
+from the same data; the Markdown gives the number of linked tests, the other two also their names. The HTML file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows
 the reader's light or dark setting, has an Auto / Light / Dark switch and prints light on A4. JSON keys:
-`tool`, `generated_at`, `release`, `results_generated_at`, `commit`, `inputs` (role, path, SHA-256), `summary`,
-`requirements` (criterion, reason, value, tests passed/failed, `failed_tests` (names), risk, status, reason, components), `gaps` (IDs, highest risk first),
-`clauses` (each pack clause with its mapped requirements and their status) and `diff` (against `--previous`: status
+`tool`, `generated_at`, `release` and `commit` (from the results file, else `--release` and `--commit`), `results_generated_at`, `inputs` (role, path, SHA-256), `summary`,
+`requirements` (criterion, reason, value, tests passed/failed, `failed_tests` (names), `tests` (every linked test: `name`, `outcome` = passed, failed or skipped, and a `note` on checks skipped inside it), risk, status, reason, components), `gaps` (IDs, highest risk first),
+`clauses` (each pack clause with its mapped requirements and their status; a pass is about the requirement and its tests, not about the clause) and `diff` (against `--previous`: status
 changes, criterion changes (`criteria`: metric, comparator or threshold), other edits to a requirement (`edited`: `id`, `field` = statement, reason, risk or clauses, `from`, `to`; a field an older report lacks is skipped), added and removed requirements; `null` without
 `--previous`). `--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. When any requirement names a component, the
 Markdown adds "Requirements by component": a Mermaid diagram (one box per component with its requirements inside, gaps in red, no connecting lines; GitHub renders
@@ -123,7 +174,9 @@ lines as commands; the Action also switches those commands off while the check r
 
 - every result points to a known requirement and the same metric;
 - results exist only for requirements with a metric, at most one per requirement per run;
-- tests name only known requirement IDs;
+- tests and the links file name only known requirement IDs;
+- every name in the links file is the name of a test;
+- `--release` and `--commit` don't contradict the results file (`check` only);
 - every clause ID in the requirements exists in a loaded pack (only when at least one pack is given).
 
 `validate` exits 0 when valid, 2 when not. `check` also exits 1 when any requirement fails or lacks evidence, and, with

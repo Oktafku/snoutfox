@@ -345,3 +345,20 @@ def test_a_report_without_a_field_is_not_read_as_a_change():
     old = _req("A")
     del old["risk"]
     assert diff({"requirements": [old]}, {"requirements": [_req("A")]})["edited"] == []
+
+
+def test_html_tables_can_be_scrolled_with_the_keyboard(tmp_path):
+    run(tmp_path, 84, "1.0.0")
+    html = (tmp_path / "out/evidence-1.0.0.html").read_text()
+    for name in ("All requirements", "Provenance"):
+        assert f'<div class="table" role="region" aria-label="{name}" tabindex="0">' in html
+    assert ".table:focus-visible" in html
+
+
+def test_comment_names_the_commit_it_compares_with(tmp_path):
+    run(tmp_path, 84, "1.0.0")
+    previous = tmp_path / "out/evidence-1.0.0.json"
+    comment = tmp_path / "c.md"
+    args = ["--report-dir", str(tmp_path / "o"), "--previous", str(previous), "--pr-comment", str(comment)]
+    main(BASE + ["--results", str(tmp_path / "res-1.0.0.json"), *args])
+    assert "Compared with the report for `1.0.0`, commit `abc1234` (" in comment.read_text()
