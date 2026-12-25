@@ -6,7 +6,7 @@ Plain files. Any tool or language can write them; the engine only reads them.
 
 Version 1 covers the requirements CSV, the results file, clause packs, the mapping and links files and the report JSON.
 
-- A file that is valid today stays valid, and keeps its meaning, in every Snoutfox 1.x release.
+- A file that is valid in Snoutfox 0.4.0 stays valid, and keeps its meaning, in every release before 2.0.
 - New columns and fields may be added, and they are optional. So ignore fields you don't know when you read a report.
 - Removing or renaming a field, or changing what it means, needs a new format version and Snoutfox 2.0.
 - Files with `evidence-results/0`, `evidence-pack/0` or `evidence-report/0` from Snoutfox 0.x are still read. Snoutfox before
@@ -120,8 +120,8 @@ is not looked up by label or name.
 
 1. **Property**: `<property name="req" value="ID"/>`. The pytest plugin writes it for `@pytest.mark.req("ID")`.
 2. **CTest label**: `set_tests_properties(crypto PROPERTIES LABELS "REQ-1")`. Labels that are no requirement ID are ignored.
-3. **Name**: a known requirement ID in the class, test or suite name. A suite named after a class is left out, because the tests
-   carry their own class name.
+3. **Name**: a known requirement ID in the class, test or suite name. A suite that stands for a class is left out, because
+   the tests carry their own class name.
 4. **Links file**: a list of test names per requirement, for tests you can't or don't want to change.
 
 ### IDs in names
@@ -161,10 +161,13 @@ Some tools write a test like a pass although nothing was checked, or lose a fail
 
 - **A suite reports a failure that none of its tests shows**, such as a crash or a failed set-up. Every requirement that the
   suite's tests link to fails.
-- **A parent test whose subtests were all skipped** (Go: `t.Run` with `t.Skip`) counts as not run.
+- **A parent test whose subtests were all skipped** (Go: `t.Run` with `t.Skip`) counts as not run, also if the parent
+  checked something itself: the file doesn't show that.
 - **Jest's `test.todo`** looks like a pass in `jest-junit` output, but the suite's test count leaves it out. The file doesn't
   say which test it was. So if a suite lists more tests than it counts, every test in it that took 0 seconds counts as not
   run. That can include a real, very fast test: move the to-do test to another file, or link the fast test with a slower one.
+  This works only while the file has `jest-junit`'s default root name, `jest tests`. With another `suiteName`, a to-do
+  test still looks like a pass.
 - **A known failure** (pytest's `xfail`, Playwright's `test.fail()`) counts as failed: the test says that the requirement is
   not met yet.
 - **A test without a single assertion** (`assertions="0"`, written by PHPUnit and Boost.Test) counts as not run, if the tool

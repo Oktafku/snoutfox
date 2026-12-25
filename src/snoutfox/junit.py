@@ -85,6 +85,7 @@ def _skipped_inside(output: str) -> tuple[bool, str]:
 
     Meson and CTest report a whole program as one passed test, even if it skipped every check. TAP says which checks
     were skipped or still to do. Known summary lines say whether anything ran; other text is only quoted."""
+    output = re.sub(r"\x1b?\[[\d;]*m", "", output)  # colours; XML can't hold the escape character itself
     if re.search(r"^1\.\.0\b.*#\s*skip", output, re.IGNORECASE | re.MULTILINE):
         return True, "the whole program was skipped"
     checks = re.findall(r"^[ \t]*(?:not )?ok \d+\b.*", output, re.MULTILINE)
@@ -127,10 +128,12 @@ def _outcome(tc: ET.Element) -> tuple[str, str]:
 
 
 def _is_class_name(suite: ET.Element) -> bool:
-    """Whether the suite is named after a class. Then the tests' own class names say more: Surefire writes tests of an
-    outer JUnit 5 class into the suite of a nested one."""
+    """Whether the suite stands for a class. Then the tests' own class names say more: Surefire writes tests of an
+    outer JUnit 5 class into the suite of a nested one, under its class name or its display name."""
     name = suite.get("name", "")
-    return any(c and (c == name or name.startswith(f"{c}$")) for c in (t.get("classname") for t in suite))
+    classes = {t.get("classname") for t in suite} - {None, ""}
+    outer = {c.rpartition("$")[0] for c in classes}
+    return name in classes or bool(classes & outer) or any(name.startswith(f"{c}$") for c in classes)
 
 
 def _todo(suite: ET.Element) -> set[ET.Element]:
@@ -160,17 +163,16 @@ def _hidden_failures(
 
 def _parents_of_skipped(cases: list[TestCase]) -> list[TestCase]:
     """Go reports a parent test as passed even if all its subtests (`Parent/child`) were skipped."""
-    children: dict[str, list[str]] = {}
-    for c in cases:
+    out = list(cases)
+    children: dict[str, set[str]] = {}
+    for n in sorted(range(len(out)), key=lambda n: -out[n].name.count("/")):  # deepest first
+        c = out[n]
+        if c.outcome == "passed" and children.get(c.name) == {"skipped"}:
+            c = out[n] = replace(c, outcome="skipped", note="all its subtests were skipped")
         for k, char in enumerate(c.name):
             if char == "/":
-                children.setdefault(c.name[:k], []).append(c.outcome)
-    return [
-        replace(c, outcome="skipped", note="all its subtests were skipped")
-        if c.outcome == "passed" and {*children.get(c.name, [])} == {"skipped"}
-        else c
-        for c in cases
-    ]
+                children.setdefault(c.name[:k], set()).add(c.outcome)
+    return out
 
 
 def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
@@ -200,7 +202,9 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
             around += f" {suite.get('name', '')}"
         suites.update(dict.fromkeys(suite, around))
     counts_assertions = any(_count(tc, "assertions") for tc in root.iter("testcase"))
-    todo = {tc for suite in root.iter("testsuite") for tc in _todo(suite)}
+    # Only jest-junit's own root name: doctest and Catch2 count assertions there, pytest leaves out repeated runs
+    jest = root.get("name") == "jest tests"
+    todo = {tc for suite in root.iter("testsuite") for tc in _todo(suite)} if jest else set()
     cases: dict[ET.Element, TestCase] = {}
     for tc in root.iter("testcase"):
         name = f"{tc.get('classname', '')}::{tc.get('name', '')}"

@@ -207,6 +207,8 @@ def test_skips_inside_a_test_program_are_seen(tmp_path):
         ("============ 3 skipped in 0.01s ============", False),
         ("======= 1 passed, 3 skipped in 0.01s =======", True),
         ("1 passed, 3 skipped in 0.01s", True),
+        ("[33m====== [33m[1m3 skipped[0m[33m in 0.01s[0m[33m ======[0m", False),
+        ("[32m====== [32m[1m1 passed[0m, [33m3 skipped[0m[32m in 0.01s[0m", True),
         ("3 skipped, 1 warning in 0.01s", False),
         ("Tests run: 3, Failures: 0, Errors: 0, Skipped: 3", False),
         ("Tests run: 3, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.1 s", True),
@@ -238,6 +240,8 @@ def test_jest_todo_is_not_a_pass(tmp_path, capsys):
       <testcase name="REQ-3 hardware" time="0"><skipped/></testcase>
       <testcase name="REQ-4 fast" time="0.001"></testcase></testsuite></testsuites>"""
     assert [o for o, _ in outcomes(tmp_path, xml, "REQ-1")] == ["passed", "skipped", "skipped", "passed"]
+    other_tool = xml.replace("jest tests", "all")  # doctest and Catch2 count assertions in `tests`
+    assert outcomes(tmp_path, other_tool, "REQ-2")[1] == ("passed", ("REQ-2",))
     counted = xml.replace('tests="3"', 'tests="4"')
     assert outcomes(tmp_path, counted, "REQ-2")[1] == ("passed", ("REQ-2",))
     assert check(tmp_path, "--junit", write(tmp_path, "j.xml", xml), reqs="REQ-2,s,,,,,1,1,1,\n") == 1
@@ -275,6 +279,8 @@ def test_a_parent_whose_subtests_were_all_skipped_is_not_a_pass(tmp_path):
     assert outcomes(tmp_path, go(skip, ("b", "<skipped/>")), "REQ-1")[0] == ("skipped", ("REQ-1",))
     assert outcomes(tmp_path, go(skip, ("b", "")), "REQ-1")[0] == ("passed", ("REQ-1",))
     assert outcomes(tmp_path, go(), "REQ-1")[0] == ("passed", ("REQ-1",))
+    deep = go(("group", ""), ("group/x", "<skipped/>"))
+    assert [o for o, _ in outcomes(tmp_path, deep, "REQ-1")] == ["skipped"] * 3
 
 
 def test_a_known_failure_is_a_failure(tmp_path):
@@ -298,6 +304,8 @@ def test_a_nested_class_name_does_not_link_the_outer_class(tmp_path):
     xml = """<testsuite name="PumpTest$REQ_2_Pressure"><testcase name="startsUp" classname="PumpTest"/>
       <testcase name="closes" classname="PumpTest$REQ_2_Pressure"><skipped/></testcase></testsuite>"""  # Surefire
     assert outcomes(tmp_path, xml, "REQ-2") == [("passed", ()), ("skipped", ("REQ-2",))]
+    display_name = xml.replace('name="PumpTest$REQ_2_Pressure"', 'name="REQ-2 pressure"', 1)
+    assert outcomes(tmp_path, display_name, "REQ-2") == [("passed", ()), ("skipped", ("REQ-2",))]
 
 
 def test_a_suite_that_failed_before_its_tests_fails_the_requirement_it_names(tmp_path):
