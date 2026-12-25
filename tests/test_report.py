@@ -31,7 +31,8 @@ def run(tmp_path, results_value, release, previous=None):
                 "commit": "abc1234",
                 "results": [{"requirement": "SRS-101", "metric": "latency_p99_ms", "value": results_value}],
             }
-        )
+        ),
+        encoding="utf-8",
     )
     args = BASE + ["--results", str(res), "--report-dir", str(tmp_path / "out")]
     args += ["--previous", str(previous)] if previous else []
@@ -39,8 +40,8 @@ def run(tmp_path, results_value, release, previous=None):
     out = tmp_path / "out"
     return (
         code,
-        json.loads((out / f"evidence-{release}.json").read_text()),
-        (out / f"evidence-{release}.md").read_text(),
+        json.loads((out / f"evidence-{release}.json").read_text(encoding="utf-8")),
+        (out / f"evidence-{release}.md").read_text(encoding="utf-8"),
     )
 
 
@@ -156,21 +157,23 @@ def test_loosened_threshold_shows_in_every_output(tmp_path):
     head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale\n"
     for limit, name in ((100, "a"), (250, "b")):
         reqs = tmp_path / f"{name}.csv"
-        reqs.write_text(f"{head}R-1,Fast,1,1,1,latency,<=,{limit},why\n")
+        reqs.write_text(f"{head}R-1,Fast,1,1,1,latency,<=,{limit},why\n", encoding="utf-8")
         args = ["check", "--requirements", str(reqs), "--report-dir", str(out / name)]
         if name == "b":
             args += ["--previous", str(out / "a/evidence-unversioned.json"), "--pr-comment", str(tmp_path / "c.md")]
         assert main(args) == 1
     change = "latency <= 100 → latency <= 250"
-    assert change in (out / "b/evidence-unversioned.md").read_text()
-    assert change.replace("<", "&lt;") in (out / "b/evidence-unversioned.html").read_text()
-    assert "| Criterion changed | R-1 | latency <= 100 | latency <= 250 | why |" in (tmp_path / "c.md").read_text()
+    assert change in (out / "b/evidence-unversioned.md").read_text(encoding="utf-8")
+    assert change.replace("<", "&lt;") in (out / "b/evidence-unversioned.html").read_text(encoding="utf-8")
+    assert "| Criterion changed | R-1 | latency <= 100 | latency <= 250 | why |" in (tmp_path / "c.md").read_text(
+        encoding="utf-8"
+    )
     assert main(["check", "--requirements", str(reqs), "--pr-comment", str(tmp_path / "c.md")]) == 2
 
 
 def test_previous_must_be_a_report(tmp_path, capsys):
     bad = tmp_path / "bad.json"
-    bad.write_text('{"schema": "evidence-results/0"}')
+    bad.write_text('{"schema": "evidence-results/0"}', encoding="utf-8")
     assert main(BASE + ["--report-dir", str(tmp_path), "--previous", str(bad)]) == 2
     assert main(BASE + ["--previous", str(bad)]) == 2
     assert "needs --report-dir" in capsys.readouterr().err
@@ -178,9 +181,9 @@ def test_previous_must_be_a_report(tmp_path, capsys):
 
 def test_markdown_escapes_pipes(tmp_path):
     reqs = tmp_path / "r.csv"
-    reqs.write_text("id,statement,impact,likelihood,change\nR-1,a | b,1,1,1\n")
+    reqs.write_text("id,statement,impact,likelihood,change\nR-1,a | b,1,1,1\n", encoding="utf-8")
     main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
-    md = (tmp_path / "o/evidence-unversioned.md").read_text()
+    md = (tmp_path / "o/evidence-unversioned.md").read_text(encoding="utf-8")
     assert "a \\| b" in md
 
 
@@ -188,21 +191,24 @@ def test_markdown_shows_input_text_as_text(tmp_path):
     hostile = r"<img src=x> &lt;b&gt; ![a](u) [b](u) **c** _d_ `e` ~~f~~ \| https://x.eu<b>g</b> www.x.eu @ghost"
     release = "1.0\n\n# x `<b>`"
     reqs, res, junit = tmp_path / "r.csv", tmp_path / "res.json", tmp_path / "j.xml"
-    reqs.write_text(f'id,statement,impact,likelihood,change,component\n{hostile},{hostile},1,1,1,"<b>x</b>\n```"\n')
+    reqs.write_text(
+        f'id,statement,impact,likelihood,change,component\n{hostile},{hostile},1,1,1,"<b>x</b>\n```"\n',
+        encoding="utf-8",
+    )
     meta = {"schema": "evidence-results/0", "release": release, "generated_at": hostile, "commit": release}
-    res.write_text(json.dumps(meta | {"results": []}))
-    junit.write_text("<testsuite/>")
+    res.write_text(json.dumps(meta | {"results": []}), encoding="utf-8")
+    junit.write_text("<testsuite/>", encoding="utf-8")
     args = ["check", "--requirements", str(reqs), "--results", str(res), "--report-dir", str(tmp_path / "o")]
     comment = tmp_path / "c.md"
     main(args)
     report = next((tmp_path / "o").glob("*.json"))
-    old = json.loads(report.read_text())
+    old = json.loads(report.read_text(encoding="utf-8"))
     old["requirements"][0].update(id="gone " + hostile, status=hostile)
-    (tmp_path / "old.json").write_text(json.dumps(old))
+    (tmp_path / "old.json").write_text(json.dumps(old), encoding="utf-8")
     main([*args, "--previous", str(tmp_path / "old.json"), "--pr-comment", str(comment)])
     shown = r"&lt;img src=x> &amp;lt;b&amp;gt; !\[a](u) \[b](u) \*\*c\*\* \_d\_ \`e\` \~\~f\~\~ \\\| "
     shown += "https:\\//x.eu&lt;b>g&lt;/b> www\\.x.eu @\u200bghost"
-    for md in (report.with_suffix(".md").read_text(), comment.read_text()):
+    for md in (report.with_suffix(".md").read_text(encoding="utf-8"), comment.read_text(encoding="utf-8")):
         assert shown in md
         text = re.sub(r"```mermaid\n.*?\n```\n", "", md, flags=re.S)  # a diagram is drawn, not read as Markdown
         text = re.sub(r"(?<!\\)`[^`\n]+`", "", text)  # nothing inside `code` is markup
@@ -212,16 +218,23 @@ def test_markdown_shows_input_text_as_text(tmp_path):
 
 def test_markdown_keeps_ordinary_text_readable(tmp_path):
     reqs = tmp_path / "r.csv"
-    reqs.write_text("id,statement,impact,likelihood,change\nREQ_1-a,mae_worst < 5 & x@y.eu (see #3),1,1,1\n")
+    reqs.write_text(
+        "id,statement,impact,likelihood,change\nREQ_1-a,mae_worst < 5 & x@y.eu (see #3),1,1,1\n", encoding="utf-8"
+    )
     main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
-    assert "| REQ_1-a | mae_worst < 5 & x@y.eu (see #3) |" in (tmp_path / "o/evidence-unversioned.md").read_text()
+    assert "| REQ_1-a | mae_worst < 5 & x@y.eu (see #3) |" in (tmp_path / "o/evidence-unversioned.md").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_diagram_labels_are_plain_text(tmp_path):
     reqs = tmp_path / "r.csv"
-    reqs.write_text('id,statement,impact,likelihood,change,component\nR_1.a-b,s,1,1,1,"`<a href=//x>` ""é"" #35"\n')
+    reqs.write_text(
+        'id,statement,impact,likelihood,change,component\nR_1.a-b,s,1,1,1,"`<a href=//x>` ""é"" #35"\n',
+        encoding="utf-8",
+    )
     main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
-    md = (tmp_path / "o/evidence-unversioned.md").read_text()
+    md = (tmp_path / "o/evidence-unversioned.md").read_text(encoding="utf-8")
     assert '["#96;#60;a href#61;#47;#47;x#62;#96; #34;é#34; #35;35"]' in md
     assert '("R_1.a-b"):::gap' in md
 
@@ -241,10 +254,10 @@ def test_requirements_by_component(tmp_path):
         ]
     )
     assert code == 1
-    rep = json.loads(next(out.glob("*.json")).read_text())
+    rep = json.loads(next(out.glob("*.json")).read_text(encoding="utf-8"))
     mon2 = next(q for q in rep["requirements"] if q["id"] == "REQ-MON-02")
     assert mon2["components"] == ["Speed signal"]
-    md = next(out.glob("*.md")).read_text()
+    md = next(out.glob("*.md")).read_text(encoding="utf-8")
     assert "## Requirements by component" in md and "```mermaid" in md
     assert '("REQ-MON-02"):::gap' in md
     assert (
@@ -261,7 +274,7 @@ def test_no_component_section_without_components(tmp_path):
 def test_html_report_is_self_contained(tmp_path):
     run(tmp_path, 84, "1.0.0")
     run(tmp_path, 130, "1.1.0", previous=tmp_path / "out/evidence-1.0.0.json")
-    html = (tmp_path / "out/evidence-1.1.0.html").read_text()
+    html = (tmp_path / "out/evidence-1.1.0.html").read_text(encoding="utf-8")
     for part in (
         "<title>Evidence report: 1.1.0</title>",
         "Release 1.1.0",
@@ -288,9 +301,9 @@ def test_html_report_is_self_contained(tmp_path):
 
 def test_html_escapes_input_text(tmp_path):
     reqs = tmp_path / "r.csv"
-    reqs.write_text('id,statement,impact,likelihood,change\nR-1,"<script>x</script> & co",1,1,1\n')
+    reqs.write_text('id,statement,impact,likelihood,change\nR-1,"<script>x</script> & co",1,1,1\n', encoding="utf-8")
     main(["check", "--requirements", str(reqs), "--report-dir", str(tmp_path / "o")])
-    html = (tmp_path / "o/evidence-unversioned.html").read_text()
+    html = (tmp_path / "o/evidence-unversioned.html").read_text(encoding="utf-8")
     assert "&lt;script&gt;x&lt;/script&gt; &amp; co" in html and "<script>" not in html
 
 
@@ -298,16 +311,16 @@ def _guard(tmp_path, before, after, *flags):
     """Run a baseline and a second check against it. Each new requirement has a passing test."""
     head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale,clauses\n"
     old, new = tmp_path / "old.csv", tmp_path / "new.csv"
-    old.write_text(head + before)
-    new.write_text(head + after)
+    old.write_text(head + before, encoding="utf-8")
+    new.write_text(head + after, encoding="utf-8")
     ids = [line.split(",")[0] for line in after.splitlines()]
     cases = "".join(f'<testcase name="{i}"/>' for i in ids)
     junit = tmp_path / "junit.xml"
-    junit.write_text(f"<testsuite>{cases}</testsuite>")
+    junit.write_text(f"<testsuite>{cases}</testsuite>", encoding="utf-8")
     main(["check", "--requirements", str(old), "--report-dir", str(tmp_path / "old")])
     args = ["check", "--requirements", str(new), "--junit", str(junit), "--report-dir", str(tmp_path / "new")]
     args += ["--previous", str(tmp_path / "old/evidence-unversioned.json"), "--pr-comment", str(tmp_path / "c.md")]
-    return main([*args, *flags]), (tmp_path / "c.md").read_text()
+    return main([*args, *flags]), (tmp_path / "c.md").read_text(encoding="utf-8")
 
 
 STRICT = "--fail-on-requirement-change"
@@ -324,7 +337,7 @@ def test_reworded_requirement_shows_in_every_output(tmp_path, capsys):
     assert "| Clauses changed | R-1 |  | x:1 |  |" in comment
     assert "R-1: statement changed" in capsys.readouterr().out
     for suffix in ("md", "html"):
-        text = (tmp_path / f"new/evidence-unversioned.{suffix}").read_text()
+        text = (tmp_path / f"new/evidence-unversioned.{suffix}").read_text(encoding="utf-8")
         assert "Reject replayed messages → Do nothing much" in text
 
 
@@ -349,7 +362,7 @@ def test_a_report_without_a_field_is_not_read_as_a_change():
 
 def test_html_tables_can_be_scrolled_with_the_keyboard(tmp_path):
     run(tmp_path, 84, "1.0.0")
-    html = (tmp_path / "out/evidence-1.0.0.html").read_text()
+    html = (tmp_path / "out/evidence-1.0.0.html").read_text(encoding="utf-8")
     for name in ("All requirements", "Provenance"):
         assert f'<div class="table" role="region" aria-label="{name}" tabindex="0">' in html
     assert ".table:focus-visible" in html
@@ -361,4 +374,4 @@ def test_comment_names_the_commit_it_compares_with(tmp_path):
     comment = tmp_path / "c.md"
     args = ["--report-dir", str(tmp_path / "o"), "--previous", str(previous), "--pr-comment", str(comment)]
     main(BASE + ["--results", str(tmp_path / "res-1.0.0.json"), *args])
-    assert "Compared with the report for `1.0.0`, commit `abc1234` (" in comment.read_text()
+    assert "Compared with the report for `1.0.0`, commit `abc1234` (" in comment.read_text(encoding="utf-8")

@@ -32,17 +32,20 @@ def check(results, out, previous=None):
 def test_converted_files_match_committed(tmp_path):
     for name in ("clean", "speed-mph"):
         out = conv.convert(REAL / f"telemetry-report-{name}.json", tmp_path / f"{name}.json")
-        got, want = json.loads(out.read_text()), json.loads((REAL / f"results-{name}.json").read_text())
+        got, want = (
+            json.loads(out.read_text(encoding="utf-8")),
+            json.loads((REAL / f"results-{name}.json").read_text(encoding="utf-8")),
+        )
         got.pop("generated_at"), want.pop("generated_at")
         assert got == want
 
 
 def test_clean_run_passes_then_fault_shows_the_regression(tmp_path):
     assert check(REAL / "results-clean.json", tmp_path) == 0
-    clean = json.loads((tmp_path / "evidence-2017-11-08_2017-11-14.json").read_text())
+    clean = json.loads((tmp_path / "evidence-2017-11-08_2017-11-14.json").read_text(encoding="utf-8"))
     assert clean["summary"]["fail"] == 0
     code = check(REAL / "results-speed-mph.json", tmp_path, previous=tmp_path / "evidence-2017-11-08_2017-11-14.json")
     assert code == 1
-    rep = json.loads((tmp_path / "evidence-2017-11-08_2017-11-14-fault-speed-mph.json").read_text())
+    rep = json.loads((tmp_path / "evidence-2017-11-08_2017-11-14-fault-speed-mph.json").read_text(encoding="utf-8"))
     assert rep["gaps"] == ["REQ-MON-02"]
     assert {"id": "REQ-MON-02"}.items() <= next(c for c in rep["diff"]["changed"]).items()

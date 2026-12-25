@@ -62,4 +62,4 @@ def test_results_writer_round_trip(tmp_path):
     res = load_results(w.write(tmp_path / "r.json"))
     assert (res.release, res.commit) == ("1.0", "abc")
     assert [(r.requirement, r.value, r.source) for r in res.results] == [("R-1", 4.5, "eval.py"), ("R-2", 0.0, None)]
-    assert json.loads((tmp_path / "r.json").read_text())["generated_at"].endswith("Z")
+    assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["generated_at"].endswith("Z")
