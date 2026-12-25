@@ -10,6 +10,6 @@
 
 - [ ] `uv run ruff check .` and `uv run ruff format --check .`
 - [ ] `uv run pytest -q`
-- [ ] Docs updated (`docs/design.md`, `docs/formats.md`, README diagram) if behaviour or a format changed
+- [ ] Docs updated (`docs/design.md` with its diagrams, `docs/formats.md`) if behaviour or a format changed
 - [ ] Clause pack changes cite the EUR-Lex source
 - [ ] No runtime dependency added, or a design-log entry explains it

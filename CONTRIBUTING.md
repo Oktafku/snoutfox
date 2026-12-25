@@ -10,8 +10,9 @@ allows, and larger changes are best discussed in an issue first.
 - **Clause packs cite the primary source.** Every clause in `src/snoutfox/packs/` quotes or points to the Official Journal text on
   EUR-Lex. Mappings are informative, not legal advice; don't word anything as "compliant" or "certified".
 - **Public data only.** No client, employer or personal data in code, examples, issues or commit messages.
-- **Docs move with the code.** When behaviour or a format changes, update `docs/design.md`, `docs/formats.md` and
-  the README flow diagram in the same pull request. `tests/test_docs.py` catches missing modules and commands.
+- **Docs move with the code.** When behaviour or a format changes, update `docs/design.md` (with its diagrams) and
+  `docs/formats.md` in the same pull request. `tests/test_docs.py` catches missing modules and commands, and runs the
+  README example.
 
 ## Set up
 

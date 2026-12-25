@@ -1,95 +1,112 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/snoutfox-symbol-tile.svg" width="120" alt="Snoutfox mark: a fox head drawn as the highlighted cell of a test-point grid">
+  <img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/snoutfox-symbol-tile.svg" width="88" alt="Snoutfox mark: a fox head drawn as the highlighted cell of a test-point grid">
 </p>
 
 <h1 align="center">Snoutfox</h1>
 
-<p align="center"><b>Open-source requirements traceability and test evidence.</b></p>
+<h3 align="center">Find the requirements your tests don't cover.</h3>
 
 <p align="center">
-  <sub>powered by</sub><br>
-  <a href="https://www.bugzapper-testing.com/"><img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/bugzapper-lockup-tile.svg" height="40" alt="Bug Zapper"></a>
+  Open-source requirements traceability: links requirements to JUnit test results,
+  ranks the gaps by risk and writes a dated test evidence report.
 </p>
 
-**Proof of concept. Not for production use. The clause packs are drafts: informative, not legal advice.**
+<p align="center">
+  <a href="https://pypi.org/project/snoutfox/"><img src="https://img.shields.io/pypi/v/snoutfox?style=flat-square&labelColor=0E1A2B&color=5B4BFF" alt="Latest version on PyPI"></a>
+  <a href="https://github.com/Oktafku/snoutfox/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Oktafku/snoutfox/ci.yml?branch=main&style=flat-square&labelColor=0E1A2B&label=CI" alt="CI status on main"></a>
+  <a href="https://github.com/Oktafku/snoutfox/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-5B4BFF?style=flat-square&labelColor=0E1A2B" alt="Licence: Apache-2.0"></a>
+</p>
 
-Snoutfox links a component's written requirements to its test results (JUnit XML from any runner) and writes a dated,
-requirement-traced evidence report for each release. Each
-requirement can carry a metric, a threshold and the reason for that threshold, plus a risk score. The tool shows what
-passed, what failed and what has no evidence yet, ranked by risk, and which regulation or standard clause each item
-supports. Overview and a full sample report:
-[bugzapper-testing.com/snoutfox](https://www.bugzapper-testing.com/snoutfox/).
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#in-ci-github-actions">GitHub Action</a> ·
+  <a href="https://www.bugzapper-testing.com/snoutfox/tuftlynx-report.html">Sample report</a> ·
+  <a href="#docs">Docs</a>
+</p>
 
-It is domain-neutral. The main demo is [Tuftlynx](https://github.com/Oktafku/tuftlynx), a proof-of-concept workshop
-environment monitor written in Rust, with simulated sensors. It runs Snoutfox through the GitHub Action on every push to
-main and every pull request, and keeps the HTML report as a build artifact. This repo also has a smaller example on public vehicle telemetry
-([`examples/telemetry/`](https://github.com/Oktafku/snoutfox/blob/main/examples/telemetry/README.md)).
+<p align="center"><b>Proof of concept. Not for production use.</b><br>The clause packs are drafts: informative, not legal advice.</p>
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["Your requirements<br/>(CSV, or an export from<br/>DOORS, codebeamer, Jira...)"] --> E
-    B["Your test run<br/>(JUnit XML from pytest<br/>or any runner)"] --> E
-    C["Measured values<br/>(accuracy, drift, latency...<br/>as results JSON)"] --> E
-    D["Clause pack<br/>(AI Act, CRA: bundled,<br/>or your own TOML)"] --> E
-    E{{"snoutfox check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
-    E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
-    E --> H["Exit code for CI:<br/>0 clean, 1 gaps (or changed<br/>requirements, if you ask), 2 bad input"]
-    E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last report"]
-    E --> C2["Pull request comment:<br/>what got worse, better, new,<br/>or has a changed criterion"]
-    P["Last release's report, or the<br/>base branch's on a pull request"] -.-> E
-```
+<p align="center">
+  <picture>
+    <source media="(max-width: 640px)" srcset="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/how-it-works-phone.svg">
+    <img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/how-it-works.svg" width="100%" alt="Example: 4 of 4 tests pass, but only 3 of 5 requirements do. Tests link to REQ-1, REQ-2 and REQ-4, which pass. REQ-5 fails because 240 ms is over its 200 ms limit. No test links to REQ-3, so Snoutfox marks it untested, with the highest risk.">
+  </picture>
+</p>
 
-1. **Requirements** say what must hold. A *measured* requirement has a metric, a threshold and the reason for it
-   (e.g. "p99 latency <= 100 ms, because the control loop runs at 100 ms"). A *test-verified* requirement has none
-   and passes when its linked tests pass. The report flags those as having no acceptance criterion.
-2. **Tests** link to requirements with `@pytest.mark.req("REQ-1")`, or by putting the ID in the test name for other
-   runners (case and `-`/`_` ignored, so a Rust test module `req_1` works).
-3. **Measured values** come from your own evaluation code. Helpers in `snoutfox.checks` cover the usual ML
-   ones (metric per data slice and the worst slice, robustness under a declared perturbation, PSI drift), and
-   `ResultsWriter` writes the results file. The engine only judges the numbers.
-4. **`snoutfox check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
-5. **The report** (`--report-dir`) is the evidence record for the release, written as JSON, Markdown and a
-   self-contained HTML page (light and dark with a switch, prints to PDF): every requirement with its criterion,
-   reason, value and tests, clause coverage, and the SHA-256 of each input file. Pass last release's report JSON
-   with `--previous` to list what changed, including requirements that were reworded, removed or given a looser threshold.
+1. **Write the requirements in a CSV.** Each has an ID, a sentence and three risk scores. If you measure a value, add its
+   threshold and the reason for it.
+2. **Link the tests.** Use `@pytest.mark.req("REQ-1")`, or put the ID in the test name in any other runner that writes JUnit XML.
+3. **Run `snoutfox check`.** Every requirement gets a verdict, gaps are ranked by risk, and an open gap fails the build.
 
 ## Install
 
 ```bash
 pip install snoutfox          # Python 3.11+, no runtime dependencies
-snoutfox check --requirements requirements.csv --junit junit.xml --pack cra --report-dir reports
 ```
 
-The AI Act and CRA clause packs ship inside the package: pass `--pack ai-act`, `--pack cra` or a path to your own
-TOML file. Both packs are drafts and informative only. `snoutfox clauses cra` lists the clause IDs a
-requirement can name.
+To try it, save this as `requirements.csv`:
 
-Optional: [`suggest/`](https://github.com/Oktafku/snoutfox/tree/main/suggest) is a separate add-on (installed from
-source, not on PyPI) that lists the CRA Annex I points no requirement names yet, with the requirements, tests and notes of
-the closest wording, for a person to answer. It compares wording with a small text model, so matches can be wrong or
-missing. `snoutfox check` and its report do not use a model.
-
-## With an AI coding agent
-
-[`skills/snoutfox/`](https://github.com/Oktafku/snoutfox/tree/main/skills/snoutfox) is a skill in the open
-[Agent Skills](https://github.com/agentskills/agentskills) format. It tells an agent how to link tests to requirements, read
-the gaps and stop when a requirement looks wrong, instead of editing it. Copy the folder to where your agent looks for
-skills, for example `.agents/skills/` or `.claude/skills/`. It needs version 0.2.0 or newer.
-
-If your agent doesn't read skills, put this in `AGENTS.md`:
-
-```markdown
-## Requirements and evidence
-- Requirements are in `requirements.csv`. Never edit, reword or delete one to make a check pass. If one looks wrong, stop and ask.
-- Link each test to the requirement it verifies: `@pytest.mark.req("REQ-1")`, or the ID in the test name.
-- Before you finish: `pytest --junitxml=junit.xml; snoutfox check --requirements requirements.csv --junit junit.xml`.
-  Exit 1 lists the open gaps and the failed tests. Report any you did not close.
+```csv
+id,statement,impact,likelihood,change
+REQ-1,Rejects a wrong password,3,2,1
+REQ-2,Locks the account after 5 wrong tries,3,3,2
 ```
 
-These are instructions, and an agent can misread or ignore them. To see whether a requirement was changed, use the pull
-request comment ([below](#when-the-requirements-change-too)).
+and this as `test_login.py`:
+
+```python
+import pytest
+
+
+@pytest.mark.req("REQ-1")
+def test_wrong_password():
+    assert "guess" != "s3cret"
+```
+
+Then run:
+
+```bash
+pip install pytest
+pytest --junitxml=junit.xml
+snoutfox check --requirements requirements.csv --junit junit.xml --report-dir reports
+```
+
+pytest passes. Snoutfox exits with 1, because nothing tests REQ-2:
+
+```text
+1 pass, 0 fail, 0 no result, 1 untested
+
+Gaps, highest risk first:
+  18  untested   REQ-2: no metric and no linked test
+```
+
+- **Requirements in DOORS, codebeamer, Polarion or Jira?** Export a CSV and
+  [map its columns](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#4-column-mapping-for-tool-exports-toml-optional---mapping).
+- **Working towards the Cyber Resilience Act or the AI Act?** With `--pack cra` or `--pack ai-act`, the report
+  lists the clauses your requirements name. Naming a clause does not mean it is met. Both packs are
+  [drafts](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#3-clause-pack-toml), informative only.
+  `snoutfox clauses cra` lists the clause IDs.
+- **Only checking the files?** `snoutfox validate` reads the inputs and judges nothing.
+
+## The report
+
+<p align="center">
+  <a href="https://www.bugzapper-testing.com/snoutfox/tuftlynx-report.html">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/report-dark.webp">
+    <img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/report-light.webp" width="100%" alt="Snoutfox HTML report: 1 open gap in 11 requirements, a status bar with 10 pass and 1 fail, what changed since the last release, and the failing requirement with its limit, measured value, reason and risk score of 18">
+  </picture></a>
+</p>
+
+One dated record per release, as HTML, Markdown and JSON. It holds every requirement with its limit, reason, value and tests,
+and the SHA-256 of each input file. Give it the last release's report with `--previous` and it also lists what changed.
+
+The picture shows [public vehicle telemetry](https://github.com/Oktafku/snoutfox/blob/main/examples/telemetry/README.md) with
+a simulated fault. "EU AI Act 3/3" means that requirements name all three clauses of a small example pack, not that they are
+met. The [full sample report](https://www.bugzapper-testing.com/snoutfox/tuftlynx-report.html) comes from
+[Tuftlynx](https://github.com/Oktafku/tuftlynx), a proof-of-concept workshop environment monitor in Rust, with simulated sensors.
 
 ## In CI (GitHub Actions)
 
@@ -120,130 +137,55 @@ jobs:
           # pack: cra                # optional: one pack per line
 ```
 
-The step writes the report to `snoutfox-report/`, adds the Markdown report to the job summary, uploads the folder as
-the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or invalid input (exit 2). Other inputs:
-`mapping`, `previous` (a report JSON to compare with), `pr-diff` (`"false"` turns off the pull request comparison), `fail-on-requirement-change`, `report-dir`, `artifact-name` (empty to skip the upload). Output:
-`exit-code`. Python 3.11+ must be on the runner (it is on `ubuntu-latest`; else use `actions/setup-python` first).
+The step fails when there is a gap, adds the report to the job summary and uploads it as an artifact. On a pull request it
+keeps one comment up to date. [All inputs and details](https://github.com/Oktafku/snoutfox/blob/main/docs/github-action.md).
 
-### What a pull request shows
+### It also shows when a requirement changed
 
-On a pull request the step finds the last report from the base branch, compares the two and keeps one comment up to date.
-Example, from the telemetry demo with a simulated fault and a threshold loosened for illustration:
+A check can go green because the code got better or because someone loosened the requirement. The comment lists both:
 
-> ### Snoutfox: 1 open gap, 1 requirement changed or removed
->
-> 10 pass · 1 fail · 0 no result · 0 untested
->
-> Compared with the report for `2017-11-08_2017-11-14` (2026-12-23T22:30:00Z):
->
-> | Change | Requirement | Before | Now | Why |
-> |---|---|---|---|---|
-> | Worse | REQ-MON-02 | pass | fail | 0.3 is not <= 0.1 |
-> | Criterion changed | REQ-ML-02 | maf_mae_current <= 6.25 | maf_mae_current <= 9 | 1.25 x declared MAE (5.0); post-release monitoring of the declared accuracy |
+| Change | Requirement | Before | Now |
+|---|---|---|---|
+| Worse | REQ-MON-02 | pass | fail |
+| Criterion changed | REQ-ML-02 | maf_mae_current <= 6.25 | maf_mae_current <= 9 |
 
-Both sides are judged on real test results, because the base branch's report comes from its own push run. That run has
-to use the same workflow file and artifact name. Until there is one, or after its artifact expires (90 days by default),
-the comment says there is nothing to compare with. Pull requests from forks get a read-only token, so they get the
-comparison in the job summary and no comment. Outside GitHub, `snoutfox check --previous old.json --pr-comment comment.md`
-writes the same text to a file.
+<sub>Shortened from the telemetry example, with a simulated fault and a threshold loosened for illustration.</sub>
 
-### When the requirements change too
+You can make such a change [fail the check until someone accepts it](https://github.com/Oktafku/snoutfox/blob/main/docs/github-action.md#when-the-requirements-change-too).
+Snoutfox can't see that a test was emptied, so test changes still need a review.
 
-A check can go green because the code got better or because the requirement got easier. That matters more when an AI
-coding agent works on both. So Snoutfox reports every existing requirement that was removed or whose statement, criterion,
-reason, risk score or clauses changed, and counts them in the comment's headline. New requirements are listed but not
-counted.
+## With an AI coding agent
 
-To make the check fail on such a pull request until someone adds a label, add one input and pick a label name:
+Copy [`skills/snoutfox/`](https://github.com/Oktafku/snoutfox/tree/main/skills/snoutfox) to where your agent looks for
+skills, for example `.claude/skills/` or `.agents/skills/`. It tells the agent how to link tests, read the gaps and stop when a
+requirement looks wrong, instead of editing it. These are instructions, and an agent can misread or ignore them.
+[Setup, and a text for `AGENTS.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/ai-agents.md).
 
-```yaml
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
-# ...
-      - uses: Oktafku/snoutfox@v0.2.1
-        with:
-          # ...
-          fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}
-```
+## Limits
 
-It also fails when there is no earlier report to compare with, so run it on `main` once first. From the command line,
-the same switch is `snoutfox check --previous old.json --fail-on-requirement-change`.
-
-What this doesn't cover:
-
-- **Who accepts.** Anyone who can label, including an agent with write access, can accept, and the label stays on for
-  later commits. To require a named person, list the requirements file, the pack files and the workflow in
-  [`CODEOWNERS`](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
-  and turn on "Require review from Code Owners" for `main`. Whether a failed check blocks a merge is also a repository setting.
-- **Test code.** Snoutfox reads test results. It can't see that a test was emptied, so test changes still need a review.
-
-## Try it from a clone
-
-```bash
-uv sync                 # or: pip install -e . (then install pytest yourself)
-uv run pytest -q
-
-# Check the input files only
-uv run snoutfox validate --requirements examples/telemetry/requirements.csv \
-  --results examples/telemetry/results.json --pack example-ai-act
-
-# Judge a requirements-tool export with a column mapping
-uv run snoutfox check --requirements examples/rm-export/requirements-export.csv \
-  --mapping examples/rm-export/mapping.toml --results examples/rm-export/results.json \
-  --junit examples/rm-export/junit.xml --pack example-ai-act \
-  --report-dir reports
-```
-
-Real data: a clean week of public vehicle telemetry passes, then a simulated unit change fails one
-requirement and the report shows what changed. Walkthrough: [examples/telemetry/README.md](https://github.com/Oktafku/snoutfox/blob/main/examples/telemetry/README.md).
-
-A worked ML example, from evaluation code to a failing drift requirement:
-
-```bash
-uv run python examples/ml-component/evaluate.py
-uv run snoutfox check --requirements examples/ml-component/requirements.csv \
-  --results examples/ml-component/results.json --pack example-ai-act
-# 3 pass, 1 fail ... EST-04: 1.58461 is not <= 0.2  (field inputs drifted)
-```
-
-Output of the second command (exit code 1, because there are gaps):
-
-```text
-wrote reports/evidence-example-1.0.0.json
-wrote reports/evidence-example-1.0.0.md
-1 pass, 1 fail, 0 no result, 1 untested
-
-Gaps, highest risk first:
-   3  fail       SRS-102: 1 of 2 linked test(s) failed
-   1  untested   SRS-103: no metric and no linked test
-```
-
-## Status
-
-| Milestone | What | State |
-|---|---|---|
-| 1 | File formats v0, loaders, `snoutfox validate`, CI | done |
-| 2 | `snoutfox check`: judge results, rank gaps by risk, JUnit XML, column mapping for tool exports | done |
-| 3 | Report (Markdown + JSON) with provenance, diff between releases | done |
-| 4 | Check helpers: metric per data slice, robustness, drift; results writer | done |
-| 5 | Clause packs: AI Act (Art. 9-15, 72, Annex IV), CRA (Annex I, VII), wording from the OJ | draft (OJ text; AI Act entries include the Regulation (EU) 2026/1744 changes, applied by hand) |
-| 6 | Demo, legal review, decision on open source | done: demo on real telemetry, Apache-2.0 |
-| 7 | v0.1.0: packs inside the package, HTML report, PyPI release with trusted publishing, GitHub Action | done |
-| 8 | v0.2.0: evidence and requirement changes shown on pull requests, a skill for AI coding agents | done |
+- It is a proof of concept, not for production use, and the file formats can still change.
+- A report is not a conformity assessment and not a certificate. A person has to read it and decide.
+- The clause packs are drafts. Clause mappings are informative, not legal advice.
 
 ## Docs
 
-- [`docs/user-information.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/user-information.md): safe use, what the Action puts on GitHub, updates, removal
-- [`docs/formats.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md): the input files
-- [`docs/design.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design.md): components and the rules the judge applies
-- [`docs/design-log.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/design-log.md): decisions and their sources
-- [`docs/releasing.md`](https://github.com/Oktafku/snoutfox/blob/main/docs/releasing.md): how a version reaches PyPI and the Action
+| Page | What is in it |
+|---|---|
+| [User information](https://github.com/Oktafku/snoutfox/blob/main/docs/user-information.md) | Safe use, what the Action puts on GitHub, updates, removal |
+| [Examples](https://github.com/Oktafku/snoutfox/blob/main/examples/README.md) | Real telemetry with a simulated fault, an ML component, a requirements-tool export |
+| [File formats](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md) | Requirements, results, clause packs, column mapping, report |
+| [GitHub Action](https://github.com/Oktafku/snoutfox/blob/main/docs/github-action.md) | All inputs, the pull request comment, requirement changes |
+| [Design](https://github.com/Oktafku/snoutfox/blob/main/docs/design.md) | Data flow, components and the rules behind each verdict |
+| [Find open CRA points](https://github.com/Oktafku/snoutfox/tree/main/suggest) | An experimental add-on that lists the Annex I points no requirement names yet |
 
-Clause mappings are informative, not legal advice. A report is not a conformity assessment and not a certificate.
+Tried it on your own project? [Tell us what was missing](https://github.com/Oktafku/snoutfox/issues/new). Issues are public. If
+you would rather not post there, write to info@bugzapper-testing.com. Please leave confidential requirements out of both. To help with the code, see
+[`CONTRIBUTING.md`](https://github.com/Oktafku/snoutfox/blob/main/CONTRIBUTING.md). For a security problem, see
+[`SECURITY.md`](https://github.com/Oktafku/snoutfox/blob/main/SECURITY.md).
 
-DOORS, codebeamer, Polarion, PTC Integrity and Jira are trademarks of their owners; this project is not
-affiliated with them.
+<p align="center">
+  <sub>powered by</sub><br>
+  <a href="https://www.bugzapper-testing.com/"><img src="https://raw.githubusercontent.com/Oktafku/snoutfox/main/docs/assets/bugzapper-lockup-tile.svg" height="40" alt="Bug Zapper"></a>
+</p>
 
-Maintained by Bug Zapper. Apache-2.0 licence (`LICENSE`, `NOTICE`). How to contribute: [`CONTRIBUTING.md`](https://github.com/Oktafku/snoutfox/blob/main/CONTRIBUTING.md).
-Security issues: [`SECURITY.md`](https://github.com/Oktafku/snoutfox/blob/main/SECURITY.md).
+<p align="center"><sub>Apache-2.0. DOORS, codebeamer, Polarion, Jira and other product names used in this project are trademarks of their owners; this project is not affiliated with them.</sub></p>
