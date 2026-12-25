@@ -1,4 +1,4 @@
-"""Readers and validators for the three input formats (v0). Spec: docs/formats.md."""
+"""Readers and validators for the input files (v0). Spec: docs/formats.md."""
 
 from __future__ import annotations
 
@@ -141,6 +141,22 @@ def load_mapping(path: str | Path) -> dict:
     }
 
 
+def load_links(path: str | Path) -> dict[str, list[str]]:
+    """Requirement ID -> names of the tests that verify it. Spec: docs/formats.md section 5."""
+    path = Path(path)
+    links = load_toml(path).get("links")
+    if not isinstance(links, dict):
+        raise FormatError(path, ["the [links] table is missing"])
+    problems = [
+        f"{i}: must be a list of test names (an ID with a dot needs quotes)"
+        for i, names in links.items()
+        if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names)
+    ]
+    if problems:
+        raise FormatError(path, problems)
+    return links
+
+
 def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Requirement]:
     path = Path(path)
     mapping = mapping or {"columns": {}, "defaults": {}, "clause_separator": ";"}
@@ -148,7 +164,10 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
     problems: list[str] = []
     try:
         with path.open(newline="", encoding="utf-8-sig") as f:
-            reader = csv.DictReader(f)
+            first = f.readline()
+            f.seek(0)
+            # Excel writes ";" where the comma is the decimal sign
+            reader = csv.DictReader(f, delimiter=";" if first.count(";") > first.count(",") else ",")
             header = reader.fieldnames or []
             required = [c for c in REQUIREMENT_COLUMNS if c not in mapping["defaults"] and c not in OPTIONAL_COLUMNS]
             missing = [source[c] for c in required if source[c] not in header]
@@ -185,7 +204,7 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
                 if not math.isfinite(threshold):
                     raise ValueError
             except ValueError:
-                problems.append(f"{where}: threshold is not a number")
+                problems.append(f"{where}: threshold is not a number: {r['threshold']!r} (use a decimal point)")
             if not r["rationale"]:
                 problems.append(f"{where}: rationale is empty (every threshold needs a reason)")
         scores = [_score(r[k], k, where, problems) for k in ("impact", "likelihood", "change")]

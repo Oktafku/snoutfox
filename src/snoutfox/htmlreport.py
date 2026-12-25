@@ -58,7 +58,9 @@ h2+.lbl{{display:block;margin-bottom:18px}}
 .gap p.mono{{font-size:13px;color:var(--ink)}}
 .s-fail{{color:var(--fail);font-weight:600}}.s-noresult{{color:var(--nr);font-weight:600}}
 .s-untested{{color:var(--ut);font-weight:600}}
-.table{{overflow-x:auto}}
+.table{{overflow-x:auto}}.table:focus-visible{{outline:2px solid var(--acc);outline-offset:4px}}
+.tests{{margin-top:6px;font-size:12px;color:var(--mut)}}.tests summary{{cursor:pointer}}
+.tests ul{{margin:4px 0 0;padding-left:18px;overflow-wrap:anywhere}}
 table{{width:100%;border-collapse:collapse;font-size:13.5px}}
 th{{text-align:left;font:500 11px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.04em;color:var(--mut);
   text-transform:uppercase;padding:8px 10px 8px 0;border-bottom:1.5px solid var(--ink)}}
@@ -84,7 +86,8 @@ footer{{grid-column:1/-1;margin-top:56px;padding-top:16px;border-top:1.5px solid
 @media print{{:root,:root:not(:has(#theme-light:checked)),:root:has(#theme-dark:checked){{{LIGHT}}}
   .page{{padding:0;max-width:none}}.theme{{display:none}}h2{{break-after:avoid}}tr,.gap{{break-inside:avoid}}
   .sbar,.legend i,.cells i{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-  thead{{display:table-header-group}}.table{{overflow:visible}}}}
+  thead{{display:table-header-group}}.table{{overflow:visible}}
+  details::details-content{{content-visibility:visible;height:auto}}}}
 """
 
 THEME_SWITCH = (
@@ -128,9 +131,25 @@ def _bar(reqs: list[dict]) -> str:
     return f'<div class="sbar">{slices}</div>'
 
 
-def _table(head: list[str], rows: list[str], numeric: frozenset[int] = frozenset()) -> str:
+def _tests(tests: list[dict]) -> str:
+    """The linked tests by name, folded: a requirement can have hundreds."""
+    if not tests:
+        return ""
+    items = "".join(
+        f"<li>{_e(t['name'])} ({_e(t['outcome'])}{', ' + _e(t['note']) if t['note'] else ''})</li>" for t in tests
+    )
+    summary = f"{len(tests)} linked test{'s' if len(tests) > 1 else ''}"
+    summary += " (skips inside)" if any(t["note"] for t in tests) else ""
+    return f'<details class="tests mono"><summary>{summary}</summary><ul>{items}</ul></details>'
+
+
+def _table(name: str, head: list[str], rows: list[str], numeric: frozenset[int] = frozenset()) -> str:
+    """A wide table scrolls sideways on a small screen; tabindex lets the keyboard do it too."""
     th = "".join(f"<th{' class=num' if i in numeric else ''}>{h}</th>" for i, h in enumerate(head))
-    return f'<div class="table"><table><thead><tr>{th}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+    return (
+        f'<div class="table" role="region" aria-label="{name}" tabindex="0"><table>'
+        f"<thead><tr>{th}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+    )
 
 
 def _short(pack_title: str) -> str:
@@ -240,6 +259,7 @@ def render_html(r: dict) -> str:
     rows = [
         f'<tr id="req-{_e(q["id"])}"><td class="mono id">{_e(q["id"])}</td><td>{_e(q["statement"])}'
         + (f"<small>{_e(q['rationale'])}</small>" if q["rationale"] else "")
+        + _tests(q["tests"])
         + f'</td><td class="mono">{_crit(q)}</td><td class="num mono">{_e(q["value"])}</td>'
         f'<td class="num">{q["tests_passed"]}/{q["tests_failed"]}</td><td class="num">{_e(q["risk"])}</td>'
         f'<td class="s-{_cls(q["status"])}">{_e(q["status"])}</td></tr>'
@@ -270,11 +290,11 @@ def render_html(r: dict) -> str:
                 '<span class="lbl">Risk = impact × likelihood × change, 1 to 27</span>',
                 _gaps(r),
                 f'<h2>All requirements</h2><span class="lbl">{len(reqs)} rows</span>',
-                _table(head, rows, frozenset({3, 4, 5})),
+                _table("All requirements", head, rows, frozenset({3, 4, 5})),
                 _components(reqs),
                 _clauses(r["clauses"]),
                 '<h2>Provenance</h2><span class="lbl">SHA-256 of every input</span>',
-                _table(["Input", "File", "SHA-256"], prov),
+                _table("Provenance", ["Input", "File", "SHA-256"], prov),
                 "</div>",
                 "<footer><span>Rendered from the report JSON, which is the evidence record. "
                 "Clause mappings are informative, not legal advice.</span>"

@@ -4,6 +4,8 @@
 # Wording: copied from Regulation (EU) 2024/2847 as published in OJ L, 20.11.2024 (EN). Page headers
 # removed; text otherwise verbatim. Part II entries repeat the introductory words
 # "Manufacturers of products with digital elements shall:" so each entry reads on its own.
+# Titles are short labels written for this pack, not wording of the Regulation, which gives these points no titles.
+# They can leave out parts of a point: the text counts.
 # This pack does not cover harmonised standards or common specifications.
 schema = "evidence-pack/0"
 id = "cra"
@@ -14,185 +16,185 @@ source = "https://eur-lex.europa.eu/eli/reg/2024/2847/oj"
 [[clauses]]
 id = "annex1.p1.1"
 ref = "Annex I, Part I, point (1)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Appropriate level of cybersecurity based on the risks"
 text = "(1) Products with digital elements shall be designed, developed and produced in such a way that they ensure an appropriate level of cybersecurity based on the risks."
 
 [[clauses]]
 id = "annex1.p1.2"
 ref = "Annex I, Part I, point (2), introductory wording"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Requirements that apply on the basis of the risk assessment"
 text = "(2) On the basis of the cybersecurity risk assessment referred to in Article 13(2) and where applicable, products with digital elements shall:"
 
 [[clauses]]
 id = "annex1.p1.2a"
 ref = "Annex I, Part I, point (2)(a)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Known exploitable vulnerabilities when made available"
 text = "(a) be made available on the market without known exploitable vulnerabilities;"
 
 [[clauses]]
 id = "annex1.p1.2b"
 ref = "Annex I, Part I, point (2)(b)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Secure by default configuration and reset"
 text = "(b) be made available on the market with a secure by default configuration, unless otherwise agreed between manufacturer and business user in relation to a tailor-made product with digital elements, including the possibility to reset the product to its original state;"
 
 [[clauses]]
 id = "annex1.p1.2c"
 ref = "Annex I, Part I, point (2)(c)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Security updates"
 text = "(c) ensure that vulnerabilities can be addressed through security updates, including, where applicable, through automatic security updates that are installed within an appropriate timeframe enabled as a default setting, with a clear and easy-to-use opt-out mechanism, through the notification of available updates to users, and the option to temporarily postpone them;"
 
 [[clauses]]
 id = "annex1.p1.2d"
 ref = "Annex I, Part I, point (2)(d)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Protection from unauthorised access"
 text = "(d) ensure protection from unauthorised access by appropriate control mechanisms, including but not limited to authentication, identity or access management systems, and report on possible unauthorised access;"
 
 [[clauses]]
 id = "annex1.p1.2e"
 ref = "Annex I, Part I, point (2)(e)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Confidentiality of data"
 text = "(e) protect the confidentiality of stored, transmitted or otherwise processed data, personal or other, such as by encrypting relevant data at rest or in transit by state of the art mechanisms, and by using other technical means;"
 
 [[clauses]]
 id = "annex1.p1.2f"
 ref = "Annex I, Part I, point (2)(f)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Integrity of data, commands, programs and configuration"
 text = "(f) protect the integrity of stored, transmitted or otherwise processed data, personal or other, commands, programs and configuration against any manipulation or modification not authorised by the user, and report on corruptions;"
 
 [[clauses]]
 id = "annex1.p1.2g"
 ref = "Annex I, Part I, point (2)(g)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Data minimisation"
 text = "(g) process only data, personal or other, that are adequate, relevant and limited to what is necessary in relation to the intended purpose of the product with digital elements (data minimisation);"
 
 [[clauses]]
 id = "annex1.p1.2h"
 ref = "Annex I, Part I, point (2)(h)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Availability of essential and basic functions"
 text = "(h) protect the availability of essential and basic functions, also after an incident, including through resilience and mitigation measures against denial-of-service attacks;"
 
 [[clauses]]
 id = "annex1.p1.2i"
 ref = "Annex I, Part I, point (2)(i)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Impact on the services of other devices or networks"
 text = "(i) minimise the negative impact by the products themselves or connected devices on the availability of services provided by other devices or networks;"
 
 [[clauses]]
 id = "annex1.p1.2j"
 ref = "Annex I, Part I, point (2)(j)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Limited attack surfaces"
 text = "(j) be designed, developed and produced to limit attack surfaces, including external interfaces;"
 
 [[clauses]]
 id = "annex1.p1.2k"
 ref = "Annex I, Part I, point (2)(k)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Reduced impact of an incident"
 text = "(k) be designed, developed and produced to reduce the impact of an incident using appropriate exploitation mitigation mechanisms and techniques;"
 
 [[clauses]]
 id = "annex1.p1.2l"
 ref = "Annex I, Part I, point (2)(l)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Recording and monitoring of relevant internal activity"
 text = "(l) provide security related information by recording and monitoring relevant internal activity, including the access to or modification of data, services or functions, with an opt-out mechanism for the user;"
 
 [[clauses]]
 id = "annex1.p1.2m"
 ref = "Annex I, Part I, point (2)(m)"
-title = "Essential cybersecurity requirements: properties of products with digital elements"
+title = "Secure removal and transfer of data and settings"
 text = "(m) provide the possibility for users to securely and easily remove on a permanent basis all data and settings and, where such data can be transferred to other products or systems, ensure that this is done in a secure manner."
 
 [[clauses]]
 id = "annex1.p2.1"
 ref = "Annex I, Part II, point (1)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Identifying vulnerabilities and components, with an SBOM"
 text = "Manufacturers of products with digital elements shall: (1) identify and document vulnerabilities and components contained in products with digital elements, including by drawing up a software bill of materials in a commonly used and machine-readable format covering at the very least the top-level dependencies of the products;"
 
 [[clauses]]
 id = "annex1.p2.2"
 ref = "Annex I, Part II, point (2)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Remediation of vulnerabilities without delay, in relation to the risks"
 text = "Manufacturers of products with digital elements shall: (2) in relation to the risks posed to products with digital elements, address and remediate vulnerabilities without delay, including by providing security updates; where technically feasible, new security updates shall be provided separately from functionality updates;"
 
 [[clauses]]
 id = "annex1.p2.3"
 ref = "Annex I, Part II, point (3)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Regular security tests and reviews"
 text = "Manufacturers of products with digital elements shall: (3) apply effective and regular tests and reviews of the security of the product with digital elements;"
 
 [[clauses]]
 id = "annex1.p2.4"
 ref = "Annex I, Part II, point (4)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Information about fixed vulnerabilities"
 text = "Manufacturers of products with digital elements shall: (4) once a security update has been made available, share and publicly disclose information about fixed vulnerabilities, including a description of the vulnerabilities, information allowing users to identify the product with digital elements affected, the impacts of the vulnerabilities, their severity and clear and accessible information helping users to remediate the vulnerabilities; in duly justified cases, where manufacturers consider the security risks of publication to outweigh the security benefits, they may delay making public information regarding a fixed vulnerability until after users have been given the possibility to apply the relevant patch;"
 
 [[clauses]]
 id = "annex1.p2.5"
 ref = "Annex I, Part II, point (5)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Coordinated vulnerability disclosure policy"
 text = "Manufacturers of products with digital elements shall: (5) put in place and enforce a policy on coordinated vulnerability disclosure;"
 
 [[clauses]]
 id = "annex1.p2.6"
 ref = "Annex I, Part II, point (6)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Contact address and sharing of vulnerability information"
 text = "Manufacturers of products with digital elements shall: (6) take measures to facilitate the sharing of information about potential vulnerabilities in their product with digital elements as well as in third-party components contained in that product, including by providing a contact address for the reporting of the vulnerabilities discovered in the product with digital elements;"
 
 [[clauses]]
 id = "annex1.p2.7"
 ref = "Annex I, Part II, point (7)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Secure distribution of updates"
 text = "Manufacturers of products with digital elements shall: (7) provide for mechanisms to securely distribute updates for products with digital elements to ensure that vulnerabilities are fixed or mitigated in a timely manner and, where applicable for security updates, in an automatic manner;"
 
 [[clauses]]
 id = "annex1.p2.8"
 ref = "Annex I, Part II, point (8)"
-title = "Essential cybersecurity requirements: vulnerability handling"
+title = "Security updates without delay, with advisory messages"
 text = "Manufacturers of products with digital elements shall: (8) ensure that, where security updates are available to address identified security issues, they are disseminated without delay and, unless otherwise agreed between a manufacturer and a business user in relation to a tailor-made product with digital elements, free of charge, accompanied by advisory messages providing users with the relevant information, including on potential action to be taken."
 
 [[clauses]]
 id = "annex7.1"
 ref = "Annex VII, point 1"
-title = "Content of the technical documentation"
+title = "General description of the product"
 text = "1. a general description of the product with digital elements, including: (a) its intended purpose; (b) versions of software affecting compliance with essential cybersecurity requirements; (c) where the product with digital elements is a hardware product, photographs or illustrations showing external features, marking and internal layout; (d) user information and instructions as set out in Annex II;"
 
 [[clauses]]
 id = "annex7.2"
 ref = "Annex VII, point 2"
-title = "Content of the technical documentation"
+title = "Design, development, production and vulnerability handling"
 text = "2. a description of the design, development and production of the product with digital elements and vulnerability handling processes, including: (a) necessary information on the design and development of the product with digital elements, including, where applicable, drawings and schemes and a description of the system architecture explaining how software components build on or feed into each other and integrate into the overall processing; (b) necessary information and specifications of the vulnerability handling processes put in place by the manufacturer, including the software bill of materials, the coordinated vulnerability disclosure policy, evidence of the provision of a contact address for the reporting of the vulnerabilities and a description of the technical solutions chosen for the secure distribution of updates; (c) necessary information and specifications of the production and monitoring processes of the product with digital elements and the validation of those processes;"
 
 [[clauses]]
 id = "annex7.3"
 ref = "Annex VII, point 3"
-title = "Content of the technical documentation"
+title = "Cybersecurity risk assessment"
 text = "3. an assessment of the cybersecurity risks against which the product with digital elements is designed, developed, produced, delivered and maintained pursuant to Article 13, including how the essential cybersecurity requirements set out in Part I of Annex I are applicable;"
 
 [[clauses]]
 id = "annex7.4"
 ref = "Annex VII, point 4"
-title = "Content of the technical documentation"
+title = "How the support period was determined"
 text = "4. relevant information that was taken into account to determine the support period pursuant to Article 13(8) of the product with digital elements;"
 
 [[clauses]]
 id = "annex7.5"
 ref = "Annex VII, point 5"
-title = "Content of the technical documentation"
+title = "Standards and schemes applied, or the solutions adopted instead"
 text = "5. a list of the harmonised standards applied in full or in part the references of which have been published in the Official Journal of the European Union, common specifications as set out in Article 27 of this Regulation or European cybersecurity certification schemes adopted pursuant to Regulation (EU) 2019/881 pursuant to Article 27(8) of this Regulation, and, where those harmonised standards, common specifications or European cybersecurity certification schemes have not been applied, descriptions of the solutions adopted to meet the essential cybersecurity requirements set out in Parts I and II of Annex I, including a list of other relevant technical specifications applied. In the event of partly applied harmonised standards, common specifications or European cybersecurity certification schemes, the technical documentation shall specify the parts which have been applied;"
 
 [[clauses]]
 id = "annex7.6"
 ref = "Annex VII, point 6"
-title = "Content of the technical documentation"
+title = "Test reports"
 text = "6. reports of the tests carried out to verify the conformity of the product with digital elements and of the vulnerability handling processes with the applicable essential cybersecurity requirements as set out in Parts I and II of Annex I;"
 
 [[clauses]]
 id = "annex7.7"
 ref = "Annex VII, point 7"
-title = "Content of the technical documentation"
+title = "Copy of the EU declaration of conformity"
 text = "7. a copy of the EU declaration of conformity;"
 
 [[clauses]]
 id = "annex7.8"
 ref = "Annex VII, point 8"
-title = "Content of the technical documentation"
+title = "Software bill of materials, on an authority's reasoned request"
 text = "8. where applicable, the software bill of materials, further to a reasoned request from a market surveillance authority provided that it is necessary in order for that authority to be able to check compliance with the essential cybersecurity requirements set out in Annex I."

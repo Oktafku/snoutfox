@@ -17,11 +17,23 @@ inputs:
     required: false
     default: ""
   junit:
-    description: JUnit XML files, one per line.
+    description: JUnit XML files, folders or patterns (reports/*.xml), one per line.
+    required: false
+    default: ""
+  links:
+    description: Links file (TOML) that lists the tests of each requirement, for tests that don't name it themselves.
     required: false
     default: ""
   pack:
     description: Clause packs, one per line. A TOML file or a bundled pack (ai-act, cra, example-ai-act).
+    required: false
+    default: ""
+  release:
+    description: Release name in the report. Empty means the one in `results`, else the tag that was pushed.
+    required: false
+    default: ""
+  commit:
+    description: Commit in the report. Empty means the one in `results`, or without `results` the commit of this run.
     required: false
     default: ""
   previous:
@@ -98,7 +110,10 @@ runs:
         IN_MAPPING: ${{ inputs.mapping }}
         IN_RESULTS: ${{ inputs.results }}
         IN_JUNIT: ${{ inputs.junit }}
+        IN_LINKS: ${{ inputs.links }}
         IN_PACK: ${{ inputs.pack }}
+        IN_RELEASE: ${{ inputs.release }}
+        IN_COMMIT: ${{ inputs.commit }}
         IN_PREVIOUS: ${{ inputs.previous || steps.base.outputs.report }}
         COMMENT: ${{ github.event_name == 'pull_request' && inputs.pr-diff == 'true' }}
         STRICT: ${{ github.event_name == 'pull_request' && inputs.fail-on-requirement-change == 'true' }}
@@ -107,6 +122,13 @@ runs:
         args=(check --requirements "$IN_REQUIREMENTS" --report-dir "$IN_REPORT_DIR")
         if [ -n "$IN_MAPPING" ]; then args+=(--mapping "$IN_MAPPING"); fi
         if [ -n "$IN_RESULTS" ]; then args+=(--results "$IN_RESULTS"); fi
+        if [ -n "$IN_LINKS" ]; then args+=(--links "$IN_LINKS"); fi
+        if [ -z "$IN_RESULTS" ]; then  # a results file says both itself
+          if [ "$GITHUB_REF_TYPE" = tag ]; then IN_RELEASE="${IN_RELEASE:-$GITHUB_REF_NAME}"; fi
+          IN_COMMIT="${IN_COMMIT:-$GITHUB_SHA}"
+        fi
+        if [ -n "$IN_RELEASE" ]; then args+=(--release "$IN_RELEASE"); fi
+        if [ -n "$IN_COMMIT" ]; then args+=(--commit "$IN_COMMIT"); fi
         if [ -n "$IN_PREVIOUS" ]; then args+=(--previous "$IN_PREVIOUS"); fi
         if [ "$STRICT" = true ] && [ -n "$IN_PREVIOUS" ]; then args+=(--fail-on-requirement-change); fi
         rm -f "$RUNNER_TEMP/snoutfox-comment.md"

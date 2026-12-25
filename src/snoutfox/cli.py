@@ -10,14 +10,15 @@ from pathlib import Path
 from .formats import (
     FormatError,
     cross_check,
+    load_links,
     load_mapping,
     load_pack,
     load_requirements,
     load_results,
     resolve_pack,
 )
-from .judge import GAPS, judge, ranked_gaps
-from .junit import load_junit
+from .judge import GAPS, UNTESTED, judge, ranked_gaps
+from .junit import apply_links, find_junit, load_junit
 from .report import build_report, load_previous, render_comment, requirement_changes, write_report
 
 
@@ -31,12 +32,17 @@ def _load(args: argparse.Namespace):
     """Load and cross-check all inputs.
 
     Returns (reqs, results, packs, tests, pack files), or None after printing problems."""
+    if args.links and not args.junit:
+        _say("invalid: --links needs --junit", file=sys.stderr)
+        return None
     try:
         mapping = load_mapping(args.mapping) if args.mapping else None
         reqs = load_requirements(args.requirements, mapping)
         results = load_results(args.results) if args.results else None
         pack_files = [resolve_pack(p) for p in args.pack]
         packs = [load_pack(path) for path, _ in pack_files]
+        links = load_links(args.links) if args.links else {}
+        args.junit = find_junit(args.junit)
         tests = [t for j in args.junit for t in load_junit(j, {r.id for r in reqs})]
     except FormatError as e:
         _say(f"invalid: {e.path}", file=sys.stderr)
@@ -44,10 +50,13 @@ def _load(args: argparse.Namespace):
             _say(f"  - {p}", file=sys.stderr)
         return None
     problems = cross_check(reqs, results, packs)
-    known = {r.id for r in reqs}
-    problems += sorted(
-        {f"test {t.name} names unknown requirement {i}" for t in tests for i in t.requirements if i not in known}
-    )
+    tests, unmatched = apply_links(tests, links)
+    problems += unmatched
+    unknown: dict[str, list[str]] = {}  # requirement ID -> tests that name it
+    for t in tests:
+        for i in {*t.requirements} - {r.id for r in reqs}:
+            unknown.setdefault(i, []).append(t.name)
+    problems += [f"{len(n)} test(s) name unknown requirement {i}, first: {n[0]}" for i, n in sorted(unknown.items())]
     if problems:
         _say("invalid: files do not agree", file=sys.stderr)
         for p in problems:
@@ -80,6 +89,11 @@ def _check(args: argparse.Namespace) -> int:
     if args.fail_on_requirement_change and not args.previous:
         _say("invalid: --fail-on-requirement-change needs --previous", file=sys.stderr)
         return 2
+    for name in ("release", "commit"):
+        given, stated = getattr(args, name), getattr(results, name, None)
+        if given and stated and given != stated:
+            _say(f"invalid: --{name} says {given}, the results file says {stated}", file=sys.stderr)
+            return 2
     verdicts = judge(reqs, results, tests)
     touched: dict[str, list[str]] = {}
     if args.report_dir:
@@ -91,10 +105,11 @@ def _check(args: argparse.Namespace) -> int:
         files = [("requirements", args.requirements)]
         files += [("mapping", args.mapping)] if args.mapping else []
         files += [("results", args.results)] if args.results else []
+        files += [("links", args.links)] if args.links else []
         files += [("junit", j) for j in args.junit]
-        inputs = [(role, f, Path(f)) for role, f in files]
+        inputs = [(role, str(f), Path(f)) for role, f in files]
         inputs += [("pack", f"bundled:{path.stem}" if bundled else str(path), path) for path, bundled in pack_files]
-        report = build_report(verdicts, results, packs, inputs, previous)
+        report = build_report(verdicts, results, packs, inputs, previous, args.release, args.commit)
         touched = requirement_changes(report["diff"]) if report["diff"] else {}
         for path in write_report(report, args.report_dir):
             _say(f"wrote {path}")
@@ -110,6 +125,18 @@ def _check(args: argparse.Namespace) -> int:
             _say(f"  {v.requirement.risk:>2}  {v.status:<9}  {v.requirement.id}: {v.reason}")
             for name in v.failed_tests:
                 _say(f"      failed test: {name}")
+    partly = [(v.requirement.id, t) for v in verdicts for t in v.tests if t.note and t.outcome == "passed"]
+    if partly:
+        print()
+        _say("Passed, with checks skipped inside the test program, for a person to look at:")
+        for i, test in partly:
+            _say(f"  {i}: {test.name}: {test.note}")
+    if tests and counts[UNTESTED] and not any(t.requirements for t in tests):
+        print()
+        _say(f"None of the {len(tests)} tests read is linked to a requirement. The first one is {tests[0].name!r}.")
+        _say("Put the requirement ID in the test's name, use @pytest.mark.req (needs snoutfox where the tests run),")
+        _say("or list the test names in a links file (--links). An ID that is only a number or a plain word needs")
+        _say("one of the last two.")
     if touched:
         print()
         _say("Requirements changed or removed since the previous report, for a person to check:")
@@ -143,7 +170,14 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--requirements", required=True)
         p.add_argument("--mapping", help="column mapping (TOML) for a tool export")
         p.add_argument("--results", help="metric results (JSON)")
-        p.add_argument("--junit", action="append", default=[], help="JUnit XML; repeatable")
+        p.add_argument(
+            "--junit",
+            action="extend",
+            nargs="+",
+            default=[],
+            help="JUnit XML: files, folders or patterns such as 'reports/*.xml'; repeatable",
+        )
+        p.add_argument("--links", help="links file (TOML): requirement IDs and the names of their tests")
         p.add_argument(
             "--pack",
             action="append",
@@ -152,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         if name == "check":
             p.add_argument("--report-dir", help="write evidence-<release>.json, .md and .html here")
+            p.add_argument("--release", help="release name for the report, if there is no results file")
+            p.add_argument("--commit", help="commit for the report, if the results file has none")
             p.add_argument("--previous", help="earlier report JSON to diff against (needs --report-dir)")
             p.add_argument("--pr-comment", help="write what changed since --previous here, as short Markdown")
             p.add_argument(

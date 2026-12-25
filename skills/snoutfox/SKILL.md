@@ -33,7 +33,9 @@ request comparison is set up, Snoutfox reports requirement edits there.
    snoutfox check --requirements requirements.csv --junit junit.xml --report-dir snoutfox-report
    ```
 
-5. Fix the code for each gap you were asked to close, then run both commands again. Old JUnit files give old answers.
+5. Fix the code for each gap you were asked to close, then run both commands again. Old JUnit files give old answers. If a
+   fix changes what others rely on, such as a message or file format, an interface, stored data or a dependency, stop first:
+   say what you would change and let the person decide.
 6. Report what is still open. Don't call the work compliant or certified: the report is evidence, not an assessment.
 
 Exit codes: `0` no gaps, `1` at least one gap (or a changed requirement, with `--fail-on-requirement-change`), `2` invalid
@@ -42,8 +44,12 @@ input. On `2`, read the listed problems: nothing was judged.
 ## Link a test to a requirement
 
 - pytest: `@pytest.mark.req("REQ-1")`. The marker ships with the package.
-- Any other runner that writes JUnit XML: put the ID in the test or module name. Case is ignored and `-` equals `_`, but the
-  ID must stand alone: `req_1::rejects_replay` links to `REQ-1`, `test_req_1_replay` does not.
+- Any other runner that writes JUnit XML: put the ID at the start of the test or module name. Case is ignored and `-` equals
+  `_`: `req_1::rejects_replay` links to `REQ-1`. In versions after 0.2.1, an ID in the suite name, `TestREQ_1_RejectsReplay`
+  and `t.Run("REQ-1 rejects replay")` link too, and an ID that is only a number or a plain word no longer links by name. In
+  0.2.1 and older it does, and can turn an untested requirement into a pass.
+- Tests that must not be edited: list their names in a links file and pass it with `--links` (versions after 0.2.1, see the
+  file formats below).
 
 Link a test only if it would fail when the requirement is broken. One test may name several requirements.
 
@@ -53,9 +59,10 @@ Link a test only if it would fail when the requirement is broken. One test may n
 |---|---|---|
 | fail | A linked test failed, or the measured value misses the limit | Fix the code. The output names the failed tests |
 | no result | The requirement has a metric, but this run has no value | Run the measurement and write it to the results JSON. Never type in a value by hand |
-| untested | No metric and no linked test that ran | Write a test, or link an existing one that really verifies it |
+| untested | No metric and no linked test that ran | Write a test, or link an existing one that really verifies it. If the linked test was skipped, find out why |
 
-The highest risk is listed first. For scripts, read `gaps` and `requirements` in `snoutfox-report/evidence-*.json`.
+The highest risk is listed first. A pass "with checks skipped inside" is weaker evidence, so report it. For scripts, read
+`gaps` and `requirements` in `snoutfox-report/evidence-*.json`.
 
 ## Start a new requirements file
 

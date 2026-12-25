@@ -113,6 +113,23 @@ jobs:
           pr-diff: "false"
           artifact-name: ""
       - run: test "${{ steps.gap.outputs.exit-code }}" = 1 && test "${{ steps.gap.outcome }}" = failure && ls gap-report/*.html
+      - name: tests that name no requirement, and a links file
+        run: |
+          mkdir -p linked/results
+          printf 'id,statement,impact,likelihood,change\n1,Works,1,1,1\n' > linked/r.csv
+          printf '<testsuite><testcase classname="a" name="works"/></testsuite>' > linked/results/j.xml
+          printf '[links]\n1 = ["a::works"]\n' > linked/links.toml
+      - name: action reads a folder and a links file
+        uses: ./
+        with:
+          requirements: linked/r.csv
+          junit: linked/results
+          links: linked/links.toml
+          release: demo
+          report-dir: linked/report
+          pr-diff: "false"
+          artifact-name: ""
+      - run: grep "$GITHUB_SHA" linked/report/evidence-demo.json
       - name: a reworded requirement, to be caught by the next step
         run: |
           sed 's/The /A /' examples/telemetry/requirements.csv > "$RUNNER_TEMP/reworded.csv"

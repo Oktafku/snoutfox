@@ -11,6 +11,7 @@ If your agent doesn't read skills, put this in `AGENTS.md`:
 ## Requirements and evidence
 - Requirements are in `requirements.csv`. Never edit, reword or delete one to make a check pass. If one looks wrong, stop and ask.
 - Link each test to the requirement it verifies: `@pytest.mark.req("REQ-1")`, or the ID in the test name.
+- If closing a gap needs a new message format, file format, interface or dependency, ask before you build it.
 - Before you finish: `pytest --junitxml=junit.xml; snoutfox check --requirements requirements.csv --junit junit.xml`.
   Exit 1 lists the open gaps and the failed tests. Report any you did not close.
 ```

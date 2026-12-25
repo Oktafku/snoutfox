@@ -233,3 +233,23 @@ def test_input_text_stays_on_its_own_output_line(tmp_path, capsys):
 def test_message_never_starts_with_a_command(capsys):
     _say("  ::error::x")
     assert capsys.readouterr().out == "  : :error::x\n"
+
+
+def test_csv_with_semicolons_as_excel_writes_it(tmp_path):
+    p = tmp_path / "r.csv"
+    p.write_text(
+        "id;statement;metric;comparator;threshold;rationale;impact;likelihood;change;clauses\n"
+        'R-1;Fast, and safe;ms;<=;0.5;why;1;1;1;"a:1;a:2"\n'
+    )
+    (req,) = load_requirements(p)
+    assert (req.statement, req.threshold, req.clauses) == ("Fast, and safe", 0.5, ("a:1", "a:2"))
+    p.write_text("\ufeff" + p.read_text().replace("0.5", "0,5"))
+    with pytest.raises(FormatError, match="threshold is not a number: '0,5' .use a decimal point."):
+        load_requirements(p)
+
+
+def test_cra_clauses_have_their_own_titles():
+    from snoutfox.formats import load_pack, resolve_pack
+
+    titles = [c.title for c in load_pack(resolve_pack("cra")[0]).clauses]
+    assert len(set(titles)) == len(titles) and max(map(len, titles)) <= 80
