@@ -20,7 +20,7 @@ FAILED = {"fail", "failed", "failure", "error", "broken"}
 SUMMARIES = [
     re.compile(pattern, re.MULTILINE)
     for pattern in (
-        r"^\[  PASSED  \] (?P<ran>\d+) tests?\.",  # GoogleTest
+        r"^\[  PASSED  \] (?P<ran>\d+) test(?:s|\(s\))?\.",  # GoogleTest, cmocka
         r"^test result: ok\. (?P<ran>\d+) passed;",  # Rust
         r"^Ran (?P<ran>\d+) tests? in .*\s+OK(?: \(.*?skipped=(?P<skipped>\d+))?",  # unittest
         r"Tests run: *(?P<ran>\d+), Failures: *\d+, Errors: *\d+, Skipped: *(?P<skipped>\d+)",  # JUnit
@@ -85,7 +85,8 @@ def _skipped_inside(output: str) -> tuple[bool, str]:
 
     Meson and CTest report a whole program as one passed test, even if it skipped every check. TAP says which checks
     were skipped or still to do. Known summary lines say whether anything ran; other text is only quoted."""
-    output = re.sub(r"\x1b?\[[\d;]*m", "", output)  # colours; XML can't hold the escape character itself
+    # Colours. XML can't hold the escape character: CTest and Meson write it out, others drop it
+    output = re.sub(r"(?:\[NON-XML-CHAR-0x1B\]|\\x1b)?\[[\d;]*m", "", output)
     if re.search(r"^1\.\.0\b.*#\s*skip", output, re.IGNORECASE | re.MULTILINE):
         return True, "the whole program was skipped"
     checks = re.findall(r"^[ \t]*(?:not )?ok \d+\b.*", output, re.MULTILINE)
@@ -214,7 +215,7 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
         elif outcome == "passed" and tc.get("assertions") == "0":
             if counts_assertions:
                 outcome = "skipped"
-            note = "; ".join(filter(None, ["it made no assertion that the test tool counted", note]))
+            note = "; ".join(filter(None, ["it checked nothing that the test tool counted", note]))
         reqs = {*_property(tc, REQ_PROPERTY)}
         if not reqs:
             reqs = {i for value in _property(tc, LABELS_PROPERTY) for i in value.split(";") if i in known_ids}

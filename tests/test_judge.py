@@ -166,7 +166,7 @@ def test_a_test_that_did_not_run_is_not_a_pass(tmp_path, capsys):
     # GoogleTest writes DISABLED_ tests like this, without <skipped>
     xml = junit(tmp_path, '<testcase classname="R_1" name="DISABLED_Works" status="notrun" result="suppressed"/>')
     assert main(["check", "--requirements", str(reqs), "--junit", str(xml)]) == 1
-    assert "R-1: no metric, and its 1 linked test(s) did not run" in capsys.readouterr().out
+    assert "R-1: no metric, and its 1 linked test(s) count as not run" in capsys.readouterr().out
 
 
 TAP = "TAP version 13\n1..3\nok 1 /a\nok 2 /b # SKIP needs root\nok 3 /c # skip\n"
@@ -207,6 +207,10 @@ def test_skips_inside_a_test_program_are_seen(tmp_path):
         ("============ 3 skipped in 0.01s ============", False),
         ("======= 1 passed, 3 skipped in 0.01s =======", True),
         ("1 passed, 3 skipped in 0.01s", True),
+        ("[NON-XML-CHAR-0x1B][33m== [NON-XML-CHAR-0x1B][33m3 skipped[NON-XML-CHAR-0x1B][0m in 0.01s ==", False),
+        ("\\x1b[33m== \\x1b[33m\\x1b[1m3 skipped\\x1b[0m\\x1b[33m in 0.01s\\x1b[0m", False),
+        ("[  PASSED  ] 0 test(s).\n[  SKIPPED ] 2 test(s), listed below:", False),
+        ("[  PASSED  ] 1 test(s).\n[  SKIPPED ] 2 test(s), listed below:", True),
         ("[33m====== [33m[1m3 skipped[0m[33m in 0.01s[0m[33m ======[0m", False),
         ("[32m====== [32m[1m1 passed[0m, [33m3 skipped[0m[32m in 0.01s[0m", True),
         ("3 skipped, 1 warning in 0.01s", False),
@@ -297,7 +301,7 @@ def test_a_test_without_assertions_is_not_a_pass_where_the_tool_counts_them(tmp_
     assert [o for o, _ in outcomes(tmp_path, counted)] == ["passed", "skipped"]
     # all 0: the checks may come from a library that the tool doesn't count, so it is only noted
     (case,) = load_junit(junit(tmp_path, empty), {"R-1"})
-    assert case.outcome == "passed" and "no assertion" in case.note
+    assert case.outcome == "passed" and "checked nothing" in case.note
 
 
 def test_a_nested_class_name_does_not_link_the_outer_class(tmp_path):
@@ -319,10 +323,10 @@ def test_a_flaky_pass_and_tests_that_did_not_run_are_named(tmp_path, capsys):
     )
     assert check(tmp_path, "--junit", xml, "--report-dir", tmp_path / "o") == 0
     out = capsys.readouterr().out
-    assert "::R-1 a: it passed only after 1 failed run(s)" in out and "R-1: 1 linked test(s) did not run" in out
+    assert "::R-1 a: it passed only after 1 failed run(s)" in out and "R-1: 1 linked test(s) count as not run" in out
     (req,) = json.loads((tmp_path / "o/evidence-unversioned.json").read_text(encoding="utf-8"))["requirements"]
     assert (req["tests_passed"], req["tests_failed"], req["tests_not_run"]) == (1, 0, 1)
-    assert "1 of them with a note; 1 linked test(s) did not run" in req["reason"]
+    assert "1 of them with a note; 1 linked test(s) count as not run" in req["reason"]
 
 
 def test_output_works_on_a_console_that_lacks_characters(tmp_path):

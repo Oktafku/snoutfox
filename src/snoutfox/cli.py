@@ -129,7 +129,7 @@ def _check(args: argparse.Namespace) -> int:
                     _say(f"      {what}: {t.name}" + (f": {t.note}" if t.note else ""))
     passed = [v for v in verdicts if v.status == PASS]
     noted = [f"{v.requirement.id}: {t.name}: {t.note}" for v in passed for t in v.tests if t.note]
-    noted += [f"{v.requirement.id}: {n} linked test(s) did not run" for v in passed if (n := v.tests_not_run)]
+    noted += [f"{v.requirement.id}: {n} linked test(s) count as not run" for v in passed if (n := v.tests_not_run)]
     if noted:
         print()
         _say("Passed, with a note, for a person to look at:")

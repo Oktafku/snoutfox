@@ -155,7 +155,8 @@ text, everything else is taken literally. A name that no test has is invalid inp
 
 A test counts as failed if it has `<failure>` or `<error>`, or a `status` such as `failed` or `error`. It counts as not run if
 it has `<skipped>`, or a `status` such as `notrun`, `disabled`, `skipped`, `pending` or `inconclusive` (GoogleTest writes its
-`DISABLED_` tests this way). A test that did not run is never a pass, and the reason in the report counts it.
+`DISABLED_` tests this way). A test that counts as not run is never a pass, and the reason in the report
+says how many there are.
 
 Some tools write a test like a pass although nothing was checked, or lose a failure. From version 0.4.0 on:
 
@@ -178,13 +179,17 @@ Some tools write a test like a pass although nothing was checked, or lose a fail
 Meson and CTest report a whole test program as one test, which passes even if the program skipped every check. So Snoutfox
 also reads the program's output in `<system-out>` and `<system-err>`. If it is [TAP](https://testanything.org/tap-version-14-specification.html)
 and every check has `# SKIP` or `# TODO`, the test counts as not run. If some have, it keeps its result and the report says how
-many. It also reads the summary lines of GoogleTest, Rust, pytest, unittest, JUnit, doctest and Catch2, and counts the test as
+many. It also reads the summary lines of GoogleTest, cmocka, Rust, pytest, unittest, JUnit, doctest and Catch2, and counts the test as
 not run if they say that nothing ran. Other text ("3 skipped") is only quoted. CTest cuts long output off, so a summary at the
 end can be missing.
 
-What Snoutfox can't see, because the file looks the same as for a real pass: an empty `describe` in Node's test runner, an
-inconclusive NUnit test written by `JunitXml.TestLogger`, `test.fails` in Vitest, and a test that was emptied or checks the
-wrong thing. So a person still has to review the tests.
+What Snoutfox can't see, because the file looks the same as for a real pass:
+
+- an empty `describe` in Node's test runner, an inconclusive NUnit test written by `JunitXml.TestLogger`, `test.fails` in
+  Vitest, a Meson TAP check marked `not ok # TODO`, and every test of a Robot Framework `--dryrun`;
+- an old result file. Some tools, such as Maven Surefire, leave the files of earlier runs in the report folder, so a deleted or
+  crashed test can still show its last pass. Empty the folder before each run;
+- a test that was emptied or checks the wrong thing. So a person still has to review the tests.
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 

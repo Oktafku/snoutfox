@@ -48,7 +48,7 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
         failed = sum(t.outcome == "failed" for t in linked)
         passed = len(linked) - failed
         value = values.get(req.id)
-        not_run = f"; {len(named) - len(linked)} linked test(s) did not run" if len(named) > len(linked) else ""
+        not_run = f"; {len(named) - len(linked)} linked test(s) count as not run" if len(named) > len(linked) else ""
         if req.measured:
             if value is None:
                 status, reason = NO_RESULT, "no measured value in this run"
@@ -66,7 +66,7 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
                 noted = f", {part} of them with a note" if part else ""
                 status, reason = PASS, f"{passed} linked test(s) passed{noted}{not_run}; no acceptance criterion"
             elif named:
-                status, reason = UNTESTED, f"no metric, and its {len(named)} linked test(s) did not run"
+                status, reason = UNTESTED, f"no metric, and its {len(named)} linked test(s) count as not run"
             else:
                 status, reason = UNTESTED, "no metric and no linked test"
         verdicts.append(Verdict(req, status, value, tuple(named), reason))
