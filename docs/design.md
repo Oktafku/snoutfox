@@ -93,7 +93,7 @@ flowchart LR
 | Test-verified (no metric) | **fail** if a linked test failed; **pass** if at least one linked test passed (reported as "no acceptance criterion"); **untested** if none |
 
 Skipped and disabled tests count as not run, and so does a test program whose own output says that it skipped every check.
-If it skipped some, the requirement can still pass, and every output says so. Gaps are sorted by risk score (high first), then fail before no result before untested,
+If it skipped some, the requirement can still pass, and the report and the command line say so. Gaps are sorted by risk score (high first), then fail before no result before untested,
 then by ID.
 
 ## Exit codes

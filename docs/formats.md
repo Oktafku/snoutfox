@@ -5,7 +5,7 @@ version in the `schema` field (or adds a column version for the CSV).
 
 ## 1. Requirements: CSV, UTF-8, one row per requirement
 
-The separator is a comma or, in versions after 0.2.1, a semicolon, as Excel writes it in many countries. Numbers use a decimal point.
+The separator is a comma or, from version 0.3.1 on, a semicolon, as Excel writes it in many countries. Numbers use a decimal point.
 
 | Column | Type | Rule |
 |---|---|---|
@@ -95,8 +95,8 @@ Unknown field names are rejected. Example: `examples/rm-export/`.
 
 ## 5. JUnit XML (`--junit`) and links file (`--links`, optional)
 
-The links file, folders and patterns, and the rules below for names, labels, suites, and disabled or skipped tests need a
-version after 0.2.1. Version 0.2.1 and older link more loosely, and can count a disabled test, or a program that skipped
+The links file, folders and patterns, and the rules below for names, labels, suites, and disabled or skipped tests need
+version 0.3.1 or newer. Version 0.2.1 and older link more loosely, and can count a disabled test, or a program that skipped
 all its checks, as passed.
 
 Standard JUnit XML from any runner. `--junit` takes files, folders (every `*.xml` in them, also in subfolders) and patterns

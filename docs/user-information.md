@@ -47,7 +47,7 @@ What protects you and your data:
   from a fork runs without write access and without your secrets. In a private repository, check that the
   settings for pull requests from forks don't give them either.
 - **Very large inputs.** There is no size limit, and the time grows with requirements times tests. In one run
-  with a version after 0.2.1, 2,000 requirements and 20,000 tests took about 5 seconds.
+  with version 0.3.1, 2,000 requirements and 20,000 tests took about 5 seconds.
 
 ## What the Action puts on GitHub
 
