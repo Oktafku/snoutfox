@@ -1,6 +1,6 @@
 [project]
 name = "snoutfox"
-version = "0.4.0"
+version = "0.4.1"
 description = "Proof of concept: requirements traceability from JUnit test results to a dated evidence report, with draft, informative CRA and AI Act clause packs"
 readme = "README.md"
 license = "Apache-2.0"
@@ -42,7 +42,7 @@ build-backend = "hatchling.build"
 packages = ["src/snoutfox"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/docs", "/examples", "/skills", "/README.md", "/LICENSE", "/NOTICE"]
+include = ["/src", "/tests", "/docs", "/examples", "/skills", "/action.yml", "/README.md", "/LICENSE", "/NOTICE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

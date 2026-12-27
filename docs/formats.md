@@ -6,14 +6,20 @@ Plain files. Any tool or language can write them; the engine only reads them.
 
 Version 1 covers the requirements CSV, the results file, clause packs, the mapping and links files and the report JSON.
 
-- A file that is valid in Snoutfox 0.4.0 stays valid, and keeps its meaning, in every release before 2.0.
+- A file that is valid in Snoutfox 0.4.1 stays valid, and keeps its meaning, in every release before 2.0. We first promised
+  this for 0.4.0, but 0.4.0 accepted three kinds of file that it could read wrongly, and 0.4.1 refuses them: a CSV with a
+  quote that is not closed or not doubled, or with a space or text after a closing quote; a CSV without a mapping whose
+  column name differs from ours only in capital letters or spaces; and a mapping that names a column which the export doesn't
+  have. If another kind of file turns out to hide a requirement or a limit, a later release may refuse it too. The release
+  notes will say so.
 - New columns and fields may be added, and they are optional. So ignore fields you don't know when you read a report.
 - Removing or renaming a field, or changing what it means, needs a new format version and Snoutfox 2.0.
 - Files with `evidence-results/0`, `evidence-pack/0` or `evidence-report/0` from Snoutfox 0.x are still read. Snoutfox before
   0.4.0 can't read version 1 files.
 - The Markdown and HTML reports and the text on the command line are for people. Their wording and layout can change, so let
   scripts read the JSON and the exit code.
-- A verdict can get stricter in a 1.x release if Snoutfox counted something as passed that did not run. The release notes say so.
+- A verdict can change in a later release if it was wrong. A pass becomes a gap if the test did not run, a check inside it
+  failed, or it has nothing to do with the requirement. A fail becomes a pass if nothing had failed. The release notes say so.
 
 ## 1. Requirements: CSV, UTF-8, one row per requirement
 
@@ -34,6 +40,9 @@ The separator is a comma or, from version 0.3.1 on, a semicolon, as Excel writes
 `metric`, `comparator` and `threshold` are given together or not at all. Required columns: `id`, `impact`,
 `likelihood`, `change` (or defaults for them in a mapping file). Extra columns are allowed and ignored. A row with
 more filled cells than the header has columns is an error, and so is a column that Snoutfox reads and that appears twice.
+From version 0.4.1 on, these are errors too, because a requirement or a limit could get lost without a message: a quote that is
+not closed or not doubled (write `"the ""safe"" state"`), a space or text after a closing quote, and, without a mapping file,
+a column name that differs from one above only in capital letters or spaces (`Threshold`).
 
 ## 2. Results: JSON, one file per run
 
@@ -104,7 +113,8 @@ likelihood = 2
 change = 1
 ```
 
-Unknown field names are rejected. Example: `examples/rm-export/`.
+Unknown field names are rejected. A column that `[columns]` names must be in the export, unless `[defaults]` has a value for that
+field; up to 0.4.0, a missing optional column was silently left empty. Example: `examples/rm-export/`.
 
 ## 5. JUnit XML (`--junit`) and links file (`--links`, optional)
 
@@ -135,8 +145,8 @@ Case is ignored and `-` equals `_`. For `REQ-1`:
 | `TestAuth/REQ-1_rejects_a_replay` (Go's `t.Run("REQ-1 rejects a replay")`) | `latest_req_1_rejects` |
 
 - A wrong link can turn an untested requirement into a pass, so a doubtful name does not link.
-- An ID that is only a number (`3`, `1.2`) or only a plain word (`login`) is in too many names to be a sign of anything. It
-  links by property, label or links file.
+- An ID that is only a number (`3`, `1.2`), only a plain word (`login`) or, from version 0.4.1 on, one letter and a number
+  (`V1`, `S3`) is in too many names to be a sign of anything. It links by property, label or links file.
 - An underscore and a word (two letters or more) may follow the ID only if the ID ends in a digit and no other ID in the
   file continues it. With both `REQ-1` and `REQ-1-SEC` in the file, `req_1_rejects_replay` does not link to `REQ-1`.
 
@@ -153,10 +163,12 @@ text, everything else is taken literally. A name that no test has is invalid inp
 
 ### Passed, failed, not run
 
-A test counts as failed if it has `<failure>` or `<error>`, or a `status` such as `failed` or `error`. It counts as not run if
-it has `<skipped>`, or a `status` such as `notrun`, `disabled`, `skipped`, `pending` or `inconclusive` (GoogleTest writes its
-`DISABLED_` tests this way). A test that counts as not run is never a pass, and the reason in the report
-says how many there are.
+A test counts as failed if it has `<failure>` or `<error>`, or `fail`, `failed`, `failure`, `error` or `broken` as its `status` or
+`result`. It counts as not run if it has `<skipped>`, or any other word there that doesn't say that it ran (`run`, `completed`,
+`pass`, `passed`, `ok`, `success`, `successful`, `succeeded`, `true`). The report quotes that word. Up to 0.4.0, a word that
+Snoutfox didn't know was ignored. So a scenario that Behave calls `untested` was a pass if Behave ran with `--no-skipped`,
+which leaves `<skipped>` out. A test that counts as not run is never a pass, and the reason in the report says how many
+there are.
 
 Some tools write a test like a pass although nothing was checked, or lose a failure. From version 0.4.0 on:
 
@@ -169,27 +181,44 @@ Some tools write a test like a pass although nothing was checked, or lose a fail
   run. That can include a real, very fast test: move the to-do test to another file, or link the fast test with a slower one.
   This works only while the file has `jest-junit`'s default root name, `jest tests`. With another `suiteName`, a to-do
   test still looks like a pass.
-- **A known failure** (pytest's `xfail`, Playwright's `test.fail()`) counts as failed: the test says that the requirement is
-  not met yet.
+- **A known failure** (pytest's `xfail`, Playwright's `test.fail()`, from 0.4.1 on also Qt Test 5's `QEXPECT_FAIL`) counts as
+  failed: the test says that the requirement is not met yet.
+- **A skipped test in Qt Test 5** has no `result`. From 0.4.1 on it counts as not run, if another test in its suite has
+  `result="pass"`. In these files a suite's `errors` also counts warnings and debug lines, so it isn't read as a failure.
 - **A test without a single assertion** (`assertions="0"`, written by PHPUnit and Boost.Test) counts as not run, if the tool
   counted assertions in another test of that file. If every count is 0, the checks may come from a library that the tool
   doesn't count, so the test stays a pass with a note.
 - **A test that passed only on a retry** (`<flakyFailure>`, `<flakyError>`) stays a pass, with a note.
 
-Meson and CTest report a whole test program as one test, which passes even if the program skipped every check. So Snoutfox
-also reads the program's output in `<system-out>` and `<system-err>`. If it is [TAP](https://testanything.org/tap-version-14-specification.html)
-and every check has `# SKIP` or `# TODO`, the test counts as not run. If some have, it keeps its result and the report says how
-many. It also reads the summary lines of GoogleTest, cmocka, Rust, pytest, unittest, JUnit, doctest and Catch2, and counts the test as
-not run if they say that nothing ran. Other text ("3 skipped") is only quoted. CTest cuts long output off, so a summary at the
-end can be missing.
+Meson and CTest report a whole test program as one test, which passes even if the program skipped every check. In CTest it
+also passes if a check failed, as long as the program ends with 0 and the project sets no `FAIL_REGULAR_EXPRESSION`. So Snoutfox
+also reads the program's output in `<system-out>` and `<system-err>`. If it is
+[TAP](https://testanything.org/tap-version-14-specification.html) and a check says `not ok` without `# SKIP` or `# TODO`, the
+test counts as failed (from 0.4.1 on). If every check has one of these marks, the test counts as not run. If some have, it
+keeps its result and the report says how many. A check without a number (`not ok - text`) is read only if the output also has
+a plan such as `1..5`. Indented lines belong to a subtest and can't fail the test by themselves, because the line of their
+parent sums them up. Snoutfox reads the output of every test in the file this way, so a test that only prints a sample such
+as `not ok 1` counts as failed too.
+
+Snoutfox also reads the summary lines of GoogleTest, cmocka, Rust, pytest, unittest, JUnit, doctest and Catch2, and counts the
+test as not run if they say that nothing ran. Other text ("3 skipped") is only quoted. CTest cuts long output off, so a
+summary at the end can be missing.
 
 What Snoutfox can't see, because the file looks the same as for a real pass:
 
 - an empty `describe` in Node's test runner, an inconclusive NUnit test written by `JunitXml.TestLogger`, `test.fails` in
-  Vitest, a Meson TAP check marked `not ok # TODO`, and every test of a Robot Framework `--dryrun`;
+  Vitest, a Meson TAP check marked `not ok # TODO`, a Behave scenario without steps, some skipped rows of a data-driven Qt
+  Test 5 function (only an XML comment mentions them), and every test of a Robot Framework `--dryrun`;
 - an old result file. Some tools, such as Maven Surefire, leave the files of earlier runs in the report folder, so a deleted or
   crashed test can still show its last pass. Empty the folder before each run;
 - a test that was emptied or checks the wrong thing. So a person still has to review the tests.
+
+### Failed tests without a requirement
+
+A failed test that is linked to no requirement changes no verdict and not the exit code. From version 0.4.1 on, the reports, the
+pull request comment and the command line list these tests by name, because the link can be missing due to the failure itself: a
+package that doesn't compile, or a class whose set-up fails, is reported under a name without an ID. Known failures are
+not listed. Go reports a failed subtest and its parent, so the parent is left out.
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 
@@ -197,7 +226,7 @@ What Snoutfox can't see, because the file looks the same as for a real pass:
 from the same data; the Markdown gives the number of linked tests, the other two also their names. The HTML file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows
 the reader's light or dark setting, has an Auto / Light / Dark switch and prints light on A4. JSON keys:
 `tool`, `generated_at`, `release` and `commit` (from the results file, else `--release` and `--commit`), `results_generated_at`, `inputs` (role, path, SHA-256), `summary`,
-`requirements` (criterion, reason, value, `tests_passed`, `tests_failed`, `tests_not_run`, `failed_tests` (names), `tests` (every linked test: `name`, `outcome` = passed, failed or skipped, and a `note` if the result needs a second look), risk, status, reason, components), `gaps` (IDs, highest risk first),
+`requirements` (criterion, reason, value, `tests_passed`, `tests_failed`, `tests_not_run`, `failed_tests` (names), `tests` (every linked test: `name`, `outcome` = passed, failed or skipped, and a `note` if the result needs a second look), risk, status, reason, components), `gaps` (IDs, highest risk first), `unlinked_failed_tests` (names, from 0.4.1 on),
 `clauses` (each pack clause with its mapped requirements and their status; a pass is about the requirement and its tests, not about the clause) and `diff` (against `--previous`: status
 changes, criterion changes (`criteria`: metric, comparator or threshold), other edits to a requirement (`edited`: `id`, `field` = statement, reason, risk or clauses, `from`, `to`; a field an older report lacks is skipped), added and removed requirements; `null` without
 `--previous`). `--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. When any requirement names a component, the
@@ -205,7 +234,8 @@ Markdown adds "Requirements by component": a Mermaid diagram (one box per compon
 it) and the same data as a table. It helps with the architecture parts of a technical file (CRA Annex VII point 2(a),
 AI Act Annex IV point 2) but is not an architecture description: it shows only what the requirements name.
 
-Text from the input files is shown as written in all three formats. In Markdown, characters that GitHub would read as
+The Markdown and HTML reports round a measured value to six digits, unless the rounded one would be on the other side of the
+limit. Limits keep all their digits. Text from the input files is shown as written in all three formats. In Markdown, characters that GitHub would read as
 formatting, links, images or HTML are escaped, web addresses are not clickable, and `@name` gets an
 invisible space so that nobody is notified. Diagram labels use character codes for everything
 except letters, digits, spaces and `_ . -`. On the command line, each message stays on one line and "##[" or a leading "::" is split, because CI services read some

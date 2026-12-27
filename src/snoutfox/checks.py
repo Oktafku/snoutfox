@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import bisect
 import math
+from collections import Counter
 from collections.abc import Callable, Hashable, Sequence
 
 Metric = Callable[[Sequence, Sequence], float]
@@ -39,10 +40,12 @@ def per_slice(y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable], me
 def worst_slice(
     y_true: Sequence, y_pred: Sequence, slices: Sequence[Hashable], metric: Metric, higher_is_better: bool
 ) -> tuple[Hashable, float]:
-    """The slice with the worst metric value, and that value. An average can hide one bad slice; this can't."""
+    """The slice with the worst metric value, and that value. An average can hide one bad slice; this can't.
+
+    A slice whose metric is NaN counts as the worst one."""
     values = per_slice(y_true, y_pred, slices, metric)
-    pick = min if higher_is_better else max
-    label = pick(values, key=values.get)
+    pick, worst = (min, -math.inf) if higher_is_better else (max, math.inf)
+    label = pick(values, key=lambda s: worst if math.isnan(values[s]) else values[s])
     return label, values[label]
 
 
@@ -66,22 +69,26 @@ def robustness_drop(
 def psi(reference: Sequence[float], current: Sequence[float], bins: int = 10) -> float:
     """Population Stability Index of `current` against `reference`.
 
-    Bin edges are reference quantiles, so each reference bin holds about the same share; empty bins get a small
-    floor so the log stays finite. 0 means the same distribution. With few rows per window (around 100 with 10 bins)
-    sampling noise alone can push PSI past common thresholds such as 0.2.
+    Bin edges are reference quantiles, so each reference bin holds about the same share. A value that is more than one
+    of the edges (a constant, or a fault flag that is mostly off) gets a bin of its own. Empty bins get a small floor
+    so the log stays finite. 0 means the same distribution. With few rows per window (around 100 with 10 bins) sampling
+    noise alone can push PSI past common thresholds such as 0.2.
     """
     if not reference or not current:
         raise ValueError("reference and current must not be empty")
     ref = sorted(reference)
-    edges = sorted({ref[min(len(ref) - 1, int(len(ref) * i / bins))] for i in range(1, bins)})
+    cuts = Counter(ref[k] for k in {min(len(ref) - 1, int(len(ref) * i / bins)) for i in range(1, bins)})
+    edges = sorted(cuts)
 
-    def shares(values: Sequence[float]) -> list[float]:
-        counts = [0] * (len(edges) + 1)
-        for v in values:
-            counts[bisect.bisect_right(edges, v)] += 1
-        return [max(c / len(values), _EMPTY_BIN_FLOOR) for c in counts]
+    def rows_per_bin(values: Sequence[float]) -> Counter:
+        return Counter((v,) if cuts[v] > 1 else bisect.bisect_right(edges, v) for v in values)
 
-    return sum((c - r) * math.log(c / r) for r, c in zip(shares(reference), shares(current)))
+    before, after = rows_per_bin(reference), rows_per_bin(current)
+    shares = (
+        (max(before[b] / len(reference), _EMPTY_BIN_FLOOR), max(after[b] / len(current), _EMPTY_BIN_FLOOR))
+        for b in before | after
+    )
+    return math.fsum((c - r) * math.log(c / r) for r, c in shares)
 
 
 def _same_length(*seqs: Sequence) -> None:

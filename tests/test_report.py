@@ -1,7 +1,9 @@
 import json
 import re
+import tomllib
 from pathlib import Path
 
+from snoutfox import report
 from snoutfox.cli import main
 from snoutfox.report import COMMENT_ROWS, REPORT_SCHEMA, diff, render_comment
 
@@ -106,6 +108,7 @@ def _comment(before, after):
         "requirements": after,
         "gaps": [q["id"] for q in after if q["status"] != "pass"],
         "summary": {s: sum(q["status"] == s for q in after) for s in ("pass", "fail", "no result", "untested")},
+        "unlinked_failed_tests": [],
     }
     prev = {"release": "abc1234", "generated_at": "2026-12-20T10:00:00Z", "requirements": before}
     cur["diff"] = diff(prev, cur) if before else None
@@ -349,6 +352,32 @@ def test_strict_fails_when_a_requirement_is_changed_or_removed(tmp_path):
     assert _guard(tmp_path, a, a, STRICT)[0] == 0
 
 
+def test_strict_sees_a_limit_that_differs_in_the_seventh_digit(tmp_path):
+    row = "R-1,Small,1,1,1,size,<=,%s,why,\n"
+    code, comment = _guard(tmp_path, row % 1000000, row % 1000004, STRICT)
+    assert code == 1
+    assert "| Criterion changed | R-1 | size <= 1000000 | size <= 1000004 | why |" in comment
+    html = (tmp_path / "new/evidence-unversioned.html").read_text(encoding="utf-8")
+    assert "size &lt;= 1000000 → size &lt;= 1000004" in html and '<td class="mono">size &lt;= 1000004</td>' in html
+
+
+def test_a_value_is_not_rounded_onto_its_limit(tmp_path):
+    reqs, res = tmp_path / "r.csv", tmp_path / "res.json"
+    head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale\n"
+    reqs.write_text(f"{head}A,s,1,1,1,size,<=,1000000,why\nB,s,1,1,1,mae,<=,5,why\n", encoding="utf-8")
+    values = [
+        {"requirement": "A", "metric": "size", "value": 1000003},
+        {"requirement": "B", "metric": "mae", "value": 4.522884287587151},
+    ]
+    meta = {"schema": "evidence-results/1", "release": "r", "generated_at": "t", "results": values}
+    res.write_text(json.dumps(meta), encoding="utf-8")
+    main(["check", "--requirements", str(reqs), "--results", str(res), "--report-dir", str(tmp_path)])
+    md, html = ((tmp_path / f"evidence-r.{suffix}").read_text(encoding="utf-8") for suffix in ("md", "html"))
+    assert "| A | 1000003 is not <= 1000000 |" in md and "| size <= 1000000 | why | 1000003 |" in md
+    assert "measured <b>1000003</b>" in html and '<td class="num mono">1000003</td>' in html
+    assert "| mae <= 5 | why | 4.52288 |" in md  # else six digits are enough
+
+
 def test_strict_needs_a_previous_report(tmp_path, capsys):
     assert main(BASE + ["--report-dir", str(tmp_path), STRICT]) == 2
     assert "needs --previous" in capsys.readouterr().err
@@ -375,3 +404,15 @@ def test_comment_names_the_commit_it_compares_with(tmp_path):
     args = ["--report-dir", str(tmp_path / "o"), "--previous", str(previous), "--pr-comment", str(comment)]
     main(BASE + ["--results", str(tmp_path / "res-1.0.0.json"), *args])
     assert "Compared with the report for `1.0.0`, commit `abc1234` (" in comment.read_text(encoding="utf-8")
+
+
+def test_the_version_comes_from_the_source_tree_when_run_from_there(tmp_path, monkeypatch):
+    """The GitHub Action runs from its folder, and the job may have another version installed for the pytest marker."""
+    monkeypatch.setattr(report, "version", lambda name: "installed")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    monkeypatch.setattr(report, "__file__", str(ROOT / "src/snoutfox/report.py"))
+    assert report._tool_version() == project["version"]
+    monkeypatch.setattr(report, "__file__", str(tmp_path / "src/snoutfox/report.py"))
+    assert report._tool_version() == "installed"
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "gateway"\nversion = "9.9.9"\n', encoding="utf-8")
+    assert report._tool_version() == "installed"

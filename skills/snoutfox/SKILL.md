@@ -47,7 +47,8 @@ input. On `2`, read the listed problems: nothing was judged.
 - Any other runner that writes JUnit XML: put the ID at the start of the test or module name. Case is ignored and `-` equals
   `_`: `req_1::rejects_replay` links to `REQ-1`. From version 0.3.1 on, an ID in the suite name, `TestREQ_1_RejectsReplay`
   and `t.Run("REQ-1 rejects replay")` link too, and an ID that is only a number or a plain word no longer links by name. In
-  0.2.1 and older it does, and can turn an untested requirement into a pass.
+  0.2.1 and older it does, and can turn an untested requirement into a pass. From 0.4.1 on, one letter and a number (`V1`)
+  no longer links by name either.
 - Tests that must not be edited: list their names in a links file and pass it with `--links` (version 0.3.1 or newer, see the
   file formats below).
 
@@ -61,7 +62,8 @@ Link a test only if it would fail when the requirement is broken. One test may n
 | no result | The requirement has a metric, but this run has no value | Run the measurement and write it to the results JSON. Never type in a value by hand |
 | untested | No metric and no linked test that ran | Write a test, or link an existing one that really verifies it. If the linked test was skipped, find out why |
 
-The highest risk is listed first. A pass "with a note" is weaker evidence, so report it. For scripts, read
+The highest risk is listed first. A pass "with a note" is weaker evidence, so report it. Report failed tests "linked to no
+requirement" too: they change no verdict, but one of them may be the test that a requirement needs. For scripts, read
 `gaps` and `requirements` in `snoutfox-report/evidence-*.json`.
 
 ## Start a new requirements file

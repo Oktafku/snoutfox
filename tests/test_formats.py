@@ -1,4 +1,6 @@
 import json
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -7,6 +9,7 @@ from snoutfox.cli import _say, main
 from snoutfox.formats import (
     FormatError,
     cross_check,
+    load_mapping,
     load_pack,
     load_requirements,
     load_results,
@@ -48,6 +51,17 @@ def test_requirement_problems_are_all_reported(tmp_path):
         "all or none",
     ):
         assert expected in text
+
+
+@pytest.mark.parametrize("threshold", ["inf", "-inf", "nan"])
+def test_a_limit_that_nothing_or_everything_meets_is_an_error(tmp_path, threshold):
+    with pytest.raises(FormatError, match="threshold is not a number"):
+        load_requirements(write(tmp_path, "r.csv", HEADER + f"R-1,s,m,<=,{threshold},why,1,1,1,\n"))
+
+
+def test_a_file_without_requirements_is_an_error(tmp_path):
+    with pytest.raises(FormatError, match="no requirements"):
+        load_requirements(write(tmp_path, "r.csv", HEADER))
 
 
 def test_missing_columns(tmp_path):
@@ -178,6 +192,41 @@ def test_cells_that_would_shift_or_hide_a_value_are_errors(tmp_path):
     assert len(load_requirements(write(tmp_path, "r.csv", jira))) == 1
 
 
+def test_an_open_quote_is_an_error(tmp_path):
+    """Without the closing quote, the lines below it would be read as part of the cell."""
+    rows = 'id,impact,likelihood,change,statement\nR-1,1,1,1,a\nR-2,1,1,1,"never closed\nR-3,3,3,3,c\nR-4,3,3,3,d\n'
+    with pytest.raises(FormatError, match=r"line 3: not valid CSV: unexpected end of data .is a quote not closed\?."):
+        load_requirements(write(tmp_path, "r.csv", rows))
+    with pytest.raises(FormatError, match="line 1: not valid CSV"):
+        load_requirements(write(tmp_path, "r.csv", '"id,impact,likelihood,change\nR-1,1,1,1\n'))
+
+
+def test_a_mapped_column_that_is_missing_is_an_error(tmp_path):
+    """Else columns that got a new name in the tool would turn a measured requirement into one without a limit."""
+    mapping = '[columns]\nid = "Key"\nmetric = "Metric"\ncomparator = "Op"\nthreshold = "Limit"\nrationale = "Why"\n'
+    mapping += "[defaults]\nimpact = 1\nlikelihood = 1\nchange = 1\n"
+
+    def load(header, default=""):
+        export = write(tmp_path, "r.csv", f"{header}\nR-1,mae,<=,5,loop\n")
+        return load_requirements(export, load_mapping(write(tmp_path, "m.toml", mapping + default)))[0]
+
+    assert load("Key,Metric,Op,Limit,Why").threshold == 5
+    with pytest.raises(FormatError, match="missing columns: Metric, Op, Limit"):
+        load("Key,Metrics,Operator,Limits,Why")
+    assert load("Key,Metric,Op,Limits,Why", "threshold = 7\n").threshold == 7  # that is what a default is for
+
+
+@pytest.mark.parametrize("name", ["Threshold", " threshold", "THRESHOLD "])
+def test_a_header_that_is_almost_a_known_column_is_an_error(tmp_path, name):
+    rows = f"id,impact,likelihood,change,{name},Owner\nR-1,1,1,1,5,me\n"
+    with pytest.raises(FormatError, match=f"column '{name}' must be written 'threshold'"):
+        load_requirements(write(tmp_path, "r.csv", rows))
+    both = rows.replace("Owner", "threshold").replace(",me", ",")  # an extra column, next to the right one
+    assert not load_requirements(write(tmp_path, "r.csv", both))[0].measured
+    mapping = load_mapping(write(tmp_path, "m.toml", '[columns]\nstatement = "Owner"\n'))  # an export has its own names
+    assert not load_requirements(write(tmp_path, "r.csv", rows), mapping)[0].measured
+
+
 RESULTS_JSON = '{"schema": "evidence-results/0", "release": "r", "generated_at": "t", "results": [%s]}'
 REPORT_JSON = '{"schema": "evidence-report/0", "requirements": %s}'
 
@@ -196,6 +245,7 @@ REPORT_JSON = '{"schema": "evidence-report/0", "requirements": %s}'
         ("junit", '<?xml version="1.0" encoding="nope"?><testsuite/>'),
         ("pack", 'schema = "evidence-pack/0"\nclauses = ["x"]'),
         ("previous", '{"schema": "evidence-report/0"}'),
+        ("previous", '{"schema": ["evidence-report/0"], "requirements": []}'),
         ("previous", REPORT_JSON % '["R-1"]'),
         ("previous", REPORT_JSON % '[{"id": "R-1", "status": "pass"}]'),
         ("previous", REPORT_JSON % '[{"id": "R-1", "status": "pass", "value": 1, "metric": "m"}]'),
@@ -222,6 +272,40 @@ def test_missing_previous_report_is_invalid_input(tmp_path, capsys):
 def test_very_long_release_name_still_gives_a_report(tmp_path):
     assert _broken("results", (RESULTS_JSON % "").replace('"r"', f'"{"9" * 500}"').encode(), tmp_path) == 1
     assert len(list((tmp_path / "out").iterdir())) == 3
+
+
+def test_text_that_can_not_be_written_is_invalid_input(tmp_path, capsys):
+    """Linux passes on a byte that is not UTF-8 as a lone surrogate. No half-written report stays behind."""
+    args = ["check", "--requirements", str(REQS), "--report-dir", str(tmp_path / "o"), "--commit", "a\udcff"]
+    assert main(args) == 2
+    assert "invalid: a file name or argument is not UTF-8: 'a\\udcff'" in capsys.readouterr().err
+    assert not list(tmp_path.glob("o/*"))
+
+
+# `printf '<testsuite/>' | sha256sum`
+TESTSUITE_SHA256 = "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
+
+
+def test_the_report_holds_the_fingerprint_of_each_input(tmp_path):
+    junit = write(tmp_path, "j.xml", "<testsuite/>")
+    main(["check", "--requirements", str(REQS), "--junit", str(junit), "--report-dir", str(tmp_path / "o")])
+    (path,) = tmp_path.glob("o/*.json")
+    assert json.loads(path.read_text(encoding="utf-8"))["inputs"][1]["sha256"] == TESTSUITE_SHA256
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no /dev/fd")
+def test_the_fingerprint_is_of_what_was_read(tmp_path):
+    """A pipe, as in `--junit <(cat results.xml)`, is empty when it is read a second time."""
+    args = ["check", "--report-dir", str(tmp_path / "o")]
+    contents = {"requirements": b"id,impact,likelihood,change\nR-1,1,1,1\n", "junit": b"<testsuite/>"}
+    for name, content in contents.items():
+        out, into = os.pipe()
+        os.write(into, content)
+        os.close(into)
+        args += [f"--{name}", f"/dev/fd/{out}"]
+    assert main(args) == 1
+    (path,) = tmp_path.glob("o/*.json")
+    assert json.loads(path.read_text(encoding="utf-8"))["inputs"][1]["sha256"] == TESTSUITE_SHA256
 
 
 def test_input_text_stays_on_its_own_output_line(tmp_path, capsys):
@@ -307,7 +391,7 @@ def test_report_format_version_1_keeps_its_fields(tmp_path):
     assert report["schema"] == "evidence-report/1"
     assert report.keys() >= {
         *("schema", "tool", "generated_at", "release", "results_generated_at", "commit", "inputs", "summary"),
-        *("requirements", "gaps", "clauses", "diff"),
+        *("requirements", "gaps", "unlinked_failed_tests", "clauses", "diff"),
     }
     assert set(report["summary"]) == {"pass", "fail", "no result", "untested"}
     assert report["inputs"][0].keys() >= {"role", "path", "sha256"}

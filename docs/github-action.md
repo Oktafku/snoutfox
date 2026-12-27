@@ -6,7 +6,8 @@ and the check for changed requirements. What ends up on GitHub, and who can read
 
 The step writes the report to `snoutfox-report/`, adds the Markdown report to the job summary, uploads the folder as
 the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or invalid input (exit 2). Python 3.11+ must be on the
-runner (it is on `ubuntu-latest`; else use `actions/setup-python` first).
+runner (it is on `ubuntu-latest`; else use `actions/setup-python` first). Snoutfox runs from the Action's own folder, so
+from version 0.4.1 on nothing is installed or downloaded for it.
 
 ## Inputs
 
@@ -48,9 +49,11 @@ Example, from the telemetry demo with a simulated fault and a threshold loosened
 
 Both sides are judged on real test results, because the base branch's report comes from its own push run. That run has
 to use the same workflow file and artifact name. Until there is one, or after its artifact expires (90 days by default),
-the comment says there is nothing to compare with. Pull requests from forks get a read-only token, so they get the
-comparison in the job summary and no comment. Outside GitHub, `snoutfox check --previous old.json --pr-comment comment.md`
-writes the same text to a file.
+the comment says there is nothing to compare with. It says the same, and the run shows a warning, if that artifact holds more
+than one report, because Snoutfox can't know which one is the last. So give `report-dir` a folder that holds nothing else.
+
+Pull requests from forks get a read-only token, so they get the comparison in the job summary and no comment. Outside
+GitHub, `snoutfox check --previous old.json --pr-comment comment.md` writes the same text to a file.
 
 ## When the requirements change too
 
@@ -66,7 +69,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 # ...
-      - uses: Oktafku/snoutfox@v0.4.0
+      - uses: Oktafku/snoutfox@v0.4.1
         with:
           # ...
           fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}

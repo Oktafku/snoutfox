@@ -5,7 +5,7 @@ from __future__ import annotations
 from html import escape
 from pathlib import Path
 
-from .judge import GAPS
+from .judge import GAPS, exact, rounded
 
 ASSETS = Path(__file__).parent / "assets"
 STATUS_ORDER = ("pass", "untested", "no result", "fail")  # order in the status bar: fails at the right end
@@ -117,7 +117,11 @@ def _cls(status: str) -> str:
 def _crit(q: dict) -> str:
     if not q["metric"]:
         return "linked tests pass (no acceptance criterion)"
-    return f"{_e(q['metric'])} {_e(q['comparator'])} {_e(q['threshold'])}"
+    return f"{_e(q['metric'])} {_e(q['comparator'])} {exact(q['threshold'])}"
+
+
+def _value(q: dict) -> str:
+    return rounded(q["value"], q["comparator"], q["threshold"])
 
 
 def _bar(reqs: list[dict]) -> str:
@@ -195,13 +199,24 @@ def _gaps(r: dict) -> str:
             f'<div class="gap"><div class="r">{_e(q["risk"])}<div class="lbl">risk</div></div><div>'
             f'<h3>{_e(i)} · <span class="s-{_cls(q["status"])}">{_e(q["status"])}</span></h3>'
             f"<p>{_e(q['statement'])}</p><p class=mono>{_crit(q)}"
-            + (f" &nbsp; measured <b>{_e(q['value'])}</b>" if q["value"] is not None else "")
+            + (f" &nbsp; measured <b>{_value(q)}</b>" if q["value"] is not None else "")
             + (f" &nbsp;·&nbsp; was {_e(was['value_from'])} ({_e(was['from'])})" if was else "")
             + f"</p><p>{_e(q['reason'])}"
             + (f". Why this threshold: {_e(q['rationale'])}" if q["rationale"] else "")
             + "</p></div></div>"
         )
     return "".join(out) or "<p>None.</p>"
+
+
+def _unlinked(names: list[str]) -> str:
+    if not names:
+        return ""
+    items = "".join(f"<li>{_e(name)}</li>" for name in names)
+    return (
+        "<h2>Failed tests without a requirement</h2>"
+        f"<p>{len(names)} failed test(s) are linked to no requirement, so they change no verdict.</p>"
+        f'<div class="tests mono"><ul>{items}</ul></div>'
+    )
 
 
 def _components(reqs: list[dict]) -> str:
@@ -251,6 +266,8 @@ def render_html(r: dict) -> str:
     else:
         headline = f"No open gaps in {len(reqs)} requirements."
         lede = "Every requirement has passing evidence in this run."
+    loose = r["unlinked_failed_tests"]
+    lede += f" {len(loose)} failed test(s) are linked to no requirement." if loose else ""
     lede += " One slice per requirement; fails sit at the right end of the bar."
     meta = f"{_e(r['generated_at'])} · {_e(r['tool']['name'])} {_e(r['tool']['version'])}"
     meta += f" · commit {_e(r['commit'])}" if r["commit"] else ""
@@ -260,7 +277,7 @@ def render_html(r: dict) -> str:
         f'<tr id="req-{_e(q["id"])}"><td class="mono id">{_e(q["id"])}</td><td>{_e(q["statement"])}'
         + (f"<small>{_e(q['rationale'])}</small>" if q["rationale"] else "")
         + _tests(q["tests"])
-        + f'</td><td class="mono">{_crit(q)}</td><td class="num mono">{_e(q["value"])}</td>'
+        + f'</td><td class="mono">{_crit(q)}</td><td class="num mono">{_value(q)}</td>'
         f'<td class="num">{q["tests_passed"]}/{q["tests_failed"]}/{q["tests_not_run"]}</td>'
         f'<td class="num">{_e(q["risk"])}</td>'
         f'<td class="s-{_cls(q["status"])}">{_e(q["status"])}</td></tr>'
@@ -290,6 +307,7 @@ def render_html(r: dict) -> str:
                 '<div class="full"><h2>Gaps, highest risk first</h2>'
                 '<span class="lbl">Risk = impact × likelihood × change, 1 to 27</span>',
                 _gaps(r),
+                _unlinked(loose),
                 f'<h2>All requirements</h2><span class="lbl">{len(reqs)} rows</span>',
                 _table("All requirements", head, rows, frozenset({3, 4, 5})),
                 _components(reqs),
