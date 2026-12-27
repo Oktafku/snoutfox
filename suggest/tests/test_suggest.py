@@ -190,6 +190,13 @@ def test_existing_review_file_is_not_overwritten(requirements, tmp_path, monkeyp
     assert code == 2 and out.read_text() == "my answers"
 
 
+def test_error_text_from_the_input_is_no_command_in_a_log(tmp_path, capsys):
+    bad = tmp_path / "bad.csv"
+    bad.write_text("id,statement,impact,likelihood,change\n##vso[task.setvariable variable=a]1,s,x,1,1\n")
+    assert cli.main(["--requirements", str(bad), "--out", str(tmp_path / "o.csv")]) == 2
+    assert "## vso[task.setvariable" in capsys.readouterr().err
+
+
 def test_missing_model_says_which_files_to_copy_in(requirements, tmp_path, capsys):
     args = ["--requirements", str(requirements), "--out", str(tmp_path / "o.csv"), "--model-dir", str(tmp_path / "m")]
     assert cli.main(args) == 2

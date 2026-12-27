@@ -9,6 +9,7 @@ import csv
 import sys
 from pathlib import Path
 
+from snoutfox.cli import _say
 from snoutfox.formats import FormatError, load_mapping, load_requirements
 from snoutfox.junit import load_junit
 
@@ -69,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             embed, used = model.load(args.model_dir), f"all-MiniLM-L6-v2 sha256:{model.SHA256}"
         found = closest(clauses, [p.text for p in pieces], [p.loose for p in pieces], *load_examples(args.pack), embed)
     except (FormatError, model.ModelError, OSError, UnicodeDecodeError) as e:
-        print(f"invalid: {e}", file=sys.stderr)
+        _say(f"invalid: {e}", file=sys.stderr)
         return 2
     with args.out.open("x", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)

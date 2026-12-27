@@ -23,8 +23,9 @@ from .report import build_report, load_previous, render_comment, requirement_cha
 
 
 def _say(text: str, file=None) -> None:
-    """Print one line. CI services read `::x` at the start of a line and `##[x]` anywhere as commands."""
-    line = " ".join(text.splitlines()).replace("##[", "## [")
+    """Print one line. CI services read `::x` at the start of a line and `##[x]`, `##vso[x]` or `##teamcity[x]` anywhere
+    as commands. A terminal does the same with control characters."""
+    line = re.sub(r"##(?=\w*\[)", "## ", re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", " ".join(text.splitlines())))
     print(re.sub(r"^(\s*)::", r"\1: :", line), file=file)
 
 

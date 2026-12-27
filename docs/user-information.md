@@ -42,6 +42,8 @@ What protects you and your data:
 - **Old test results are still in the folder.** Snoutfox can't tell them from new ones. Empty the folder before each test run.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
   changes are recorded, or keep its hash somewhere else.
+- **You print a report file in a job log or a terminal.** It shows text from the input files as written, so Azure Pipelines
+  or TeamCity can read some of it as a command. Open the file instead, or keep it as an artifact.
 - **Your requirements are confidential.** The report holds their full text, unencrypted, the names of the linked tests and of
   failed tests without a requirement, the `status` or `result` word of a test that counts as not run, the path of every input
   file (for a folder or a pattern, of each file found in it), the release name and the commit. Test names can contain test

@@ -330,6 +330,17 @@ def test_message_never_starts_with_a_command(capsys):
     assert capsys.readouterr().out == "  : :error::x\n"
 
 
+@pytest.mark.parametrize("command", ["##[error]x", "##vso[task.setvariable variable=A]x", "##teamcity[buildStop]"])
+def test_message_never_holds_a_command(capsys, command):
+    _say(f"REQ-1: {command}")
+    assert capsys.readouterr().out == f"REQ-1: ## {command[2:]}\n"
+
+
+def test_message_holds_no_control_characters(capsys):
+    _say("REQ-1 \x1b[2Jgood\x07 \x9b1mbold\t| é ✓")
+    assert capsys.readouterr().out == "REQ-1  [2Jgood   1mbold | é ✓\n"
+
+
 def test_csv_with_semicolons_as_excel_writes_it(tmp_path):
     p = tmp_path / "r.csv"
     p.write_text(
