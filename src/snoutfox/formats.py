@@ -9,6 +9,7 @@ import json
 import math
 import sys
 import tomllib
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -116,14 +117,14 @@ def _score(raw: str, field: str, row: str, problems: list[str]) -> int:
 
 def load_toml(path: Path) -> dict:
     try:
-        return tomllib.loads(read_input(path).decode())
+        return tomllib.loads(read_input(path).decode("utf-8-sig"))
     except (ValueError, RecursionError) as e:  # also text that is not UTF-8
         raise FormatError(path, [f"not valid TOML: {e}"]) from None
 
 
 def load_json(path: Path):
     try:
-        data = json.loads(read_input(path).decode())
+        data = json.loads(read_input(path).decode("utf-8-sig"))
         json.dumps(data, ensure_ascii=False).encode()  # a lone surrogate can be read but not written to a report
     except (ValueError, RecursionError) as e:
         raise FormatError(path, [f"not valid JSON: {e}"]) from None
@@ -174,6 +175,7 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
     source = {f: mapping["columns"].get(f, f) for f in REQUIREMENT_COLUMNS}
     problems: list[str] = []
     raws: list[dict] = []
+    lines: list[int] = []  # the line where each row ends: a cell can hold a line break, and a line can be blank
     good = 0  # lines read without a CSV error
     try:
         with io.StringIO(read_input(path).decode("utf-8-sig"), newline="") as f:
@@ -196,9 +198,10 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
             for raw in reader:
                 raws.append(raw)
                 good = reader.line_num
+                lines.append(good)
             problems += [
                 f"line {n}: more cells than columns (put text that holds the separator in quotes)"
-                for n, raw in enumerate(raws, start=2)
+                for n, raw in zip(lines, raws)
                 if any(raw.get(None, []))
             ]
             rows = [
@@ -214,7 +217,7 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
         hint = " (is a quote not closed?)" if "end of data" in str(e) else ""
         raise FormatError(path, [f"line {good + 1}: not valid CSV: {e}{hint}"]) from None
     reqs, seen = [], set()
-    for n, r in enumerate(rows, start=2):
+    for n, r in zip(lines, rows):
         r = {k: v.strip() for k, v in r.items()}
         rid = r["id"]
         where = f"line {n} ({rid or 'no id'})"
@@ -282,7 +285,10 @@ def load_results(path: str | Path) -> Results:
         if not all(isinstance(item.get(k), str) and item[k] for k in ("requirement", "metric")):
             problems.append(f"{where}: requirement and metric are required")
             continue
-        results.append(Result(item["requirement"], item["metric"], float(value), item.get("source")))
+        source = item.get("source")
+        if source is not None and not isinstance(source, str):  # its type was never fixed
+            source = json.dumps(source, ensure_ascii=False)
+        results.append(Result(item["requirement"], item["metric"], float(value), source))
     if problems:
         raise FormatError(path, problems)
     return Results(data["release"], data["generated_at"], data.get("commit"), tuple(results))
@@ -342,9 +348,8 @@ def cross_check(reqs: list[Requirement], results: Results | None, packs: list[Pa
                 problems.append(
                     f"{res.requirement}: result metric {res.metric!r} does not match requirement metric {req.metric!r}"
                 )
-        ids = [res.requirement for res in results.results]
-        for dup in sorted({i for i in ids if ids.count(i) > 1}):
-            problems.append(f"{dup}: more than one result in the same run")
+        times = Counter(res.requirement for res in results.results)
+        problems += [f"{i}: more than one result in the same run" for i in sorted(times) if times[i] > 1]
     if packs:
         known = set().union(*(p.clause_ids() for p in packs))
         for r in reqs:

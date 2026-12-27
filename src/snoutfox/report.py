@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import secrets
+import shutil
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
+from os.path import commonprefix
 from pathlib import Path
 
 from .formats import SHA256, FormatError, Pack, Results, load_json, load_toml
@@ -15,7 +19,8 @@ from .judge import GAPS, Verdict, exact, ranked_gaps, rounded
 REPORT_SCHEMA = "evidence-report/1"
 REPORT_SCHEMAS = (REPORT_SCHEMA, "evidence-report/0")  # readable as --previous
 STATUSES = ("pass", *GAPS)
-COMMENT_ROWS = 30  # GitHub rejects a comment over 65,536 characters
+# GitHub rejects a comment over 65,536 characters. With these two it stays below, even if every character is escaped
+COMMENT_ROWS, COMMENT_CELL = 30, 180
 
 
 def _tool_version() -> str:
@@ -55,10 +60,14 @@ def build_report(
                 "statement": v.requirement.statement,
                 "status": v.status,
                 "value": v.value,
+                "value_source": v.source,
                 "metric": v.requirement.metric,
                 "comparator": v.requirement.comparator,
                 "threshold": v.requirement.threshold,
                 "rationale": v.requirement.rationale,
+                "impact": v.requirement.impact,
+                "likelihood": v.requirement.likelihood,
+                "change": v.requirement.change,
                 "risk": v.requirement.risk,
                 "clauses": list(v.requirement.clauses),
                 "components": list(v.requirement.components),
@@ -113,7 +122,15 @@ def load_previous(path: str | Path) -> dict:
 
 
 # What a requirement asks for, next to its criterion: report key -> name in the outputs.
-EDITABLE = {"statement": "statement", "rationale": "reason", "risk": "risk", "clauses": "clauses"}
+EDITABLE = {
+    "statement": "statement",
+    "rationale": "reason",
+    "risk": "risk",
+    "clauses": "clauses",
+    "components": "component",
+}
+# The factors of the risk score. If the score changed, that says it already
+FACTORS = {"impact": "impact", "likelihood": "likelihood", "change": "change score"}
 
 
 def _text(value) -> str:
@@ -147,7 +164,7 @@ def diff(previous: dict, current: dict) -> dict:
             {"id": i, "field": name, "from": _text(before[i][key]), "to": _text(after[i][key])}
             for i in after
             if i in before
-            for key, name in EDITABLE.items()
+            for key, name in (EDITABLE | (FACTORS if before[i].get("risk") == after[i].get("risk") else {})).items()
             if key in before[i] and key in after[i] and before[i][key] != after[i][key]
         ],
         "added": [i for i in after if i not in before],
@@ -168,12 +185,15 @@ def _fmt(value) -> str:
 
 
 # What GitHub would read as markup: punctuation, web addresses, and `_` unless it stands inside a word.
-_MARKUP = re.compile(r"[\\`*\[~|]|(?<=:)//|(?<=www)\.|(?<![^\W_])_|_(?![^\W_])|^[#>+-](?=\s|$)|^>", re.IGNORECASE)
+_MARKUP = re.compile(
+    r"[\\`*\[~|]|(?<=:)//|(?<=www)\.|(?<![^\W_])_|_(?![^\W_])|^(?:#{1,6}|[+-])(?=\s|$)|^>", re.IGNORECASE
+)
 
 
 def _cell(value) -> str:
     """Text from an input file, on one line and shown as written: no links, images, HTML or mentions."""
     text = _MARKUP.sub(r"\\\g<0>", " ".join(_fmt(value).splitlines()).strip())
+    text = re.sub(r"^(\d{1,9})([.)])(?=\s|$)", r"\1\\\2", text)  # `1.` starts a list
     text = re.sub(r"&(?=#?\w+;)", "&amp;", text)
     text = re.sub(r"<(?=[A-Za-z/!?])", "&lt;", text)
     return re.sub(r"(?<!\w)@(?=\w)", "@\u200b", text)  # a zero-width space keeps @name from notifying anyone
@@ -189,16 +209,29 @@ def _criterion(q: dict) -> str:
     return f"{q['metric']} {q['comparator']} {exact(q['threshold'])}"
 
 
-def _unlinked(r: dict) -> list[str]:
-    """Failed tests that no requirement names. Long lists and names are cut: GitHub limits a comment and a summary."""
-    names = r["unlinked_failed_tests"]
-    if not names:
+def _list(title: str, items: list[str]) -> list[str]:
+    """Long lists are cut: GitHub limits a comment and a summary."""
+    if not items:
         return []
-    lines = [f"{len(names)} failed test(s) are linked to no requirement, so they change no verdict:", ""]
-    lines += [f"- {_code(name[:200])}" for name in names[:COMMENT_ROWS]]
-    if len(names) > COMMENT_ROWS:
-        lines.append(f"- {len(names) - COMMENT_ROWS} more in the JSON and HTML reports")
-    return ["", *lines]
+    lines = ["", title, "", *(f"- {item}" for item in items[:COMMENT_ROWS])]
+    if len(items) > COMMENT_ROWS:
+        lines.append(f"- {len(items) - COMMENT_ROWS} more in the JSON and HTML reports")
+    return lines
+
+
+def _unlinked(r: dict) -> list[str]:
+    """Failed tests that no requirement names."""
+    names = r["unlinked_failed_tests"]
+    title = f"{len(names)} failed test(s) are linked to no requirement, so they change no verdict:"
+    return _list(title, [_code(name[:200]) for name in names])
+
+
+def _notes(reqs: list[dict]) -> list[str]:
+    """What makes the result of a linked test weaker than it looks."""
+    noted = [(q["id"], t) for q in reqs for t in q["tests"] if t["note"]]
+    said = {"passed": "passed", "failed": "failed", "skipped": "not run"}
+    items = [f"{_cell(i)}: {_code(t['name'][:200])} ({said[t['outcome']]}): {_cell(t['note'][:200])}" for i, t in noted]
+    return _list("Notes on linked tests:", items)
 
 
 def render_markdown(r: dict) -> str:
@@ -245,11 +278,13 @@ def render_markdown(r: dict) -> str:
     for q in r["requirements"]:
         noted = " (with a note)" if any(t["note"] for t in q["tests"]) else ""
         value = rounded(q["value"], q["comparator"], q["threshold"])
+        value += f" ({_cell(q['value_source'])})" if q["value_source"] else ""
         lines.append(
             f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(_criterion(q))} | {_cell(q['rationale'])} "
             f"| {value} | {q['tests_passed']}/{q['tests_failed']}/{q['tests_not_run']}{noted} "
             f"| {q['risk']} | {q['status']} |"
         )
+    lines += _notes(r["requirements"])
     lines += _components(r["requirements"])
     if r["clauses"]:
         lines += [
@@ -269,6 +304,22 @@ def render_markdown(r: dict) -> str:
     lines += ["", "## Provenance", "", "| Input | File | SHA-256 |", "|---|---|---|"]
     lines += [f"| {i['role']} | {_cell(i['path'])} | `{i['sha256']}` |" for i in r["inputs"]]
     return "\n".join(lines) + "\n"
+
+
+def _cut(text: str) -> str:
+    half = COMMENT_CELL // 2
+    return text if len(text) <= COMMENT_CELL else f"{text[:half]} … {text[-half:]}"
+
+
+def _differing(old: str, new: str) -> tuple[str, str]:
+    """Two texts to compare. Long ones lose the start and end that they share, so the first and last change show."""
+    if max(len(old), len(new)) <= COMMENT_CELL:
+        return old, new
+    start = len(commonprefix([old, new]))
+    end = min(len(commonprefix([old[::-1], new[::-1]])), len(old) - start, len(new) - start)
+    start, end = max(0, start - 40), max(0, end - 40)  # some of it, to find the place
+    old, new = ("…" * (start > 0) + text[start : len(text) - end] + "…" * (end > 0) for text in (old, new))
+    return old, new
 
 
 def render_comment(r: dict) -> str:
@@ -306,12 +357,15 @@ def render_comment(r: dict) -> str:
     rows.sort(key=lambda row: row[0])
     commit = f", commit {_code(str(d['previous_commit'])[:12])}" if d["previous_commit"] else ""
     lines.append(
-        f"Compared with the report for {_code(d['previous_release'])}{commit} ({_cell(d['previous_generated_at'])}):"
+        f"Compared with the report for {_code(_cut(str(d['previous_release'])))}{commit} "
+        f"({_cell(d['previous_generated_at'])}):"
     )
     lines.append("")
     if rows:
         lines += ["| Change | Requirement | Before | Now | Why |", "|---|---|---|---|---|"]
-        lines += ["| " + " | ".join(_cell(x) for x in row[1:]) + " |" for row in rows[:COMMENT_ROWS]]
+        for _, *row in rows[:COMMENT_ROWS]:
+            what, i, old, new, why = map(_fmt, row)
+            lines.append("| " + " | ".join(_cell(_cut(x)) for x in (what, i, *_differing(old, new), why)) + " |")
         if len(rows) > COMMENT_ROWS:
             lines += ["", f"{len(rows) - COMMENT_ROWS} more in the full report."]
     else:
@@ -355,13 +409,35 @@ def _components(reqs: list[dict]) -> list[str]:
     return lines
 
 
+def link_in_checkout(name: str) -> Path | None:
+    """A link on the way to this path that lies in a Git checkout or below the current folder, or None.
+
+    Someone else's branch can bring one, and text from the branch would then go to a place that the branch chooses."""
+    here = Path.cwd()
+    path = here / name
+    for link in (path, *path.parents):
+        if link.is_symlink():
+            folder = Path(os.path.realpath(link.parent))
+            if any(os.path.exists(p / ".git") or p == here != p.parent for p in (folder, *folder.parents)):
+                return link
+    return None
+
+
 def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path, Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     stem = "evidence-" + (re.sub(r"[^A-Za-z0-9._-]+", "_", report["release"]) or "unversioned")[:100]
-    json_path, md_path, html_path = (out / f"{stem}.{ext}" for ext in ("json", "md", "html"))
+    paths = [out / f"{stem}.{ext}" for ext in ("json", "md", "html")]
     texts = json.dumps(report, indent=2) + "\n", render_markdown(report), render_html(report)
-    "".join(texts).encode()  # text that can't be written stops here, before the first file
-    for path, text in zip((json_path, md_path, html_path), texts):
-        path.write_text(text, encoding="utf-8")
-    return json_path, md_path, html_path
+    # Written next to the last report, then moved over it: a full disk leaves no mix of two reports, and a link is
+    # replaced, not followed. Not in a folder from `tempfile`: on Windows, its files stay closed to other users
+    new = out / f".snoutfox-{secrets.token_hex(4)}"
+    new.mkdir()
+    try:
+        for path, text in zip(paths, texts):
+            (new / path.name).write_text(text, encoding="utf-8")
+        for path in paths:
+            (new / path.name).replace(path)
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+    return tuple(paths)

@@ -45,7 +45,7 @@ inputs:
     required: false
     default: snoutfox-report
   artifact-name:
-    description: Name of the uploaded report artifact. Empty to skip the upload.
+    description: Name of the uploaded report artifact. Each job of a matrix needs its own. Empty to skip the upload.
     required: false
     default: snoutfox-evidence
   pr-diff:
@@ -85,15 +85,26 @@ runs:
         # Push runs only: a pull request can't supply the report it is compared with.
         workflow="${WORKFLOW_REF%%@*}"
         runs=$(gh api -X GET "repos/$GH_REPO/actions/workflows/${workflow##*/}/runs" -f branch="$BASE_REF" \
-          -f event=push -f status=completed -F per_page=10 --jq '.workflow_runs[].id') \
+          -f event=push -f status=completed -F per_page=10 --jq '.workflow_runs[] | "\(.id):\(.head_sha)"') \
           || { echo "::notice::Snoutfox can't list runs of $BASE_REF (needs 'actions: read'), so there is nothing to compare with"; exit 0; }
+        branch=${BASE_REF//\%/%25}  # as GitHub's address needs it
+        branch=${branch//\#/%23}
         shopt -s nullglob
         for run in $runs; do
+          commit=${run#*:}
+          run=${run%:*}
           dir=$(mktemp -d "$RUNNER_TEMP/snoutfox-base.XXXXXX")
           gh run download "$run" --name "$ARTIFACT" --dir "$dir" 2>/dev/null || continue
+          # The list also has the runs of a tag with the branch's name, and that can be at a commit nobody merged.
+          place=$(gh api "repos/$GH_REPO/compare/$commit...refs/heads/$branch" --jq .status) \
+            || place="no answer: this needs 'contents: read'"
+          if [ "$place" != identical ] && [ "$place" != ahead ]; then
+            echo "not comparing with run $run: GitHub doesn't show its commit on $BASE_REF ($place)"
+            continue
+          fi
           reports=("$dir"/evidence-*.json)
           if [ ${#reports[@]} -gt 1 ]; then  # the first by name may be an old release with a looser limit
-            echo "::warning::The '$ARTIFACT' artifact of $BASE_REF, run $run, holds ${#reports[@]} reports, so Snoutfox compares with none of them. Use a report-dir that holds nothing else"
+            echo "::warning::The '$ARTIFACT' artifact of $BASE_REF, run $run, holds ${#reports[@]} reports, so Snoutfox compares with none of them. From version 0.4.2 on, the Action uploads only one"
             exit 0
           fi
           if [ ${#reports[@]} -eq 1 ]; then
@@ -153,16 +164,22 @@ runs:
         fi
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         for md in "$IN_REPORT_DIR"/evidence-*.md; do
-          if [ -f "$md" ] && [[ "$old" != *"$(cksum "$md")"* ]]; then cat "$md" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f "$md" ] && [ ! -L "$md" ] && [[ "$old" != *"$(cksum "$md")"* ]]; then
+            cat "$md" >> "$GITHUB_STEP_SUMMARY"
+            echo "report=${md%.md}" >> "$GITHUB_OUTPUT"
+          fi
         done
         exit 0
     - name: Upload report
-      if: inputs.artifact-name != ''
+      if: inputs.artifact-name != '' && steps.check.outputs.report != ''
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: ${{ inputs.artifact-name }}
-        path: ${{ inputs.report-dir }}
-        if-no-files-found: ignore
+        # Not the whole folder: a pull request can bring a link in it, and the upload would take the file behind that
+        path: |
+          ${{ steps.check.outputs.report }}.json
+          ${{ steps.check.outputs.report }}.md
+          ${{ steps.check.outputs.report }}.html
     - name: Comment on the pull request
       if: github.event_name == 'pull_request' && inputs.pr-diff == 'true'
       shell: bash
@@ -178,14 +195,20 @@ runs:
         body="$RUNNER_TEMP/snoutfox-comment.md"
         text=$(cat "$body" 2>/dev/null) || text="### Snoutfox: invalid input, no report for this commit"
         printf '%s\n%s\n\n[Full report](%s)\n' "$marker" "$text" "$RUN_URL" > "$body"
-        skip() { echo "::notice::Snoutfox can't comment on this pull request (needs 'pull-requests: write'; forks never get it). The report is in the job summary"; exit 0; }
+        errors="$RUNNER_TEMP/snoutfox-gh.txt"
+        skip() {
+          why=$(head -n 1 "$errors")
+          echo "::notice::Snoutfox can't comment on this pull request. GitHub's answer: ${why#gh: }. A 403 means that the job has no 'pull-requests: write', and pull requests from forks never get it. The report is in the job summary"
+          exit 0
+        }
         # Only the bot's own comment: anyone can write a comment that starts with the marker.
         ids=$(MARKER="$marker" gh api "repos/$GH_REPO/issues/$PR/comments?per_page=100" --paginate \
-          --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.MARKER))) | .id') || skip
+          --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.MARKER))) | .id' \
+          2> "$errors") || skip
         if [ -n "$ids" ]; then
-          gh api -X PATCH "repos/$GH_REPO/issues/comments/${ids%%$'\n'*}" -F body=@"$body" --silent || skip
+          gh api -X PATCH "repos/$GH_REPO/issues/comments/${ids%%$'\n'*}" -F body=@"$body" --silent 2> "$errors" || skip
         else
-          gh api "repos/$GH_REPO/issues/$PR/comments" -F body=@"$body" --silent || skip
+          gh api "repos/$GH_REPO/issues/$PR/comments" -F body=@"$body" --silent 2> "$errors" || skip
         fi
     - name: Fail on gaps or invalid input
       if: steps.check.outputs.exit-code != '0'

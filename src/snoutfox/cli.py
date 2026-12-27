@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -18,8 +19,15 @@ from .formats import (
     resolve_pack,
 )
 from .judge import GAPS, PASS, UNTESTED, judge, ranked_gaps
-from .junit import apply_links, find_junit, load_junit, unlinked_failures
-from .report import build_report, load_previous, render_comment, requirement_changes, write_report
+from .junit import apply_links, find_junit, load_junit, look_alikes, unlinked_failures
+from .report import (
+    build_report,
+    link_in_checkout,
+    load_previous,
+    render_comment,
+    requirement_changes,
+    write_report,
+)
 
 
 def _say(text: str, file=None) -> None:
@@ -40,7 +48,7 @@ def _load(args: argparse.Namespace):
         mapping = load_mapping(args.mapping) if args.mapping else None
         reqs = load_requirements(args.requirements, mapping)
         results = load_results(args.results) if args.results else None
-        pack_files = [resolve_pack(p) for p in args.pack]
+        pack_files = list(dict.fromkeys(resolve_pack(p) for p in args.pack))  # each pack once
         packs = [load_pack(path) for path, _ in pack_files]
         links = load_links(args.links) if args.links else {}
         args.junit = find_junit(args.junit)
@@ -92,6 +100,11 @@ def _check(args: argparse.Namespace) -> int:
     if args.fail_on_requirement_change and not args.previous:
         _say("invalid: --fail-on-requirement-change needs --previous", file=sys.stderr)
         return 2
+    for output in (args.report_dir, args.pr_comment):
+        if output and (link := link_in_checkout(output)):
+            _say(f"invalid: {output}: {link} is a link, and someone else's branch can bring one.", file=sys.stderr)
+            _say(f"If it is yours, use {os.path.realpath(output)} instead", file=sys.stderr)
+            return 2
     for name in ("release", "commit"):
         given, stated = getattr(args, name), getattr(results, name, None)
         if given and stated and given != stated:
@@ -151,6 +164,14 @@ def _check(args: argparse.Namespace) -> int:
         _say("Put the requirement ID in the test's name, use @pytest.mark.req (needs snoutfox where the tests run),")
         _say("or list the test names in a links file (--links). An ID that is only a number, a plain word, or one")
         _say("letter and a number needs one of the last two.")
+    untested = {v.requirement.id for v in verdicts if v.status == UNTESTED}
+    unclear = [group for group in look_alikes(r.id for r in reqs) if untested & {*group}]
+    if tests and unclear:
+        print()
+        _say("A test's name can't tell these IDs apart, because capital letters, '-' and '_' make no difference there.")
+        _say("So a passed test doesn't count for any of them. Use @pytest.mark.req or a links file (--links):")
+        for group in unclear:
+            _say(f"  {', '.join(group)}")
     if touched:
         print()
         _say("Requirements changed or removed since the previous report, for a person to check:")
@@ -219,7 +240,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except OSError as e:  # missing or unreadable file: invalid input (exit 2), not a gap (exit 1)
-        _say(f"invalid: {e.filename}: {e.strerror}", file=sys.stderr)
+        path = e.filename2 or e.filename  # the first one if a file can't be moved there; neither if the disk is full
+        _say(f"invalid: {path}: {e.strerror}" if path else f"invalid: {e.strerror}", file=sys.stderr)
         return 2
     except UnicodeEncodeError as e:  # a file name or argument with a byte that is not UTF-8
         text = e.object[: e.end].split()[-1].strip("`")

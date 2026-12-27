@@ -276,6 +276,7 @@ def render_html(r: dict) -> str:
     rows = [
         f'<tr id="req-{_e(q["id"])}"><td class="mono id">{_e(q["id"])}</td><td>{_e(q["statement"])}'
         + (f"<small>{_e(q['rationale'])}</small>" if q["rationale"] else "")
+        + (f"<small>Value from {_e(q['value_source'])}</small>" if q["value_source"] else "")
         + _tests(q["tests"])
         + f'</td><td class="mono">{_crit(q)}</td><td class="num mono">{_value(q)}</td>'
         f'<td class="num">{q["tests_passed"]}/{q["tests_failed"]}/{q["tests_not_run"]}</td>'

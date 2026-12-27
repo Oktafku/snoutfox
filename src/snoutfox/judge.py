@@ -34,6 +34,7 @@ class Verdict:
     value: float | None
     tests: tuple[TestCase, ...]  # every linked test, also the skipped ones
     reason: str
+    source: str | None = None  # where the value comes from, for people
 
     @property
     def tests_passed(self) -> int:
@@ -49,7 +50,7 @@ class Verdict:
 
 
 def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase]) -> list[Verdict]:
-    values = {r.requirement: r.value for r in (results.results if results else ())}
+    results_by_id = {r.requirement: r for r in (results.results if results else ())}
     by_id: dict[str, list[TestCase]] = {}
     for t in tests:
         for i in t.requirements:
@@ -60,7 +61,8 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
         linked = [t for t in named if t.outcome != "skipped"]
         failed = sum(t.outcome == "failed" for t in linked)
         passed = len(linked) - failed
-        value = values.get(req.id)
+        result = results_by_id.get(req.id)
+        value, source = (result.value, result.source) if result else (None, None)
         not_run = f"; {len(named) - len(linked)} linked test(s) count as not run" if len(named) > len(linked) else ""
         if req.measured:
             limit = f"{req.comparator} {exact(req.threshold)}"
@@ -86,7 +88,7 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
                 status, reason = UNTESTED, f"no metric, and its {len(named)} linked test(s) count as not run"
             else:
                 status, reason = UNTESTED, "no metric and no linked test"
-        verdicts.append(Verdict(req, status, value, tuple(named), reason))
+        verdicts.append(Verdict(req, status, value, tuple(named), reason, source))
     return verdicts
 
 

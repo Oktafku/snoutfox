@@ -17,7 +17,7 @@ copy them into one folder:
 - [`model.safetensors`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/model.safetensors)
 - [`vocab.txt`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/vocab.txt)
 
-Then, from a clone (the add-on is not on PyPI):
+Then, from a clone. The add-on is not on PyPI, so a package of that name there is not ours:
 
 ```bash
 cd suggest

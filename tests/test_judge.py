@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tracemalloc
@@ -124,6 +125,7 @@ def test_natural_test_names_link(tmp_path, name):
         "REQ-1-SEC other",
         "XREQ-1 other",
         "AREQ_1_rejects",
+        "NOTDISABLED_REQ_1_rejects",
     ],
 )
 def test_names_of_other_requirements_do_not_link(tmp_path, name):
@@ -135,6 +137,35 @@ def test_the_longer_known_id_wins(tmp_path):
     assert linked_by_name(tmp_path, "REQ-1-SEC works", *ids) == ["REQ-1-SEC"]
     assert linked_by_name(tmp_path, "test_req_1_sec_works", *ids) == []  # doubtful, and surely not REQ-1
     assert linked_by_name(tmp_path, "SRS-1.1 works", *ids) == ["SRS-1.1"]
+
+
+def test_a_pass_does_not_link_to_ids_that_its_name_cannot_tell_apart(tmp_path, capsys):
+    """One passed test made REQ-1, REQ_1 and req-1 pass, although it can only be about one of them."""
+    ids = ("REQ-1", "REQ_1", "req-1", "REQ-2")
+
+    def links(case):
+        (c,) = load_junit(junit(tmp_path, case), set(ids))
+        return c.requirements
+
+    assert links('<testcase name="test_req_1_rejects"/>') == ()
+    assert links('<testcase name="REQ-1 rejects"/>') == ()
+    assert links('<testcase name="test_req_2_works"/>') == ("REQ-2",)
+    assert links('<testcase name="REQ-1"><failure/></testcase>') == ("REQ-1", "REQ_1", "req-1")  # no failure is lost
+    prop = '<properties><property name="{}" value="REQ_1"/></properties>'
+    for name in ("req", "cmake_labels"):  # these are exact
+        assert links(f'<testcase name="a">{prop.format(name)}</testcase>') == ("REQ_1",)
+
+    rows = "REQ-1,Rejects,,,,,3,3,3,\nREQ_1,Shows,,,,,1,1,1,\nREQ-2,Works,,,,,1,1,1,\n"
+    xml = junit(tmp_path, '<testcase classname="t" name="test_req_1"/><testcase classname="t" name="test_req_2"/>')
+    assert check(tmp_path, "--junit", xml, reqs=rows) == 1
+    out = capsys.readouterr().out
+    assert "1 pass, 0 fail, 0 no result, 2 untested" in out
+    assert "  REQ-1, REQ_1\n" in out and "--links" in out
+    listed = write(tmp_path, "links.toml", '[links]\nREQ-1 = ["t::test_req_1"]\nREQ_1 = ["t::test_req_2"]')
+    assert check(tmp_path, "--junit", xml, "--links", listed, reqs=rows) == 0
+    assert "can't tell" not in capsys.readouterr().out  # nothing is missing
+    assert check(tmp_path, reqs=rows) == 1
+    assert "can't tell" not in capsys.readouterr().out  # and here it is not about names
 
 
 def test_an_id_without_letters_links_by_property_only(tmp_path):
@@ -177,9 +208,10 @@ def test_suite_names_and_cmake_labels_link(tmp_path):
 def test_a_test_that_did_not_run_is_not_a_pass(tmp_path, capsys):
     reqs = write(tmp_path, "r.csv", HEADER + "R-1,s,,,,,1,1,1,\n")
     # GoogleTest writes DISABLED_ tests like this, without <skipped>
-    xml = junit(tmp_path, '<testcase classname="R_1" name="DISABLED_Works" status="notrun" result="suppressed"/>')
-    assert main(["check", "--requirements", str(reqs), "--junit", str(xml)]) == 1
-    assert "R-1: no metric, and its 1 linked test(s) count as not run" in capsys.readouterr().out
+    for names in ('classname="R_1" name="DISABLED_Works"', 'classname="Login" name="DISABLED_R_1_Works"'):
+        xml = junit(tmp_path, f'<testcase {names} status="notrun" result="suppressed"/>')
+        assert main(["check", "--requirements", str(reqs), "--junit", str(xml)]) == 1
+        assert "R-1: no metric, and its 1 linked test(s) count as not run" in capsys.readouterr().out
 
 
 TAP = "TAP version 13\n1..3\nok 1 /a\nok 2 /b # SKIP needs root\nok 3 /c # skip\n"
@@ -224,6 +256,52 @@ def test_a_check_that_says_not_ok_fails_the_program(tmp_path):
     # in a subtest the indented lines are summed up by the line of their parent
     assert case("    not ok 1 - inner\n    1..1\nnot ok 1 - outer # TODO later\nok 2 - b")[0] == "passed"
     assert case("looks not ok 1\nnot ok, but no check")[0] == "passed"
+
+
+CUT = "...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+
+
+@pytest.mark.parametrize(
+    ("output", "outcome", "note"),
+    [
+        ("1..3\nok 1\nok 2", "failed", "its output shows 2 of 3 planned checks"),
+        ("ok 1\nok 2\n1..3  # the plan can come last", "failed", "its output shows 2 of 3 planned checks"),
+        ("1..3", "failed", "its output shows 0 of 3 planned checks"),
+        ("1..3\nok 1\nBail out! no database", "failed", "its output says 'Bail out!'"),
+        ("1..1\nok 1\nbail out!", "failed", "its output says 'bail out!'"),
+        ("1..2\nok 1\nok 2\n1..2\nok 1", "failed", "its output shows 3 of 4 planned checks"),  # two programs
+        ("1..2\nok 1\nok 2\n1..1\nok 1", "passed", ""),
+        ("1..1\nok 1\nok 2", "passed", ""),  # more than planned: nothing is missing
+        ("1..3 is a range\nok 1", "passed", ""),
+        # The line of its parent sums a subtest up, but doesn't replace a line at the outer level
+        ("1..1\n    1..2\n    ok 1\n    Bail out! expected\nok 1 - parent", "passed", ""),
+        ("1..2\n    1..1\n    ok 1\nok 1 - parent", "failed", "its output shows 1 of 2 planned checks"),
+        ("1..0", "skipped", "the whole program was skipped"),
+        ("1..0\n1..1\nok 1", "passed", ""),
+        # Two programs, the first one was skipped: that doesn't hide what happened to the second
+        ("1..0 # SKIP no network\n1..2\nok 1\nnot ok 2", "failed", "1 of 2 checks inside it failed (not ok)"),
+        ("1..0 # SKIP no network\n1..2\nok 1", "failed", "its output shows 1 of 2 planned checks"),
+        ("1..0 # SKIP no network\n1..1\nok 1", "skipped", "the whole program was skipped"),
+        ("1..2\nok 1 # SKIP\nok 2 # SKIP\nok - done", "skipped", "all 2 checks inside it were skipped"),
+        ("1..1\nok 1 # SKIP\nok - done", "skipped", "all 1 checks inside it were skipped"),
+        ("1..2\n    ok 1 # SKIP\n    ok 2 # SKIP\nok 1\nok 2", "passed", "2 of 4 checks inside it were skipped"),
+        # CTest keeps the first 1,024 bytes of what a passed test printed
+        ("1..60\nok 1\nok 2 - a" + CUT, "passed", "CTest cut its output, so a failed check in it may not show"),
+        (
+            "ok 1\nok 2 # SKIP\nok 3" + CUT.replace("[This part", "The rest"),
+            "passed",
+            "1 of 3 checks inside it were skipped; CTest cut its output, so a failed check in it may not show",
+        ),
+        ("1..60\n# a long comment" + CUT, "passed", "CTest cut its output, so a failed check in it may not show"),
+        ("1..2\nok 1\nok 2\n# a long comment" + CUT, "passed", ""),
+        ("1..60\nok 1\nBail out! no database\n" + CUT, "failed", "its output says 'Bail out!'"),
+        ("a long log of a program that has no TAP" + CUT, "passed", ""),
+    ],
+)
+def test_a_tap_program_that_broke_off_is_not_a_pass(tmp_path, output, outcome, note):
+    """TAP says how many checks there are, so that a program can't stop early unseen. CTest goes by the exit code."""
+    xml = junit(tmp_path, f'<testcase name="R-1" status="run"><system-out>{output}</system-out></testcase>')
+    assert [(c.outcome, c.note) for c in load_junit(xml, {"R-1"})] == [(outcome, note)]
 
 
 @pytest.mark.parametrize(
@@ -361,8 +439,128 @@ def test_a_failure_that_only_the_suite_reports_is_not_lost(tmp_path, capsys):
         assert outcomes(tmp_path, suite, "R-1") == [("passed", ("R-1",)), ("failed", ("R-1",))]
     assert check(tmp_path, "--junit", tmp_path / "j.xml") == 1
     assert "failed test: s::(suite): the suite reports a failure" in capsys.readouterr().out
+    both = '<testsuite name="s"><error message="tear-down"/><testcase name="R-1"><failure/></testcase></testsuite>'
+    assert outcomes(tmp_path, both, "R-1") == [("failed", ("R-1",)), ("failed", ("R-1",))]
     shown = '<testsuite failures="3"><testcase name="R-1"><failure/></testcase></testsuite>'
     assert outcomes(tmp_path, f"<testsuites failures='3'>{shown}</testsuites>", "R-1") == [("failed", ("R-1",))]
+
+
+@pytest.mark.parametrize(
+    ("printed", "note"),
+    [
+        ("<system-out>1..3\nok 1 - REQ-1 starts</system-out>", "its output shows 1 of 3 planned checks"),
+        ("<system-out>ok 1 - REQ-1 starts\nBail out! no board</system-out>", "its output says 'Bail out!'"),
+        (
+            "<system-out>ok 1 - REQ-1 starts</system-out>"
+            "<system-err>\n(test program exited with status code -11)</system-err>",
+            "its output says '(test program exited with status code -11)'",
+        ),
+        ("<system-out>1..1\nok 1 - REQ-1 starts</system-out><system-err/>", None),
+        ("<system-out>1..1\nok: REQ-1 starts</system-out>", None),  # Meson takes that for a check, too
+    ],
+)
+def test_a_tap_program_that_broke_off_in_meson_is_not_a_pass(tmp_path, printed, note):
+    """Meson says ERROR on the command line, but its file has one passed test for each check that ran."""
+    case = '<testcase name="1 - REQ-1 starts" classname="t.t:tap"/>'
+    xml = f'<testsuites><testsuite name="t.t:tap" tests="1" errors="0">{case}{printed}</testsuite></testsuites>'
+    found = load_junit(write(tmp_path, "j.xml", xml), {"REQ-1"})
+    assert [(c.outcome, c.note) for c in found] == [("passed", "")] + ([("failed", note)] if note else [])
+    assert {c.requirements for c in found} == {("REQ-1",)}
+    # A failed check explains the exit code, and it is in the file
+    failed = xml.replace("</testsuite>", '<testcase name="2" classname="t.t:tap"><failure/></testcase></testsuite>')
+    assert outcomes(tmp_path, failed, "REQ-1") == [("passed", ("REQ-1",)), ("failed", ())]
+
+
+@pytest.mark.parametrize(
+    ("plan", "note"),
+    [
+        ("1..2", None),
+        ("1..02", None),
+        ("# no plan", None),
+        ("1..2\n    1..1", None),  # a subtest has its own
+        ("1..1", "its plan 1..1 doesn't fit the 2 checks that ran"),
+        ("1..1\n1..1", "its output has 2 plans"),
+        ("1..0 # SKIP no board\n1..2", "its output has 2 plans"),
+    ],
+)
+def test_a_plan_that_does_not_fit_is_an_error_in_meson(tmp_path, plan, note):
+    """Meson says ERROR on the command line. If the program then crashes, the file has no trace of that at all."""
+    cases = "".join(f'<testcase name="{n} - REQ-1" classname="t.t:tap"/>' for n in (1, 2))
+    # A known failure (# TODO) has no <failure/> in Meson's file
+    printed = f"<system-out>{plan}\nok 1 - REQ-1\nnot ok 2 - REQ-1 # TODO</system-out>"
+    xml = f'<testsuite name="t.t:tap" tests="2" errors="0">{cases}{printed}</testsuite>'
+    found = load_junit(write(tmp_path, "j.xml", xml), {"REQ-1"})
+    assert [(c.outcome, c.note) for c in found if c.outcome != "passed"] == ([("failed", note)] if note else [])
+    # Meson looks for checks and plans only in there, not in what the program writes to stderr
+    logged = xml.replace("</testsuite>", "<system-err>1..3 items read\nok then</system-err></testsuite>")
+    assert load_junit(write(tmp_path, "j.xml", logged), {"REQ-1"}) == found
+    # Only Meson writes tests like that: a number, the suite's name, no time. Elsewhere, a test can start programs
+    for meson, other in (
+        ('name="2 -', 'name="two'),
+        ('classname="t.t:tap"', 'classname="C"'),
+        ('tap"/>', 'tap" time="0"/>'),
+    ):
+        assert {o for o, _ in outcomes(tmp_path, xml.replace(meson, other))} == {"passed"}
+    assert outcomes(tmp_path, xml.replace(cases, "").replace(plan, "1..9 are free").replace("ok ", "# ")) == []
+
+
+@pytest.mark.parametrize(
+    ("numbers", "note"),
+    [
+        ((1, 2), None),
+        ((2, 1), None),
+        (range(1, 11), None),
+        ((1, 3), "its checks are numbered up to 3, but 2 ran"),
+        ((1, 1), "its checks are numbered up to 1, but 2 ran"),
+        ((1, "9" * 5000), "its checks are numbered up to 999999999, but 2 ran"),  # Python refuses to read such a number
+    ],
+)
+def test_a_missing_check_number_is_an_error_in_meson(tmp_path, numbers, note):
+    cases = "".join(f'<testcase name="{n} - REQ-1" classname="t.t:tap"/>' for n in numbers)
+    printed = "\n".join(f"ok {n} - REQ-1" for n in numbers)
+    xml = f'<testsuite name="t.t:tap" tests="2">{cases}<system-out>{printed}</system-out></testsuite>'
+    found = load_junit(write(tmp_path, "j.xml", xml), {"REQ-1"})
+    assert [(c.outcome, c.note) for c in found if c.outcome != "passed"] == ([("failed", note)] if note else [])
+    # Without a line `ok` for each test, a number is just the start of a name: "3 retries are enough"
+    assert {o for o, _ in outcomes(tmp_path, xml.replace("ok 1 ", "OK 1 "))} == {"passed"}
+
+
+# as Bazel's generate-xml.sh writes a program that writes no XML file itself
+BAZEL = """<testsuites>
+  <testsuite name="x/req_1_test" tests="1" failures="0" errors="0">
+    <testcase name="x/req_1_test" status="run" duration="1" time="1"></testcase>
+      <system-out>
+Generated test.log (if the file is not UTF-8, then this may be unreadable):
+<![CDATA[Executing tests from //x:req_1_test
+-----------------------------------------------------------------------------
+{}]]>
+      </system-out>
+    </testsuite>
+</testsuites>"""
+
+
+@pytest.mark.parametrize(
+    ("output", "outcome", "note"),
+    [
+        ("1..3\nok 1\nok 2\nok 3", "passed", ""),
+        ("1..2\n?[32mok 1?[0m\n?[32mok 2?[0m", "passed", ""),  # Bazel writes `?` for a character that XML can't hold
+        ("1..3\nok 1\nok 2", "failed", "its output shows 2 of 3 planned checks"),
+        ("1..2\nok 1\nnot ok 2", "failed", "1 of 2 checks inside it failed (not ok)"),
+        ("1..0 # SKIP no device", "skipped", "the whole program was skipped"),
+        ("Ran 0 tests in 0.000s\n\nOK", "skipped", "its output says that no test ran"),
+    ],
+)
+def test_bazel_writes_the_output_of_a_program_next_to_its_test(tmp_path, output, outcome, note):
+    found = load_junit(write(tmp_path, "j.xml", BAZEL.format(output)), {"REQ-1"})
+    assert [(c.outcome, c.requirements, c.note) for c in found] == [(outcome, ("REQ-1",), note)]
+
+
+def test_a_program_that_a_test_starts_can_have_more_checks_than_the_suite_has_tests(tmp_path):
+    """Gradle writes everything that the tests of a class printed next to them."""
+    both = '<testcase name="a" classname="C"/><testcase name="b" classname="C"/>'
+    xml = f'<testsuite name="C" tests="2">{both}<system-out>1..3\nok 1\nok 2\nok 3{{}}</system-out></testsuite>'
+    assert [o for o, _ in outcomes(tmp_path, xml.format(""))] == ["passed", "passed"]
+    assert [o for o, _ in outcomes(tmp_path, xml.format("\n1..1"))] == ["passed", "passed", "failed"]
 
 
 def test_a_parent_whose_subtests_were_all_skipped_is_not_a_pass(tmp_path):
@@ -441,7 +639,9 @@ def test_a_suite_that_failed_before_its_tests_fails_the_requirement_it_names(tmp
 
 def test_a_flaky_pass_and_tests_that_did_not_run_are_named(tmp_path, capsys):
     xml = junit(
-        tmp_path, '<testcase name="R-1 a"><flakyFailure/></testcase><testcase name="R-1 b"><skipped/></testcase>'
+        tmp_path,
+        '<testcase name="R-1 a"><flakyFailure>not ok 1</flakyFailure></testcase>'
+        '<testcase name="R-1 b"><skipped/></testcase>',
     )
     assert check(tmp_path, "--junit", xml, "--report-dir", tmp_path / "o") == 0
     out = capsys.readouterr().out
@@ -671,6 +871,15 @@ def test_a_parent_that_failed_because_of_a_subtest_is_not_listed(tmp_path, capsy
     assert "change no verdict:\n  pkg::TestB/other\n  pkg::TestC\n" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(("noted", "more"), [(30, []), (40, ["- 10 more in the JSON and HTML reports"])])
+def test_a_long_list_of_notes_is_cut_for_github(tmp_path, noted, more):
+    cases = "".join(f'<testcase name="R-1 {i}{"x" * 3000}"><flakyFailure/></testcase>' for i in range(noted))
+    cases += '<testcase name="R-1 has no note"/>'
+    assert check(tmp_path, "--junit", junit(tmp_path, cases), "--report-dir", tmp_path / "o") == 0
+    text = (tmp_path / "o/evidence-unversioned.md").read_text(encoding="utf-8")
+    assert re.findall("^- [0-9]+ more .*$", text, re.M) == more and len(text) < 12_000
+
+
 def test_a_long_list_of_unlinked_failures_is_cut_for_github(tmp_path):
     cases = "".join(f'<testcase name="n{i}{"x" * 3000}"><failure/></testcase>' for i in range(40))
     comment = tmp_path / "c.md"
@@ -754,6 +963,18 @@ def test_junit_takes_several_files_folders_and_patterns_once_each(tmp_path, caps
         assert str(given) in capsys.readouterr().err
 
 
+def test_an_empty_junit_argument_is_not_the_current_folder(tmp_path, monkeypatch, capsys):
+    """`--junit "$FILES"` with a variable that isn't set read every XML file below the working folder."""
+    monkeypatch.chdir(tmp_path)
+    junit(tmp_path, '<testcase name="R-1"/>')
+    assert check(tmp_path, "--junit", "") == 2
+    assert capsys.readouterr().err.splitlines() == [
+        "invalid: --junit",
+        "  - an empty name (a variable that isn't set?)",
+    ]
+    assert check(tmp_path, "--junit", ".") == 0
+
+
 def test_one_wrong_id_is_one_message(tmp_path, capsys):
     prop = '<properties><property name="req" value="R-9"/></properties>'
     xml = junit(tmp_path, "".join(f'<testcase classname="t" name="n{i}">{prop}</testcase>' for i in range(300)))
@@ -801,6 +1022,8 @@ def test_skips_inside_a_passing_test_show_in_every_output(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Passed, with a note" in out
     assert "  R-1: t::R-1: 2 of 3 checks inside it were skipped" in out
-    assert "| 1/0/0 (with a note) |" in (tmp_path / "o/evidence-unversioned.md").read_text(encoding="utf-8")
+    md = (tmp_path / "o/evidence-unversioned.md").read_text(encoding="utf-8")
+    assert "| 1/0/0 (with a note) |" in md
+    assert "\n\nNotes on linked tests:\n\n- R-1: `t::R-1` (passed): 2 of 3 checks inside it were skipped\n\n" in md
     html = (tmp_path / "o/evidence-unversioned.html").read_text(encoding="utf-8")
     assert "<summary>1 linked test (with a note)</summary>" in html

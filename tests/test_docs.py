@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from snoutfox.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +34,7 @@ def test_design_doc_has_its_two_diagrams():
     assert (ROOT / "docs/design.md").read_text(encoding="utf-8").count("```mermaid") == 2
 
 
+@pytest.mark.skipif(not (ROOT / ".github").exists(), reason="the source package has only a part of the repo")
 def test_readme_links_point_to_files_in_the_repo():
     """The README also shows on PyPI, so its links and pictures are full addresses on main."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

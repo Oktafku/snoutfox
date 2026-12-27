@@ -1,7 +1,12 @@
+import errno
 import json
+import os
 import re
+import sys
 import tomllib
 from pathlib import Path
+
+import pytest
 
 from snoutfox import report
 from snoutfox.cli import main
@@ -155,6 +160,42 @@ def test_comment_is_capped():
     assert "7 more in the full report." in md
 
 
+def test_comment_fits_what_github_accepts():
+    """GitHub refuses a comment of more than 65,536 characters."""
+    same = "The control unit " + "keeps the state it had " * 50
+    before = [
+        _req(f"R-{i}") | {"statement": f"{same}and stops within {i} ms. {same}", "clauses": []} for i in range(30)
+    ]
+    after = [q | {"statement": q["statement"].replace("stops within", "may stop after")} for q in before]
+    md = _comment(before, after)
+    assert len(md) < 20_000
+    rows = [line for line in md.splitlines() if line.startswith("| Statement changed")]
+    assert len(rows) == 30
+    assert rows[0] == (  # what changed still shows
+        "| Statement changed | R-0"
+        " | …state it had keeps the state it had and stops within 0 ms. The control unit keeps the state …"
+        " | …state it had keeps the state it had and may stop after 0 ms. The control unit keeps the state … |  |"
+    )
+    hostile = [q | {"statement": "<a>&amp;" * 500 + q["id"], "clauses": ["*" * 5000]} for q in before]
+    md = _comment(before, hostile)
+    assert len(md) < 65_000 and re.search(r"\n\n\d+ more in the full report\.\n$", md)
+
+
+def test_comment_cuts_only_what_is_long_and_the_same():
+    def shown(old, new):
+        md = _comment([_req("R-1") | {"statement": old}], [_req("R-1") | {"statement": new}])
+        return md.split("| Statement changed | R-1 | ")[1].split(" |  |\n")[0]
+
+    old = "The control unit keeps its state until the operator confirms the fault, and then it stops."
+    new = old.replace("stops", "starts")
+    assert shown(old, new) == f"{old} | {new}"
+    old = f"Stops within 5 ms. {old * 3} It logs this."
+    before, after = shown(old, old.replace("5 ms", "9 ms").replace("logs this", "shows it")).split(" | ")
+    assert before.startswith("Stops within 5 ms. The control") and before.endswith("then it stops. It logs this.")
+    assert after.startswith("Stops within 9 ms. The control") and after.endswith("then it stops. It shows it.")
+    assert len(before) == len(after) == 183 and " … " in before
+
+
 def test_loosened_threshold_shows_in_every_output(tmp_path):
     out = tmp_path / "out"
     head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale\n"
@@ -172,6 +213,64 @@ def test_loosened_threshold_shows_in_every_output(tmp_path):
         encoding="utf-8"
     )
     assert main(["check", "--requirements", str(reqs), "--pr-comment", str(tmp_path / "c.md")]) == 2
+
+
+def test_a_report_replaces_the_files_of_the_last_one_and_follows_no_link(tmp_path, monkeypatch, capsys):
+    other, out = tmp_path / "other.txt", tmp_path / "out"
+    other.write_text("not a report", encoding="utf-8")
+    out.mkdir()
+    os.link(other, out / "evidence-1.0.0.md")
+    _, _, md = run(tmp_path, 84, "1.0.0")
+    assert other.read_text(encoding="utf-8") == "not a report" and "# Evidence report: 1.0.0" in md
+
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    write_text = Path.write_text
+
+    def full_disk(path, *args, **kwargs):
+        if path.suffix == ".html":
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return write_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", full_disk)
+    capsys.readouterr()
+    assert main(BASE + ["--release", "1.0.0", "--report-dir", str(out)]) == 2
+    assert capsys.readouterr().err == "invalid: No space left on device\n"
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before and len(before) == 3  # the last report, whole
+    monkeypatch.undo()
+    (out / "evidence-2.0.0.md").mkdir()
+    assert main(BASE + ["--release", "2.0.0", "--report-dir", str(out)]) == 2
+    assert f"invalid: {out / 'evidence-2.0.0.md'}: " in capsys.readouterr().err  # not the name of a file that is gone
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no /dev/fd, and a link there needs extra rights")
+def test_a_link_in_the_checkout_cannot_take_the_output_elsewhere(tmp_path, monkeypatch, capsys):
+    repo, other, out = tmp_path / "repo", tmp_path / "other", tmp_path / "out"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "sub").mkdir()
+    other.mkdir()
+    (repo / "link").symlink_to(other)
+    (repo / "c.md").symlink_to(other / "c.md")
+    (tmp_path / "mine").symlink_to(other)
+
+    def code(report_dir, *comment):
+        return main([*BASE, "--report-dir", str(report_dir), *(a for c in comment for a in ("--pr-comment", str(c)))])
+
+    for paths in ([repo / "link"], [repo / "link/new"], [out, repo / "c.md"], [out, repo / "link/c.md"]):
+        assert code(*paths) == 2
+        assert " is a link, and someone else's branch can bring one" in capsys.readouterr().err
+    monkeypatch.chdir(repo / "sub")
+    assert code("../link/../new") == 2  # for the system, that is next to `other`
+    assert not out.exists() and not [*other.iterdir()] and not (tmp_path / "new").exists()
+    assert code("../../mine") == 1  # not in the checkout, so nobody's branch brought it
+    (repo / ".git").rmdir()
+    assert code(repo / "link") == 1
+    monkeypatch.chdir(repo)
+    assert code("link") == 2  # a checkout can come without `.git`, as in a container
+    with (tmp_path / "opened.md").open("w") as f:  # on Linux, /dev/fd/3 is a link, as /dev/stdout is
+        assert code(out, f"/dev/fd/{f.fileno()}") == 1
+        monkeypatch.chdir("/")
+        assert code(out, f"/dev/fd/{f.fileno()}") == 1
+    assert (tmp_path / "opened.md").read_text(encoding="utf-8").startswith("### Snoutfox: ")
 
 
 def test_previous_must_be_a_report(tmp_path, capsys):
@@ -228,6 +327,14 @@ def test_markdown_keeps_ordinary_text_readable(tmp_path):
     assert "| REQ_1-a | mae_worst < 5 & x@y.eu (see #3) |" in (tmp_path / "o/evidence-unversioned.md").read_text(
         encoding="utf-8"
     )
+
+
+def test_an_id_does_not_become_a_heading_or_a_list(tmp_path):
+    row = "{},s,1,1,1,,,,why,\n"
+    _guard(tmp_path, row.format("A-1"), "".join(row.format(i) for i in ("## 5", "1. a", "22) b", "1.2 c", "#7")))
+    md = (tmp_path / "new/evidence-unversioned.md").read_text(encoding="utf-8")
+    changes = md.split("## Changes since")[1].split("\n## ")[0]
+    assert re.findall("^- (.+): new requirement$", changes, re.M) == [r"\## 5", r"1\. a", r"22\) b", "1.2 c", "#7"]
 
 
 def test_diagram_labels_are_plain_text(tmp_path):
@@ -312,7 +419,7 @@ def test_html_escapes_input_text(tmp_path):
 
 def _guard(tmp_path, before, after, *flags):
     """Run a baseline and a second check against it. Each new requirement has a passing test."""
-    head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale,clauses\n"
+    head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale,clauses,component\n"
     old, new = tmp_path / "old.csv", tmp_path / "new.csv"
     old.write_text(head + before, encoding="utf-8")
     new.write_text(head + after, encoding="utf-8")
@@ -342,6 +449,18 @@ def test_reworded_requirement_shows_in_every_output(tmp_path, capsys):
     for suffix in ("md", "html"):
         text = (tmp_path / f"new/evidence-unversioned.{suffix}").read_text(encoding="utf-8")
         assert "Reject replayed messages → Do nothing much" in text
+
+
+def test_strict_sees_a_dropped_component_and_scores_that_changed_places(tmp_path):
+    before = "R-1,Boots signed code,3,1,2,,,,why,,bootloader;app\n"
+    code, comment = _guard(tmp_path, before, "R-1,Boots signed code,1,3,2,,,,why,,app\n", STRICT)
+    assert code == 1
+    assert "| Component changed | R-1 | bootloader; app | app |  |" in comment
+    assert "| Impact changed | R-1 | 3 | 1 |  |" in comment and "| Likelihood changed | R-1 | 1 | 3 |  |" in comment
+    assert "Risk changed" not in comment and "Change score" not in comment
+    code, comment = _guard(tmp_path, before, before.replace("3,1,2", "3,1,1"), STRICT)
+    assert code == 1
+    assert "| Risk changed | R-1 | 6 | 3 |  |" in comment and "Change score" not in comment  # one row says it
 
 
 def test_strict_fails_when_a_requirement_is_changed_or_removed(tmp_path):
@@ -376,6 +495,21 @@ def test_a_value_is_not_rounded_onto_its_limit(tmp_path):
     assert "| A | 1000003 is not <= 1000000 |" in md and "| size <= 1000000 | why | 1000003 |" in md
     assert "measured <b>1000003</b>" in html and '<td class="num mono">1000003</td>' in html
     assert "| mae <= 5 | why | 4.52288 |" in md  # else six digits are enough
+
+
+def test_the_source_of_a_value_shows_in_every_report(tmp_path):
+    reqs, res = tmp_path / "r.csv", tmp_path / "res.json"
+    head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale\n"
+    reqs.write_text(head + "".join(f"{i},s,1,1,1,mae,<=,5,why\n" for i in "ABCD"), encoding="utf-8")
+    sources = {"A": "eval.py: vehicles [7, 12] <b>", "B": None, "C": ["a.py", 3]}  # its type was never fixed
+    values = [{"requirement": i, "metric": "mae", "value": 4, "source": source} for i, source in sources.items()]
+    meta = {"schema": "evidence-results/1", "release": "r", "generated_at": "t", "results": values}
+    res.write_text(json.dumps(meta), encoding="utf-8")
+    main(["check", "--requirements", str(reqs), "--results", str(res), "--report-dir", str(tmp_path)])
+    rep, md, html = ((tmp_path / f"evidence-r.{x}").read_text(encoding="utf-8") for x in ("json", "md", "html"))
+    assert [q["value_source"] for q in json.loads(rep)["requirements"]] == [sources["A"], None, '["a.py", 3]', None]
+    assert r"| why | 4 (eval.py: vehicles \[7, 12] &lt;b>) | 0/0/0 |" in md and "| why | 4 | 0/0/0 |" in md
+    assert "<small>Value from eval.py: vehicles [7, 12] &lt;b&gt;</small>" in html and html.count("Value from") == 2
 
 
 def test_strict_needs_a_previous_report(tmp_path, capsys):

@@ -48,6 +48,11 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest -q
       - run: uv build
+      - name: tests also pass in the unpacked source package
+        run: |
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"/snoutfox-*/
+          PYTHONPATH=src "$GITHUB_WORKSPACE/.venv/bin/python" -m pytest -q
       - name: installed wheel runs with its bundled packs, outside the repo
         run: |
           cd "$RUNNER_TEMP"
