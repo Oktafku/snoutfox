@@ -12,16 +12,16 @@
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/snoutfox/"><img src="https://img.shields.io/pypi/v/snoutfox?style=flat-square&labelColor=0E1A2B&color=5B4BFF" alt="Latest version on PyPI"></a>
-  <a href="https://github.com/Oktafku/snoutfox/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Oktafku/snoutfox/ci.yml?branch=main&style=flat-square&labelColor=0E1A2B&label=CI" alt="CI status on main"></a>
-  <a href="https://github.com/Oktafku/snoutfox/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-5B4BFF?style=flat-square&labelColor=0E1A2B" alt="Licence: Apache-2.0"></a>
+  <a href="https://github.com/Oktafku/snoutfox/actions/workflows/ci.yml"><img src="https://github.com/Oktafku/snoutfox/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
 </p>
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="https://pypi.org/project/snoutfox/">PyPI</a> ·
   <a href="#in-ci-github-actions">GitHub Action</a> ·
   <a href="https://www.bugzapper-testing.com/snoutfox/tuftlynx-report.html">Sample report</a> ·
-  <a href="#docs">Docs</a>
+  <a href="#docs">Docs</a> ·
+  <a href="https://github.com/Oktafku/snoutfox/blob/main/LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center"><b>Proof of concept. Not for production use.</b><br>The clause packs are drafts: informative, not legal advice.</p>
