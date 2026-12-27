@@ -2,28 +2,27 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from .formats import FormatError, Pack, Results, load_json
+from .formats import SHA256, FormatError, Pack, Results, load_json, load_toml
 from .htmlreport import render_html
-from .judge import GAPS, Verdict, ranked_gaps
+from .judge import GAPS, Verdict, exact, ranked_gaps, rounded
 
 REPORT_SCHEMA = "evidence-report/1"
-REPORT_SCHEMAS = {REPORT_SCHEMA, "evidence-report/0"}  # readable as --previous
+REPORT_SCHEMAS = (REPORT_SCHEMA, "evidence-report/0")  # readable as --previous
 STATUSES = ("pass", *GAPS)
 COMMENT_ROWS = 30  # GitHub rejects a comment over 65,536 characters
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def _tool_version() -> str:
+    source = Path(__file__).parents[2] / "pyproject.toml"  # there when run from the source tree, as the Action does
+    project = load_toml(source).get("project", {}) if source.is_file() else {}
+    if project.get("name") == "snoutfox":
+        return project["version"]
     try:
         return version("snoutfox")
     except PackageNotFoundError:
@@ -38,6 +37,7 @@ def build_report(
     previous: dict | None = None,
     release: str | None = None,
     commit: str | None = None,
+    unlinked_failures: list[str] | None = None,
 ) -> dict:
     """`release` and `commit` fill in what the results file doesn't say."""
     report = {
@@ -47,7 +47,7 @@ def build_report(
         "release": results.release if results else release or "unversioned",
         "results_generated_at": results.generated_at if results else None,
         "commit": (results.commit if results else None) or commit,
-        "inputs": [{"role": role, "path": shown, "sha256": _sha256(p)} for role, shown, p in inputs],
+        "inputs": [{"role": role, "path": shown, "sha256": SHA256[p]} for role, shown, p in inputs],
         "summary": {s: sum(v.status == s for v in verdicts) for s in STATUSES},
         "requirements": [
             {
@@ -72,6 +72,7 @@ def build_report(
             for v in verdicts
         ],
         "gaps": [v.requirement.id for v in ranked_gaps(verdicts)],
+        "unlinked_failed_tests": unlinked_failures or [],
         "clauses": [
             {
                 "id": f"{p.id}:{c.id}",
@@ -185,7 +186,19 @@ def _code(value) -> str:
 def _criterion(q: dict) -> str:
     if not q.get("metric"):
         return "linked tests pass (no acceptance criterion)"
-    return f"{q['metric']} {q['comparator']} {_fmt(q['threshold'])}"
+    return f"{q['metric']} {q['comparator']} {exact(q['threshold'])}"
+
+
+def _unlinked(r: dict) -> list[str]:
+    """Failed tests that no requirement names. Long lists and names are cut: GitHub limits a comment and a summary."""
+    names = r["unlinked_failed_tests"]
+    if not names:
+        return []
+    lines = [f"{len(names)} failed test(s) are linked to no requirement, so they change no verdict:", ""]
+    lines += [f"- {_code(name[:200])}" for name in names[:COMMENT_ROWS]]
+    if len(names) > COMMENT_ROWS:
+        lines.append(f"- {len(names) - COMMENT_ROWS} more in the JSON and HTML reports")
+    return ["", *lines]
 
 
 def render_markdown(r: dict) -> str:
@@ -210,6 +223,7 @@ def render_markdown(r: dict) -> str:
         ]
     else:
         lines.append("None.")
+    lines += _unlinked(r)
     if r["diff"]:
         d = r["diff"]
         lines += ["", f"## Changes since {_cell(d['previous_release'])}", ""]
@@ -230,9 +244,10 @@ def render_markdown(r: dict) -> str:
     ]
     for q in r["requirements"]:
         noted = " (with a note)" if any(t["note"] for t in q["tests"]) else ""
+        value = rounded(q["value"], q["comparator"], q["threshold"])
         lines.append(
             f"| {_cell(q['id'])} | {_cell(q['statement'])} | {_cell(_criterion(q))} | {_cell(q['rationale'])} "
-            f"| {_cell(q['value'])} | {q['tests_passed']}/{q['tests_failed']}/{q['tests_not_run']}{noted} "
+            f"| {value} | {q['tests_passed']}/{q['tests_failed']}/{q['tests_not_run']}{noted} "
             f"| {q['risk']} | {q['status']} |"
         )
     lines += _components(r["requirements"])
@@ -268,6 +283,7 @@ def render_comment(r: dict) -> str:
         title,
         "",
         f"{s['pass']} pass · {s['fail']} fail · {s['no result']} no result · {s['untested']} untested",
+        *_unlinked(r),
         "",
     ]
     if not d:
@@ -344,7 +360,8 @@ def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path, Path]:
     out.mkdir(parents=True, exist_ok=True)
     stem = "evidence-" + (re.sub(r"[^A-Za-z0-9._-]+", "_", report["release"]) or "unversioned")[:100]
     json_path, md_path, html_path = (out / f"{stem}.{ext}" for ext in ("json", "md", "html"))
-    json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    md_path.write_text(render_markdown(report), encoding="utf-8")
-    html_path.write_text(render_html(report), encoding="utf-8")
+    texts = json.dumps(report, indent=2) + "\n", render_markdown(report), render_html(report)
+    "".join(texts).encode()  # text that can't be written stops here, before the first file
+    for path, text in zip((json_path, md_path, html_path), texts):
+        path.write_text(text, encoding="utf-8")
     return json_path, md_path, html_path

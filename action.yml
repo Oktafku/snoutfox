@@ -66,15 +66,11 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install Snoutfox
+    - name: Check the Python version
       shell: bash
-      env:
-        ACTION_PATH: ${{ github.action_path }}
       run: |
         python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
           || { echo "::error::Snoutfox needs Python 3.11 or newer (actions/setup-python before this step)"; exit 2; }
-        python3 -I -m venv "$RUNNER_TEMP/snoutfox-venv"
-        "$RUNNER_TEMP/snoutfox-venv/bin/pip" install --quiet --disable-pip-version-check "$ACTION_PATH"
     - name: Find the base branch's last report
       id: base
       if: github.event_name == 'pull_request' && inputs.pr-diff == 'true' && inputs.previous == '' && inputs.artifact-name != ''
@@ -95,17 +91,23 @@ runs:
         for run in $runs; do
           dir=$(mktemp -d "$RUNNER_TEMP/snoutfox-base.XXXXXX")
           gh run download "$run" --name "$ARTIFACT" --dir "$dir" 2>/dev/null || continue
-          for report in "$dir"/evidence-*.json; do
-            echo "comparing with $BASE_REF, run $run"
-            echo "report=$report" >> "$GITHUB_OUTPUT"
+          reports=("$dir"/evidence-*.json)
+          if [ ${#reports[@]} -gt 1 ]; then  # the first by name may be an old release with a looser limit
+            echo "::warning::The '$ARTIFACT' artifact of $BASE_REF, run $run, holds ${#reports[@]} reports, so Snoutfox compares with none of them. Use a report-dir that holds nothing else"
             exit 0
-          done
+          fi
+          if [ ${#reports[@]} -eq 1 ]; then
+            echo "comparing with $BASE_REF, run $run"
+            echo "report=${reports[0]}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
         done
         echo "no '$ARTIFACT' report from the last runs on $BASE_REF"
     - name: Check evidence
       id: check
       shell: bash
       env:
+        ACTION_PATH: ${{ github.action_path }}
         IN_REQUIREMENTS: ${{ inputs.requirements }}
         IN_MAPPING: ${{ inputs.mapping }}
         IN_RESULTS: ${{ inputs.results }}
@@ -135,11 +137,13 @@ runs:
         if [ "$COMMENT" = true ]; then args+=(--pr-comment "$RUNNER_TEMP/snoutfox-comment.md"); fi
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--junit "$f"); fi; done <<< "$IN_JUNIT"
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--pack "$f"); fi; done <<< "$IN_PACK"
+        old=$(cksum "$IN_REPORT_DIR"/evidence-*.md 2>/dev/null) || true  # earlier reports stay out of the job summary
         # Input text in the log must not work as a workflow command.
         token=$(python3 -I -c 'import secrets; print(secrets.token_hex(16))')
         echo "::stop-commands::$token"
         set +e
-        "$RUNNER_TEMP/snoutfox-venv/bin/snoutfox" "${args[@]}"
+        # From the Action's own folder: nothing to download. -P: a file in the user's folder can't replace a module.
+        PYTHONPATH="$ACTION_PATH/src" python3 -P -m snoutfox.cli "${args[@]}"
         code=$?
         set -e
         echo "::$token::"
@@ -149,7 +153,7 @@ runs:
         fi
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         for md in "$IN_REPORT_DIR"/evidence-*.md; do
-          if [ -f "$md" ]; then cat "$md" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f "$md" ] && [[ "$old" != *"$(cksum "$md")"* ]]; then cat "$md" >> "$GITHUB_STEP_SUMMARY"; fi
         done
         exit 0
     - name: Upload report

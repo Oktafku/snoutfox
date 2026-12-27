@@ -42,7 +42,8 @@ the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. 
 You can also create the tag from the GitHub web page (Releases → Draft a new release → new tag on publish, target
 `main`). The workflow then adds the built files to that release instead of creating one.
 
-The workflows use other people's actions by commit, with the version in a comment, and `hatchling` by exact version.
+The workflows use other people's actions by commit, with the version in a comment, `hatchling` by exact version, and in the
+release job also `uv` by exact version. That job doesn't use the cache that other jobs can write to.
 Nothing updates these by itself: before a release, look for newer versions, change the commit and the comment together, and
 let CI run. CI also runs every Monday and checks the locked packages and `hatchling` for known vulnerabilities. GitHub
 pauses scheduled runs in a public repository after 60 days without activity, so check the Actions tab after a quiet period.

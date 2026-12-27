@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ import pytest
 from snoutfox.cli import main
 from snoutfox.formats import FormatError, load_mapping, load_requirements, load_results
 from snoutfox.judge import FAIL, NO_RESULT, PASS, UNTESTED, judge, ranked_gaps
-from snoutfox.junit import load_junit
+from snoutfox.junit import _name_patterns, load_junit
 
 ROOT = Path(__file__).resolve().parents[1]
 RM = ROOT / "examples/rm-export"
@@ -132,6 +133,7 @@ def test_names_of_other_requirements_do_not_link(tmp_path, name):
 def test_the_longer_known_id_wins(tmp_path):
     ids = ("REQ-1", "REQ-1-SEC", "SRS-1", "SRS-1.1")
     assert linked_by_name(tmp_path, "REQ-1-SEC works", *ids) == ["REQ-1-SEC"]
+    assert linked_by_name(tmp_path, "test_req_1_sec_works", *ids) == []  # doubtful, and surely not REQ-1
     assert linked_by_name(tmp_path, "SRS-1.1 works", *ids) == ["SRS-1.1"]
 
 
@@ -140,6 +142,17 @@ def test_an_id_without_letters_links_by_property_only(tmp_path):
     prop = '<testcase name="a"><properties><property name="req" value="3"/></properties></testcase>'
     (case,) = load_junit(junit(tmp_path, prop), {"3"})
     assert case.requirements == ("3",)
+
+
+def test_an_id_of_one_letter_and_a_number_links_by_property_only(tmp_path):
+    ids = ("V1", "V2", "S3", "F1")
+    for name in ("tests.api.v1.test_users", "test_v2_status_page", "test_s3_upload", "test_f1_score", "V1 works"):
+        assert linked_by_name(tmp_path, name, *ids) == []
+    prop = '<testcase name="a"><properties><property name="req" value="V1"/></properties></testcase>'
+    (case,) = load_junit(junit(tmp_path, prop), {"V1"})
+    assert case.requirements == ("V1",)
+    assert linked_by_name(tmp_path, "test_sr12_works", "SR12") == ["SR12"]
+    assert linked_by_name(tmp_path, "test_v_1_works", "V-1") == ["V-1"]
 
 
 def test_suite_names_and_cmake_labels_link(tmp_path):
@@ -192,6 +205,27 @@ def test_skips_inside_a_test_program_are_seen(tmp_path):
     assert case("ok 1 /a\nok then # skip\nlooks ok 1 # SKIP") == ("passed", "")
 
 
+def test_a_check_that_says_not_ok_fails_the_program(tmp_path):
+    """CTest goes by the exit code, so a program that prints `not ok` and exits with 0 is written as a pass."""
+
+    def case(output):
+        xml = junit(tmp_path, f'<testcase name="R-1" status="run"><system-out>{output}</system-out></testcase>')
+        (c,) = load_junit(xml, {"R-1"})
+        return c.outcome, c.note
+
+    assert case("1..3\nok 1 - a\nnot ok 2 - b\nok 3 - c") == ("failed", "1 of 3 checks inside it failed (not ok)")
+    assert case("1..2\nok 1 a # skip\nnot ok 2 b") == ("failed", "1 of 2 checks inside it failed (not ok)")
+    assert case("1..2\nok 1 a\nnot ok 2 b # TODO later")[0] == "passed"
+    # TAP allows checks without a number. It asks for a plan, and only that shows that such a line is a check
+    assert case("1..3\nok\nok - a\nnot ok - b") == ("failed", "1 of 3 checks inside it failed (not ok)")
+    assert case("not ok\nok - b\n1..2") == ("failed", "1 of 2 checks inside it failed (not ok)")
+    assert case("1..2\nok - a # SKIP no board\nok # SKIP no board")[0] == "skipped"
+    assert case("ok - connected\nnot ok - trying again\nok 1 a") == ("passed", "")
+    # in a subtest the indented lines are summed up by the line of their parent
+    assert case("    not ok 1 - inner\n    1..1\nnot ok 1 - outer # TODO later\nok 2 - b")[0] == "passed"
+    assert case("looks not ok 1\nnot ok, but no check")[0] == "passed"
+
+
 @pytest.mark.parametrize(
     ("output", "ran"),
     [
@@ -235,6 +269,18 @@ def test_a_program_that_ran_nothing_is_not_a_pass(tmp_path, output, ran):
         assert case.outcome == ("passed" if ran else "skipped")
 
 
+@pytest.mark.parametrize(
+    "output",
+    [
+        "running 1 test\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; finished in 0.03s",  # Rust
+        "[  PASSED  ] 0 tests.\n[  FAILED  ] 1 test, listed below:",  # GoogleTest
+    ],
+)
+def test_a_failed_test_is_not_said_to_have_run_nothing(tmp_path, output):
+    failed = f"<testcase name='a'><failure/><system-out>{output}</system-out></testcase>"
+    assert [(c.outcome, c.note) for c in load_junit(junit(tmp_path, failed), set())] == [("failed", "")]
+
+
 def outcomes(tmp_path, xml, *ids):
     return [(c.outcome, c.requirements) for c in load_junit(write(tmp_path, "j.xml", xml), set(ids))]
 
@@ -259,10 +305,51 @@ def test_jest_todo_is_not_a_pass(tmp_path, capsys):
 @pytest.mark.parametrize(
     ("status", "outcome"),
     [("run", "passed"), ("PASSED", "passed"), ("failed", "failed"), ("Error", "failed"), ("not_run", "skipped")]
-    + [(s, "skipped") for s in ("skipped", "Ignored", "pending", "undefined", "Inconclusive")],
+    + [(s, "passed") for s in ("", "pass", "ok", "Success", "completed", "true")]  # `true`: Gatling
+    + [(s, "skipped") for s in ("skipped", "Ignored", "pending", "undefined", "Inconclusive")]
+    + [(s, "skipped") for s in ("untested", "blocked", "a word of a new tool")],
 )
 def test_status_attribute_counts_without_a_child_element(tmp_path, status, outcome):
     assert outcomes(tmp_path, f'<testsuite><testcase name="R-1" status="{status}"/></testsuite>') == [(outcome, ())]
+    assert outcomes(tmp_path, f'<testsuite><testcase name="R-1" result="{status}"/></testsuite>') == [(outcome, ())]
+
+
+def test_a_word_that_does_not_mean_passed_is_quoted(tmp_path, capsys):
+    assert check(tmp_path, "--junit", junit(tmp_path, '<testcase name="R-1" status="Untested"/>')) == 1  # Behave
+    assert "not run: ::R-1: the result file says 'Untested'" in capsys.readouterr().out
+
+
+def test_a_googletest_that_skipped_itself_is_not_a_pass(tmp_path):
+    xml = """<testsuite><testcase name="REQ_1_a" status="run" result="skipped" classname="Replay"/>
+      <testcase name="REQ_1_b" status="run" result="completed" classname="Replay"/>
+      <testcase name="DISABLED_c" status="notrun" result="suppressed" classname="Replay"/></testsuite>"""  # 1.10
+    assert [o for o, _ in outcomes(tmp_path, xml, "REQ-1")] == ["skipped", "passed", "skipped"]
+
+
+# as Qt Test 5.15 writes it: a skipped test has no `result`, and `errors` counts messages of any kind
+QT5 = """<testsuite errors="4" failures="0" tests="5" name="Replay">
+  <properties><property value="5.15.13" name="QTestVersion"/></properties>
+  <testcase result="pass" name="initTestCase"/>
+  <testcase name="req_1_rejects_old_counter"><!-- message="needs the secure element" type="skip" --></testcase>
+  <testcase result="pass" name="req_2_accepts_new_counter"><!-- message="key set" type="qdebug" --></testcase>
+  <testcase result="xfail" name="req_3_after_reboot"><!-- message="known bug" type="info" --></testcase>
+  <testcase result="pass" name="cleanupTestCase"/></testsuite>"""
+
+
+def test_qt_5_skips_and_known_failures_are_not_a_pass(tmp_path):
+    cases = load_junit(write(tmp_path, "j.xml", QT5), {"REQ-1", "REQ-3"})
+    found = {c.requirements[0]: (c.outcome, c.note) for c in cases if c.requirements and c.name.startswith("::req")}
+    assert found == {
+        "REQ-1": ("skipped", "the result file gives no result for it"),
+        "REQ-3": ("failed", "it is marked as known to fail"),
+    }
+
+
+def test_qt_5_messages_are_not_failures(tmp_path):
+    xml = QT5.replace(' result="xfail"', ' result="pass"')
+    assert [o for o, _ in outcomes(tmp_path, xml, "REQ-2")] == ["passed", "skipped", "passed", "passed", "passed"]
+    lost = xml.replace('failures="0"', 'failures="1"')
+    assert outcomes(tmp_path, lost, "REQ-2")[-1] == ("failed", ("REQ-2",))
 
 
 def test_a_failure_that_only_the_suite_reports_is_not_lost(tmp_path, capsys):
@@ -301,6 +388,31 @@ def test_a_known_failure_is_a_failure(tmp_path):
         assert outcomes(tmp_path, xml, "R-1") == [("passed", ("R-1",)), ("failed", ("R-1",))]
 
 
+def test_many_files_build_the_name_patterns_once(tmp_path):
+    ids = {f"REQ-{i}" for i in range(20)}
+    _name_patterns.cache_clear()
+    for name in ("a.xml", "b.xml"):
+        load_junit(write(tmp_path, name, '<testsuite><testcase name="REQ-1"/></testsuite>'), set(ids))
+    assert _name_patterns.cache_info().misses == 1
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        '<testsuite name="s"><testcase classname="t" name="%s"/></testsuite>' % ("/" * 20_000),
+        '<testsuite name="%s"><testcase classname="t" name="n"/></testsuite>' % ("$" * 20_000),
+    ],
+    ids=["slashes", "dollars"],
+)
+def test_a_long_name_does_not_fill_the_memory(tmp_path, xml):
+    path = write(tmp_path, "j.xml", xml)
+    tracemalloc.start()
+    load_junit(path, {"R-1"})
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 5_000_000  # it was 200 MB: every start of the name was kept
+
+
 def test_a_test_without_assertions_is_not_a_pass_where_the_tool_counts_them(tmp_path):
     empty = '<testcase name="R-1 b" assertions="0"/>'
     counted = f'<testsuite><testcase name="R-1 a" assertions="2"/>{empty}</testsuite>'  # PHPUnit, Boost.Test
@@ -318,6 +430,8 @@ def test_a_nested_class_name_does_not_link_the_outer_class(tmp_path):
     assert outcomes(tmp_path, two_levels, "REQ-2")[0] == ("passed", ())
     display_name = xml.replace('name="PumpTest$REQ_2_Pressure"', 'name="REQ-2 pressure"', 1)
     assert outcomes(tmp_path, display_name, "REQ-2") == [("passed", ()), ("skipped", ("REQ-2",))]
+    other_class = xml.replace("PumpTest$REQ_2_Pressure", "REQ_2_Pressure")
+    assert outcomes(tmp_path, other_class, "REQ-2") == [("passed", ()), ("skipped", ("REQ-2",))]
 
 
 def test_a_suite_that_failed_before_its_tests_fails_the_requirement_it_names(tmp_path):
@@ -406,6 +520,29 @@ def test_judge_statuses_and_ranking(tmp_path):
     assert order == ["M-FAIL", "T-NONE", "M-NONE", "T-FAIL", "M-TESTFAIL"]
 
 
+@pytest.mark.parametrize(
+    ("comparator", "below", "at", "above"),
+    [
+        ("<", PASS, FAIL, FAIL),
+        ("<=", PASS, PASS, FAIL),
+        ("==", FAIL, PASS, FAIL),
+        (">=", FAIL, PASS, PASS),
+        (">", FAIL, FAIL, PASS),
+    ],
+)
+def test_values_just_below_at_and_just_above_the_limit(tmp_path, comparator, below, at, above):
+    reqs = load_requirements(write(tmp_path, "r.csv", HEADER + f"R-1,s,acc,{comparator},0.5,why,1,1,1,\n"))
+    for value, status in ((0.4999, below), (0.5, at), (0.5001, above)):
+        measured = results(tmp_path, [{"requirement": "R-1", "metric": "acc", "value": value}])
+        assert judge(reqs, measured, [])[0].status == status, value
+
+
+def test_a_failed_test_is_a_failure_also_without_a_measured_value(tmp_path):
+    reqs = load_requirements(write(tmp_path, "r.csv", HEADER + "R-1,s,acc,>=,0.9,why,1,1,1,\n"))
+    (v,) = judge(reqs, None, load_junit(junit(tmp_path, '<testcase name="R-1"><failure/></testcase>'), {"R-1"}))
+    assert (v.status, v.reason) == (FAIL, "no measured value in this run, and 1 linked test(s) failed")
+
+
 def test_check_exit_codes(capsys, tmp_path):
     args = [
         "check",
@@ -451,6 +588,33 @@ def test_pytest_plugin_writes_req_property(pytester):
     assert case.requirements == ("REQ-9",) and case.outcome == "passed"
 
 
+def test_a_pytest_test_that_did_not_run_keeps_its_requirement(pytester):
+    """pytest stops a skipped test before the plain set-up hooks run, and so can a conftest."""
+    pytester.makeconftest("""
+        import pytest
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_runtest_setup(item):
+            if item.name == "test_board":
+                pytest.skip("no board")
+    """)
+    pytester.makepyfile("""
+        import pytest
+        pytestmark = pytest.mark.req("REQ-9")
+        def test_runs(): pass
+        @pytest.mark.skip
+        def test_skip(): pass
+        @pytest.mark.skipif(True, reason="no hardware")
+        def test_skipif(): pass
+        @pytest.mark.xfail(run=False)
+        def test_known(): assert False
+        def test_board(): pass
+    """)
+    pytester.runpytest("--junitxml=out.xml")
+    cases = load_junit(pytester.path / "out.xml", {"REQ-9"})
+    assert [c.outcome for c in cases] == ["passed", "skipped", "skipped", "failed", "skipped"]
+    assert {c.requirements for c in cases} == {("REQ-9",)}
+
+
 def test_failed_linked_tests_are_named(tmp_path, capsys):
     reqs = write(tmp_path, "r.csv", HEADER + "R-1,Safe,,,,,1,1,1,\n")
     cases = '<testcase classname="m" name="r-1 bad"><failure/></testcase><testcase classname="m" name="r-1 good"/>'
@@ -473,6 +637,47 @@ def test_clauses_lists_the_ids_a_requirement_can_name(tmp_path, capsys):
 
 def check(tmp_path, *args, reqs="R-1,s,,,,,1,1,1,\n"):
     return main(["check", "--requirements", str(write(tmp_path, "r.csv", HEADER + reqs)), *map(str, args)])
+
+
+def test_failed_tests_without_a_requirement_are_named_in_every_output(tmp_path, capsys):
+    # Go writes a package that doesn't compile like this, so the test that names the requirement is not in the file
+    xml = junit(
+        tmp_path,
+        '<testcase classname="a" name="R-1 works"/><testcase classname="## b" name="[build &lt;failed&gt;]"><failure/>'
+        '</testcase><testcase classname="c" name="other"/>'
+        '<testcase classname="c" name="later"><skipped type="pytest.xfail"/></testcase>',
+    )
+    out, comment = tmp_path / "o", tmp_path / "c.md"
+    args = ("--junit", xml, "--report-dir", out, "--pr-comment", comment)
+    assert check(tmp_path, *args) == 0  # the test step itself is red already
+    said = "1 failed test(s) are linked to no requirement, so they change no verdict"
+    assert f"{said}:\n  ## b::[build <failed>]\n" in capsys.readouterr().out
+    report = json.loads((out / "evidence-unversioned.json").read_text(encoding="utf-8"))
+    assert report["unlinked_failed_tests"] == ["## b::[build <failed>]"]  # not the known failure
+    for path in (out / "evidence-unversioned.md", comment):
+        assert f"{said}:\n\n- `## b::[build <failed>]`\n" in path.read_text(encoding="utf-8")  # no heading, no HTML
+    html = (out / "evidence-unversioned.html").read_text(encoding="utf-8")
+    assert said in html and "<li>## b::[build &lt;failed&gt;]</li>" in html
+    assert check(tmp_path, "--junit", junit(tmp_path, '<testcase name="R-1"/>'), *args[2:]) == 0
+    for text in (capsys.readouterr().out, comment.read_text(encoding="utf-8")):
+        assert "linked to no requirement" not in text
+
+
+def test_a_parent_that_failed_because_of_a_subtest_is_not_listed(tmp_path, capsys):
+    """Go reports the parent of a failed subtest as failed too, and only the subtest names the requirement."""
+    names = ("TestA/R-1_rejects", "TestA", "TestB/other", "TestB", "TestC")
+    cases = "".join(f'<testcase classname="pkg" name="{name}"><failure/></testcase>' for name in names)
+    assert check(tmp_path, "--junit", junit(tmp_path, cases)) == 1
+    assert "change no verdict:\n  pkg::TestB/other\n  pkg::TestC\n" in capsys.readouterr().out
+
+
+def test_a_long_list_of_unlinked_failures_is_cut_for_github(tmp_path):
+    cases = "".join(f'<testcase name="n{i}{"x" * 3000}"><failure/></testcase>' for i in range(40))
+    comment = tmp_path / "c.md"
+    args = ("--junit", junit(tmp_path, cases), "--report-dir", tmp_path / "o", "--pr-comment", comment)
+    assert check(tmp_path, *args) == 1
+    text = comment.read_text(encoding="utf-8")
+    assert "40 failed test(s)" in text and "- 10 more in the JSON and HTML reports" in text and len(text) < 10_000
 
 
 def test_links_file_links_tests_without_editing_them(tmp_path, capsys):

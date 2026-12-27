@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import io
 import json
 import math
 import sys
@@ -28,6 +30,7 @@ OPTIONAL_COLUMNS = {"metric", "comparator", "threshold", "rationale", "statement
 RESULTS_SCHEMA = "evidence-results/1"
 PACK_SCHEMA = "evidence-pack/1"
 BUNDLED_PACKS = Path(__file__).parent / "packs"
+SHA256: dict[Path, str] = {}  # of each input, for the report
 
 
 class FormatError(ValueError):
@@ -97,6 +100,13 @@ class Pack:
         return {f"{self.id}:{c.id}" for c in self.clauses}
 
 
+def read_input(path: Path) -> bytes:
+    """Read once and hash the same bytes: at a second read a pipe is empty and a file may have changed."""
+    data = path.read_bytes()
+    SHA256[path] = hashlib.sha256(data).hexdigest()
+    return data
+
+
 def _score(raw: str, field: str, row: str, problems: list[str]) -> int:
     if raw not in {"1", "2", "3"}:
         problems.append(f"{row}: {field} must be 1, 2 or 3, got {raw!r}")
@@ -106,14 +116,14 @@ def _score(raw: str, field: str, row: str, problems: list[str]) -> int:
 
 def load_toml(path: Path) -> dict:
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(read_input(path).decode())
     except (ValueError, RecursionError) as e:  # also text that is not UTF-8
         raise FormatError(path, [f"not valid TOML: {e}"]) from None
 
 
 def load_json(path: Path):
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_input(path).decode())
         json.dumps(data, ensure_ascii=False).encode()  # a lone surrogate can be read but not written to a report
     except (ValueError, RecursionError) as e:
         raise FormatError(path, [f"not valid JSON: {e}"]) from None
@@ -159,24 +169,33 @@ def load_links(path: str | Path) -> dict[str, list[str]]:
 
 def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Requirement]:
     path = Path(path)
+    own_names = mapping is not None  # a tool export can have an `Impact` column that means something else
     mapping = mapping or {"columns": {}, "defaults": {}, "clause_separator": ";"}
     source = {f: mapping["columns"].get(f, f) for f in REQUIREMENT_COLUMNS}
     problems: list[str] = []
+    raws: list[dict] = []
+    good = 0  # lines read without a CSV error
     try:
-        with path.open(newline="", encoding="utf-8-sig") as f:
+        with io.StringIO(read_input(path).decode("utf-8-sig"), newline="") as f:
             first = f.readline()
             f.seek(0)
             # Excel writes ";" where the comma is the decimal sign
-            reader = csv.DictReader(f, delimiter=";" if first.count(";") > first.count(",") else ",")
+            reader = csv.DictReader(f, delimiter=";" if first.count(";") > first.count(",") else ",", strict=True)
             header = reader.fieldnames or []
-            required = [c for c in REQUIREMENT_COLUMNS if c not in mapping["defaults"] and c not in OPTIONAL_COLUMNS]
-            missing = [source[c] for c in required if source[c] not in header]
+            good = reader.line_num
+            almost = [c for c in header if c.strip().lower() in {*REQUIREMENT_COLUMNS} - {*header}]
+            if almost and not own_names:
+                raise FormatError(path, [f"column {c!r} must be written {c.strip().lower()!r}" for c in almost])
+            required = [c for c in REQUIREMENT_COLUMNS if c in mapping["columns"] or c not in OPTIONAL_COLUMNS]
+            missing = [source[c] for c in required if source[c] not in header and c not in mapping["defaults"]]
             if missing:
                 raise FormatError(path, [f"missing columns: {', '.join(missing)}"])
             double = [c for c in source.values() if header.count(c) > 1]
             if double:
                 raise FormatError(path, [f"more than one column is named {', '.join(map(repr, double))}"])
-            raws = list(reader)
+            for raw in reader:
+                raws.append(raw)
+                good = reader.line_num
             problems += [
                 f"line {n}: more cells than columns (put text that holds the separator in quotes)"
                 for n, raw in enumerate(raws, start=2)
@@ -189,8 +208,11 @@ def load_requirements(path: str | Path, mapping: dict | None = None) -> list[Req
                 }
                 for raw in raws
             ]
-    except (UnicodeDecodeError, csv.Error) as e:
+    except UnicodeDecodeError as e:
         raise FormatError(path, [f"not valid CSV: {e}"]) from None
+    except csv.Error as e:
+        hint = " (is a quote not closed?)" if "end of data" in str(e) else ""
+        raise FormatError(path, [f"line {good + 1}: not valid CSV: {e}{hint}"]) from None
     reqs, seen = [], set()
     for n, r in enumerate(rows, start=2):
         r = {k: v.strip() for k, v in r.items()}

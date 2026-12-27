@@ -27,8 +27,8 @@ What protects you and your data:
 
 - The command line tool opens no network connection and needs no third-party package at run time.
 - It keeps no settings and writes only to the report folder and to the comment file, if you ask for them.
-- Text from your input files is shown as text in the report, not as markup. [`formats.md`](formats.md) says what GitHub
-  may still turn into a link.
+- Text from your input files is shown as text in the report, not as markup. GitHub may still turn text such as `#12` or a
+  commit hash into a link.
 - XML that loads external entities, or whose entities expand to an extreme size, is refused. The size limit comes from
   the XML library in your Python, so keep Python up to date.
 
@@ -42,10 +42,12 @@ What protects you and your data:
 - **Old test results are still in the folder.** Snoutfox can't tell them from new ones. Empty the folder before each test run.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
   changes are recorded, or keep its hash somewhere else.
-- **Your requirements are confidential.** The report holds their full text, unencrypted, the names of the linked tests,
-  the path of every input file (for a folder or a pattern, of each file found in it), the release name and the commit. Test
-  names can contain test data: pytest, for example, puts parameter values in them. The Action puts the report on GitHub
-  (next section).
+- **You print a report file in a job log or a terminal.** It shows text from the input files as written, so Azure Pipelines
+  or TeamCity can read some of it as a command. Open the file instead, or keep it as an artifact.
+- **Your requirements are confidential.** The report holds their full text, unencrypted, the names of the linked tests and of
+  failed tests without a requirement, the `status` or `result` word of a test that counts as not run, the path of every input
+  file (for a folder or a pattern, of each file found in it), the release name and the commit. Test names can contain test
+  data: pytest, for example, puts parameter values in them. The Action puts the report on GitHub (next section).
 - **The Action runs on pull requests from forks.** Use the `pull_request` trigger, not `pull_request_target`, so that code
   from a fork runs without write access and without your secrets. In a private repository, check that the
   settings for pull requests from forks don't give them either.
@@ -60,8 +62,8 @@ Everyone who can read the repository can see these. In a public repository, that
 |---|---|---|
 | The Markdown report | Job summary | Can't be turned off; run the command line tool in a step of your own instead |
 | Everything in the report folder (`report-dir`), so use a folder that holds nothing else | Artifact `snoutfox-evidence` | `artifact-name: ""`, which also ends the comparison on pull requests |
-| The number of open gaps, what changed in requirements and results, with old and new text, and the release and commit of the earlier report | One comment on the pull request | `pr-diff: "false"` |
-| Gaps, test names (failed, with skipped checks, or the first one if none is linked), IDs of changed requirements, and messages about invalid input, which can quote file paths, test names and values from your files | Job log | Can't be turned off |
+| The number of open gaps, the names of failed tests without a requirement, what changed in requirements and results, with old and new text, and the release and commit of the earlier report | One comment on the pull request | `pr-diff: "false"` |
+| Gaps, test names (failed, not run, passed with a note, or the first one if none is linked), the `status` or `result` word of a test that counts as not run, IDs of changed requirements, and messages about invalid input, which can quote file paths, test names and values from your files | Job log | Can't be turned off |
 
 It needs `contents: read`, `actions: read` to find the earlier report, and `pull-requests: write` for the comment. Leave out
 the last two if you don't want the comparison.
@@ -114,6 +116,8 @@ Act on the exit code: 0 means no gaps, 1 at least one gap (or a changed or remov
 ## What it is built from
 
 The package has no runtime dependencies except Python itself, which you keep up to date. Each release from 0.2.0 carries a
-component list (SBOM, CycloneDX JSON) on the [releases page](https://github.com/Oktafku/snoutfox/releases). The Action also
-downloads its build tool, `hatchling`, and what that needs from PyPI when it runs. These are not in the component list, and
-only `hatchling` itself is fixed to one version.
+component list (SBOM, CycloneDX JSON) on the [releases page](https://github.com/Oktafku/snoutfox/releases).
+
+The Action runs that code from its own folder. It also uses `bash`, Python and GitHub's `gh` from the runner, and
+`actions/upload-artifact`, fixed to a commit. Up to version 0.4.0 it also downloaded a build tool, `hatchling`, and what that
+needs from PyPI on every run, and only `hatchling` itself was fixed to one version.

@@ -84,7 +84,7 @@ def requirements(tmp_path):
     p = tmp_path / "r.csv"
     p.write_text(
         "id,statement,impact,likelihood,change,clauses\n"
-        "R1,Encrypt the backup and encrypt the disk,1,1,1,\n"
+        "R-1,Encrypt the backup and encrypt the disk,1,1,1,\n"
         "R2,Users login with a password,1,1,1,cra:annex1.p1.2d\n"
     )
     return p
@@ -98,7 +98,7 @@ def junit(tmp_path):
         '<testcase classname="t.Store" name="test_encryptEncrypt[aes]"/>'
         '<testcase classname="t.Store" name="test_encryptEncrypt[des]"/>'
         '<testcase classname="t.Store" name="test_encrypt_failing"><failure/></testcase>'
-        '<testcase classname="t.R1" name="test_encrypt_backup"/>'
+        '<testcase classname="t.R-1" name="test_encrypt_backup"/>'
         "</testsuite>"
     )
     return p
@@ -131,7 +131,7 @@ def test_only_clauses_that_no_requirement_names_are_listed(requirements, tmp_pat
 def test_every_answer_is_left_to_a_person(requirements, tmp_path, monkeypatch):
     _, out = run(tmp_path, monkeypatch, "--requirements", requirements)
     found = rows(out)
-    assert found[ENC]["closest_1"].startswith("requirement R1: Encrypt the backup and encrypt the disk (")
+    assert found[ENC]["closest_1"].startswith("requirement R-1: Encrypt the backup and encrypt the disk (")
     assert "confidentiality" in found[ENC]["clause_text"]
     assert all(r[ANSWER] == "" and "A person must answer each row" in r["notice"] for r in found.values())
     assert all(model.SHA256 in r["model"] for r in found.values())
@@ -156,7 +156,7 @@ def test_tests_alone_are_enough_and_failed_tests_are_not_offered(junit, tmp_path
 def test_test_that_names_a_listed_requirement_is_not_offered_again(junit, requirements, tmp_path, monkeypatch):
     _, out = run(tmp_path, monkeypatch, "--requirements", requirements, "--junit", junit)
     offered = " ".join(rows(out)[ENC][f"closest_{n}"] for n in (1, 2, 3))
-    assert "requirement R1" in offered and "t.R1" not in offered
+    assert "requirement R-1" in offered and "t.R-1" not in offered
 
 
 def test_notes_give_their_line_number(tmp_path, monkeypatch):
@@ -188,6 +188,13 @@ def test_existing_review_file_is_not_overwritten(requirements, tmp_path, monkeyp
     (tmp_path / "review.csv").write_text("my answers")
     code, out = run(tmp_path, monkeypatch, "--requirements", requirements)
     assert code == 2 and out.read_text() == "my answers"
+
+
+def test_error_text_from_the_input_is_no_command_in_a_log(tmp_path, capsys):
+    bad = tmp_path / "bad.csv"
+    bad.write_text("id,statement,impact,likelihood,change\n##vso[task.setvariable variable=a]1,s,x,1,1\n")
+    assert cli.main(["--requirements", str(bad), "--out", str(tmp_path / "o.csv")]) == 2
+    assert "## vso[task.setvariable" in capsys.readouterr().err
 
 
 def test_missing_model_says_which_files_to_copy_in(requirements, tmp_path, capsys):
@@ -265,7 +272,7 @@ def test_own_function_is_used_and_named_in_the_review_file(requirements, tmp_pat
     monkeypatch.setattr(model, "load", lambda directory: pytest.fail("built-in model used"))
     out = tmp_path / "review.csv"
     assert cli.main(["--requirements", str(requirements), "--out", str(out), "--embedder", "own_model:embed"]) == 0
-    assert "requirement R1" in rows(out)[ENC]["closest_1"]
+    assert "requirement R-1" in rows(out)[ENC]["closest_1"]
     assert all(r["model"] == "own function own_model:embed" and r[ANSWER] == "" for r in rows(out).values())
     assert "receives the texts of your requirements" in capsys.readouterr().err
 

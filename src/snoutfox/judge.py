@@ -14,6 +14,19 @@ PASS, FAIL, NO_RESULT, UNTESTED = "pass", "fail", "no result", "untested"
 GAPS = (FAIL, NO_RESULT, UNTESTED)
 
 
+def exact(number: float) -> str:
+    """With all its digits, so that two limits that differ never look the same."""
+    return repr(number).removesuffix(".0")
+
+
+def rounded(value: float | None, comparator: str, threshold: float) -> str:
+    """With six digits, or with all of them if rounding would move the value to the other side of its limit."""
+    if value is None:
+        return ""
+    short, holds = f"{value:g}", OPS[comparator]
+    return short if holds(float(short), threshold) == holds(value, threshold) else exact(value)
+
+
 @dataclass(frozen=True)
 class Verdict:
     requirement: Requirement
@@ -50,14 +63,18 @@ def judge(reqs: list[Requirement], results: Results | None, tests: list[TestCase
         value = values.get(req.id)
         not_run = f"; {len(named) - len(linked)} linked test(s) count as not run" if len(named) > len(linked) else ""
         if req.measured:
-            if value is None:
+            limit = f"{req.comparator} {exact(req.threshold)}"
+            measured = rounded(value, req.comparator, req.threshold)
+            if value is None and failed:
+                status, reason = FAIL, f"no measured value in this run, and {failed} linked test(s) failed"
+            elif value is None:
                 status, reason = NO_RESULT, "no measured value in this run"
             elif not OPS[req.comparator](value, req.threshold):
-                status, reason = FAIL, f"{value:g} is not {req.comparator} {req.threshold:g}"
+                status, reason = FAIL, f"{measured} is not {limit}"
             elif failed:
                 status, reason = FAIL, f"value within threshold, but {failed} linked test(s) failed"
             else:
-                status, reason = PASS, f"{value:g} {req.comparator} {req.threshold:g}{not_run}"
+                status, reason = PASS, f"{measured} {limit}{not_run}"
         else:
             if failed:
                 status, reason = FAIL, f"{failed} of {len(linked)} linked test(s) failed"

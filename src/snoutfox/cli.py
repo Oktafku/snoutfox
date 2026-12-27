@@ -18,13 +18,14 @@ from .formats import (
     resolve_pack,
 )
 from .judge import GAPS, PASS, UNTESTED, judge, ranked_gaps
-from .junit import apply_links, find_junit, load_junit
+from .junit import apply_links, find_junit, load_junit, unlinked_failures
 from .report import build_report, load_previous, render_comment, requirement_changes, write_report
 
 
 def _say(text: str, file=None) -> None:
-    """Print one line. CI services read `::x` at the start of a line and `##[x]` anywhere as commands."""
-    line = " ".join(text.splitlines()).replace("##[", "## [")
+    """Print one line. CI services read `::x` at the start of a line and `##[x]`, `##vso[x]` or `##teamcity[x]` anywhere
+    as commands. A terminal does the same with control characters."""
+    line = re.sub(r"##(?=\w*\[)", "## ", re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", " ".join(text.splitlines())))
     print(re.sub(r"^(\s*)::", r"\1: :", line), file=file)
 
 
@@ -97,6 +98,7 @@ def _check(args: argparse.Namespace) -> int:
             _say(f"invalid: --{name} says {given}, the results file says {stated}", file=sys.stderr)
             return 2
     verdicts = judge(reqs, results, tests)
+    loose = unlinked_failures(tests)
     touched: dict[str, list[str]] = {}
     if args.report_dir:
         try:
@@ -111,7 +113,8 @@ def _check(args: argparse.Namespace) -> int:
         files += [("junit", j) for j in args.junit]
         inputs = [(role, str(f), Path(f)) for role, f in files]
         inputs += [("pack", f"bundled:{path.stem}" if bundled else str(path), path) for path, bundled in pack_files]
-        report = build_report(verdicts, results, packs, inputs, previous, args.release, args.commit)
+        names = [t.name for t in loose]
+        report = build_report(verdicts, results, packs, inputs, previous, args.release, args.commit, names)
         touched = requirement_changes(report["diff"]) if report["diff"] else {}
         for path in write_report(report, args.report_dir):
             _say(f"wrote {path}")
@@ -137,12 +140,17 @@ def _check(args: argparse.Namespace) -> int:
         _say("Passed, with a note, for a person to look at:")
         for line in noted:
             _say(f"  {line}")
+    if loose:
+        print()
+        _say(f"{len(loose)} failed test(s) are linked to no requirement, so they change no verdict:")
+        for t in loose:
+            _say(f"  {t.name}" + (f": {t.note}" if t.note else ""))
     if tests and counts[UNTESTED] and not any(t.requirements for t in tests):
         print()
         _say(f"None of the {len(tests)} tests read is linked to a requirement. The first one is {tests[0].name!r}.")
         _say("Put the requirement ID in the test's name, use @pytest.mark.req (needs snoutfox where the tests run),")
-        _say("or list the test names in a links file (--links). An ID that is only a number or a plain word needs")
-        _say("one of the last two.")
+        _say("or list the test names in a links file (--links). An ID that is only a number, a plain word, or one")
+        _say("letter and a number needs one of the last two.")
     if touched:
         print()
         _say("Requirements changed or removed since the previous report, for a person to check:")
@@ -212,6 +220,10 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except OSError as e:  # missing or unreadable file: invalid input (exit 2), not a gap (exit 1)
         _say(f"invalid: {e.filename}: {e.strerror}", file=sys.stderr)
+        return 2
+    except UnicodeEncodeError as e:  # a file name or argument with a byte that is not UTF-8
+        text = e.object[: e.end].split()[-1].strip("`")
+        _say(f"invalid: a file name or argument is not UTF-8: {text!r}", file=sys.stderr)
         return 2
 
 
