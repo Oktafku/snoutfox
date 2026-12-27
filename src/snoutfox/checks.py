@@ -70,7 +70,8 @@ def psi(reference: Sequence[float], current: Sequence[float], bins: int = 10) ->
     """Population Stability Index of `current` against `reference`.
 
     Bin edges are reference quantiles, so each reference bin holds about the same share. A value that is more than one
-    of the edges (a constant, or a fault flag that is mostly off) gets a bin of its own. Empty bins get a small floor
+    of the edges (a constant, or a fault flag that is mostly off) gets a bin of its own. The bins that this leaves with
+    less than half of the usual share, and too few rows to compare, are counted together. Empty bins get a small floor
     so the log stays finite. 0 means the same distribution. With few rows per window (around 100 with 10 bins) sampling
     noise alone can push PSI past common thresholds such as 0.2.
     """
@@ -84,10 +85,12 @@ def psi(reference: Sequence[float], current: Sequence[float], bins: int = 10) ->
         return Counter((v,) if cuts[v] > 1 else bisect.bisect_right(edges, v) for v in values)
 
     before, after = rows_per_bin(reference), rows_per_bin(current)
-    shares = (
-        (max(before[b] / len(reference), _EMPTY_BIN_FLOOR), max(after[b] / len(current), _EMPTY_BIN_FLOOR))
-        for b in before | after
-    )
+    n, m = len(reference), len(current)
+    # Too few: under five rows expected in the shorter window, the usual rule for a chi-squared test
+    rare = {b for b in before | after if before[b] * 2 * bins < n and before[b] * min(n, m) < 5 * n}
+    for rows in (before, after):
+        rows["rare"] = sum(rows.pop(b, 0) for b in rare)
+    shares = ((max(before[b] / n, _EMPTY_BIN_FLOOR), max(after[b] / m, _EMPTY_BIN_FLOOR)) for b in before | after)
     return math.fsum((c - r) * math.log(c / r) for r, c in shares)
 
 

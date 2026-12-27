@@ -48,7 +48,8 @@ input. On `2`, read the listed problems: nothing was judged.
   `_`: `req_1::rejects_replay` links to `REQ-1`. From version 0.3.1 on, an ID in the suite name, `TestREQ_1_RejectsReplay`
   and `t.Run("REQ-1 rejects replay")` link too, and an ID that is only a number or a plain word no longer links by name. In
   0.2.1 and older it does, and can turn an untested requirement into a pass. From 0.4.1 on, one letter and a number (`V1`)
-  no longer links by name either.
+  no longer links by name either. From 0.4.2 on, a passed test doesn't link by name to IDs that differ only in capital
+  letters, `-` and `_` (`REQ-1` and `REQ_1`).
 - Tests that must not be edited: list their names in a links file and pass it with `--links` (version 0.3.1 or newer, see the
   file formats below).
 

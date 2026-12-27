@@ -18,8 +18,10 @@ Version 1 covers the requirements CSV, the results file, clause packs, the mappi
   0.4.0 can't read version 1 files.
 - The Markdown and HTML reports and the text on the command line are for people. Their wording and layout can change, so let
   scripts read the JSON and the exit code.
-- A verdict can change in a later release if it was wrong. A pass becomes a gap if the test did not run, a check inside it
-  failed, or it has nothing to do with the requirement. A fail becomes a pass if nothing had failed. The release notes say so.
+- A verdict can change in a later release if it was wrong, or if the files don't show that it was right. A pass becomes a gap
+  if the test did not run, broke off or ended with an error, if a check inside it failed, if it has nothing to do with the
+  requirement, or if its name fits several requirements alike. A fail becomes a pass if nothing had failed. The release notes
+  say so.
 
 ## 1. Requirements: CSV, UTF-8, one row per requirement
 
@@ -60,6 +62,7 @@ a column name that differs from one above only in capital letters or spaces (`Th
 ```
 
 - `schema`, `release`, `generated_at` (ISO 8601) and `results` are required. `commit` and per-result `source` are optional.
+- `source` says where the value comes from, for people. From version 0.4.2 on, the reports show it next to the value.
 - `value` is a finite number (booleans are rejected; write pass/fail checks as a share or a count).
 - `metric` must match the requirement's `metric`. That catches results written against an old requirements file.
 - Extra keys are allowed and ignored.
@@ -93,7 +96,8 @@ use them (`--pack cra`). `snoutfox clauses cra` prints a pack's clause IDs with 
 | `cra` | `cra` | CRA Annex I Part I (1), (2)(a)-(m), Part II (1)-(8), Annex VII points 1-8 | draft; wording matches the Official Journal text of 20 November 2024; the clause titles are our own short labels |
 | `example-ai-act` | `aia` | three article titles | format example only |
 
-`ai-act` and `example-ai-act` share the id `aia`, so load one of them, not both.
+If two packs define the same clause, as `ai-act` and `example-ai-act` do, the report lists it once for each of them. From version
+0.4.2 on, a pack that is given twice is read once.
 
 ## 4. Column mapping for tool exports: TOML (optional, `--mapping`)
 
@@ -123,7 +127,8 @@ version 0.3.1 or newer. Version 0.2.1 and older link more loosely, and can count
 all its checks, as passed.
 
 Standard JUnit XML from any runner. `--junit` takes files, folders (every `*.xml` in them, also in subfolders) and patterns
-such as `'reports/*.xml'`, and can be repeated. A file that is named twice is read once.
+such as `'reports/*.xml'`, and can be repeated. A file that is named twice is read once. An empty name, as from a variable that
+isn't set, is an error from version 0.4.2 on. Before, it stood for every XML file under the current folder.
 
 A test case links to a requirement in one of these ways. The links file adds to the others. A test with a `req` property
 is not looked up by label or name.
@@ -149,6 +154,11 @@ Case is ignored and `-` equals `_`. For `REQ-1`:
   (`V1`, `S3`) is in too many names to be a sign of anything. It links by property, label or links file.
 - An underscore and a word (two letters or more) may follow the ID only if the ID ends in a digit and no other ID in the
   file continues it. With both `REQ-1` and `REQ-1-SEC` in the file, `req_1_rejects_replay` does not link to `REQ-1`.
+- IDs that differ only in capital letters, `-` and `_`, such as `REQ-1` and `REQ_1`, look the same in a name. From version
+  0.4.2 on, a passed test links to none of them by name, and a failed or skipped one to all of them. A property, a label or
+  the links file tells them apart.
+- `DISABLED_` may stand in front of the ID (from version 0.4.2 on). In GoogleTest, this prefix switches a test off, and the
+  test then shows up as not run.
 
 ### Links file: TOML
 
@@ -190,25 +200,45 @@ Some tools write a test like a pass although nothing was checked, or lose a fail
   doesn't count, so the test stays a pass with a note.
 - **A test that passed only on a retry** (`<flakyFailure>`, `<flakyError>`) stays a pass, with a note.
 
-Meson and CTest report a whole test program as one test, which passes even if the program skipped every check. In CTest it
-also passes if a check failed, as long as the program ends with 0 and the project sets no `FAIL_REGULAR_EXPRESSION`. So Snoutfox
-also reads the program's output in `<system-out>` and `<system-err>`. If it is
-[TAP](https://testanything.org/tap-version-14-specification.html) and a check says `not ok` without `# SKIP` or `# TODO`, the
-test counts as failed (from 0.4.1 on). If every check has one of these marks, the test counts as not run. If some have, it
-keeps its result and the report says how many. A check without a number (`not ok - text`) is read only if the output also has
-a plan such as `1..5`. Indented lines belong to a subtest and can't fail the test by themselves, because the line of their
-parent sums them up. Snoutfox reads the output of every test in the file this way, so a test that only prints a sample such
-as `not ok 1` counts as failed too.
+CTest and Meson report a whole test program as one test, and so does Bazel if the program writes no XML file itself. The test
+passes if the program ends with 0 (in CTest, unless the project sets `FAIL_REGULAR_EXPRESSION`), even if every check was
+skipped, or one failed or never ran. So Snoutfox also reads the program's output in `<system-out>` and `<system-err>`. Bazel
+writes it next to the test, in the suite, and Snoutfox reads it there from version 0.4.2 on. If the output is
+[TAP](https://testanything.org/tap-version-14-specification.html), these rules apply, and the first one that fits counts:
+
+| In the output | The test |
+|---|---|
+| `not ok` without `# SKIP` or `# TODO` | failed (from 0.4.1 on) |
+| `Bail out!`, or fewer checks than the plan (`1..5`) says | failed, because the program broke off (from 0.4.2 on) |
+| the plan `1..0`, or `# SKIP` or `# TODO` on every check of the plan | not run |
+| `# SKIP` or `# TODO` on some checks | keeps its result, and the report says how many |
+
+A check without a number (`not ok - text`) is read only if the output also has a plan. Indented lines belong to a subtest and
+can't fail the test by themselves, because the line of their parent sums them up. Snoutfox reads the output of every test in
+the file this way, so a test that only prints a sample such as `not ok 1` counts as failed too.
+
+CTest cuts the output of a passed test after 1,024 bytes unless you raise the limit (`ctest --test-output-size-passed 1000000`).
+If checks are missing because of that, the test keeps its result, with a note from version 0.4.2 on.
+
+For a test with `protocol: 'tap'`, Meson writes a suite with one test per check that ran. If the program then crashes, breaks off
+or ends with an error, Meson says so on its command line and in its own log, but no test in the JUnit file shows it. From version
+0.4.2 on, Snoutfox finds it in the suite's output: by `Bail out!`, by Meson's line `(test program exited with status code 1)`, or
+by a plan or check numbers that don't fit the checks that ran. It counts as a failure that only the suite reports (above).
+
+`Bail out!`, that line and missing checks count in the output of every suite, whatever tool wrote it. So if a test of a Gradle
+class prints one of them only as a sample, every requirement that the tests of this class link to can fail.
 
 Snoutfox also reads the summary lines of GoogleTest, cmocka, Rust, pytest, unittest, JUnit, doctest and Catch2, and counts the
-test as not run if they say that nothing ran. Other text ("3 skipped") is only quoted. CTest cuts long output off, so a
-summary at the end can be missing.
+test as not run if they say that nothing ran. Other text ("3 skipped") is only quoted. A summary at the end is missing if CTest
+cut the output.
 
 What Snoutfox can't see, because the file looks the same as for a real pass:
 
 - an empty `describe` in Node's test runner, an inconclusive NUnit test written by `JunitXml.TestLogger`, `test.fails` in
-  Vitest, a Meson TAP check marked `not ok # TODO`, a Behave scenario without steps, some skipped rows of a data-driven Qt
-  Test 5 function (only an XML comment mentions them), and every test of a Robot Framework `--dryrun`;
+  Vitest, a Meson TAP check marked `not ok # TODO`, a Behave scenario without steps, some skipped rows of a data-driven Qt Test 5
+  function (only an XML comment mentions them), and every test of a Robot Framework `--dryrun`;
+- a Meson TAP program that ran into its time limit with no planned check missing, or that crashed after another mistake in its
+  output, such as a line `TAP version 13` that is not the first one. Meson's file then doesn't say how the program ended;
 - an old result file. Some tools, such as Maven Surefire, leave the files of earlier runs in the report folder, so a deleted or
   crashed test can still show its last pass. Empty the folder before each run;
 - a test that was emptied or checks the wrong thing. So a person still has to review the tests.
@@ -222,17 +252,35 @@ not listed. Go reports a failed subtest and its parent, so the parent is left ou
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 
-`evidence-<release>.json` (schema `evidence-report/1`), plus `evidence-<release>.md` and `evidence-<release>.html`
-from the same data; the Markdown gives the number of linked tests, the other two also their names. The HTML file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows
-the reader's light or dark setting, has an Auto / Light / Dark switch and prints light on A4. JSON keys:
-`tool`, `generated_at`, `release` and `commit` (from the results file, else `--release` and `--commit`), `results_generated_at`, `inputs` (role, path, SHA-256), `summary`,
-`requirements` (criterion, reason, value, `tests_passed`, `tests_failed`, `tests_not_run`, `failed_tests` (names), `tests` (every linked test: `name`, `outcome` = passed, failed or skipped, and a `note` if the result needs a second look), risk, status, reason, components), `gaps` (IDs, highest risk first), `unlinked_failed_tests` (names, from 0.4.1 on),
-`clauses` (each pack clause with its mapped requirements and their status; a pass is about the requirement and its tests, not about the clause) and `diff` (against `--previous`: status
-changes, criterion changes (`criteria`: metric, comparator or threshold), other edits to a requirement (`edited`: `id`, `field` = statement, reason, risk or clauses, `from`, `to`; a field an older report lacks is skipped), added and removed requirements; `null` without
-`--previous`). `--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. When any requirement names a component, the
-Markdown adds "Requirements by component": a Mermaid diagram (one box per component with its requirements inside, gaps in red, no connecting lines; GitHub renders
-it) and the same data as a table. It helps with the architecture parts of a technical file (CRA Annex VII point 2(a),
-AI Act Annex IV point 2) but is not an architecture description: it shows only what the requirements name.
+`evidence-<release>.json` (schema `evidence-report/1`), `evidence-<release>.md` and `evidence-<release>.html` are written from
+the same data. The Markdown gives the number of linked tests and names those with a note; the other two name them all. The HTML
+file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows the reader's light or dark setting, has an
+Auto / Light / Dark switch and prints light on A4. From version 0.4.2 on, all three files are written before they replace those
+of the last report, and a link with one of these names is replaced, not followed. If the path given for the report folder
+goes through a link in the Git checkout or below the current folder, Snoutfox stops with an error, because someone else's branch
+can bring such a link. If it is yours, name the place behind it instead.
+
+| JSON key | What it holds |
+|---|---|
+| `tool`, `generated_at` | Name and version of the tool, and when it wrote the report |
+| `release`, `commit` | From the results file, else from `--release` and `--commit` |
+| `results_generated_at` | From the results file |
+| `inputs` | `role`, `path` and `sha256` of each input file |
+| `summary` | Number of requirements per status |
+| `requirements` | From the requirements file: `id`, `statement`, `metric`, `comparator`, `threshold`, `rationale`, `clauses`, `components`, `risk` and its factors `impact`, `likelihood` and `change` (the factors from 0.4.2 on). The verdict: `status`, `reason`, `value` and `value_source` (from 0.4.2 on). The linked tests: `tests_passed`, `tests_failed`, `tests_not_run`, `failed_tests` (names) and `tests` (all of them, each with `name`, `outcome` = passed, failed or skipped, and a `note` if the result needs a second look) |
+| `gaps` | IDs, highest risk first |
+| `unlinked_failed_tests` | Names, from 0.4.1 on |
+| `clauses` | Each pack clause with its mapped requirements and their status. A pass is about the requirement and its tests, not about the clause |
+| `diff` | What changed since the `--previous` report, `null` without one: `previous_release`, `previous_generated_at`, `previous_commit`, `changed` (status), `criteria` (metric, comparator or threshold), `edited` (`field` = statement, reason, risk, clauses and, from 0.4.2 on, component; also impact, likelihood or change score if the risk stayed the same), `added` and `removed`. A field that the older report lacks is skipped |
+
+`--pr-comment FILE` writes the diff as short Markdown for a pull request, worst first, at most 30 rows. GitHub limits the length
+of a comment, so from version 0.4.2 on, a text over 180 characters is cut to the place where it changed. For a link in place of
+FILE or on the way to it, the rule is the same as for the report folder.
+
+When any requirement names a component, the Markdown adds "Requirements by component": a Mermaid diagram (one box per component
+with its requirements inside, gaps in red, no connecting lines; GitHub renders it) and the same data as a table. It helps with
+the architecture parts of a technical file (CRA Annex VII point 2(a), AI Act Annex IV point 2) but is not an architecture
+description: it shows only what the requirements name.
 
 The Markdown and HTML reports round a measured value to six digits, unless the rounded one would be on the other side of the
 limit. Limits keep all their digits. Text from the input files is shown as written in all three formats. In Markdown, characters that GitHub would read as

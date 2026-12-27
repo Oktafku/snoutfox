@@ -73,6 +73,30 @@ def test_psi_sees_a_change_from_data_that_is_mostly_one_value():
     assert psi([1.0, 2.0, 3.0], [1.1, 2.1, 3.1]) == 0  # few rows, but no value that repeats
 
 
+def test_psi_does_not_take_a_handful_of_rows_for_a_change():
+    def moved(percent, before, after):
+        """PSI of two windows with so many rows, when that share of the rows went from one value to another."""
+
+        def window(rows, value):
+            some = rows * percent // 100
+            return [value] * some + [1, 2] * ((rows - some) // 2)
+
+        return psi(window(before, 0.5), window(after, 1.5))
+
+    assert moved(4, 100, 100) == 0  # four rows
+    assert moved(4, 1000, 100) == 0  # enough rows in one of the two is not enough
+    assert moved(4, 125, 125) > 0.2  # five rows are enough
+    assert moved(5, 200, 40) > 0.2  # half of the share that a bin usually has, so it counts on its own
+    assert psi(range(100), range(50, 70)) > 0.2  # few rows, but none of the values is rare
+
+    rng = random.Random(1)
+
+    def window():  # four common values, and a tenth of the rows spread between and around them
+        return [rng.uniform(-0.5, 3.5) if rng.random() < 0.1 else rng.randrange(4) for _ in range(100)]
+
+    assert sum(psi(window(), window()) > 0.2 for _ in range(200)) < 30
+
+
 def test_results_writer_round_trip(tmp_path):
     w = ResultsWriter(release="1.0", commit="abc")
     w.add("R-1", "mae", 4.5, source="eval.py")

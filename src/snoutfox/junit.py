@@ -5,7 +5,7 @@ from __future__ import annotations
 import glob
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -35,6 +35,8 @@ SUMMARIES = [
     )
 ]
 
+CUT = "test output was removed since it exceeds the threshold"  # CTest leaves this in long output
+
 
 @dataclass(frozen=True)
 class TestCase:
@@ -48,6 +50,8 @@ def find_junit(given: list[str]) -> list[Path]:
     """The files behind each argument (a file, a folder or a pattern like reports/*.xml), each file once."""
     files: dict[Path, Path] = {}
     for arg in given:
+        if not arg:  # to Path, "" is the current folder
+            raise FormatError(Path("--junit"), ["an empty name (a variable that isn't set?)"])
         path = Path(arg)
         if path.is_dir():
             found = sorted(path.rglob("*.xml"))
@@ -67,6 +71,14 @@ def _norm(text: str) -> str:
     return text.lower().replace("-", "_")
 
 
+def look_alikes(ids: Iterable[str]) -> list[list[str]]:
+    """IDs that a test name can't tell apart: they differ only in capital letters, '-' and '_'."""
+    groups: dict[str, list[str]] = {}
+    for i in ids:
+        groups.setdefault(_norm(i), []).append(i)
+    return [group for group in groups.values() if len(group) > 1]
+
+
 @lru_cache(maxsize=1)  # a run can have hundreds of files, all with the same IDs
 def _name_patterns(ids: frozenset[str]) -> dict[str, tuple[str, re.Pattern]]:
     """ID -> (its normal form, a pattern that finds it in a lower-case test name).
@@ -83,38 +95,89 @@ def _name_patterns(ids: frozenset[str]) -> dict[str, tuple[str, re.Pattern]]:
         if norm[-1].isdigit() and norm not in parents:
             end = rf"(?:{end}|(?=_[^\W\d_]{{2}}))"  # REQ_1_rejects_replay, but not REQ-1-SEC
         body = "[-_]".join(re.escape(part) for part in norm.split("_"))
-        patterns[i] = norm, re.compile(rf"(?<![\w-])(?:test_?)?{body}{end}")
+        patterns[i] = norm, re.compile(rf"(?<![\w-])(?:disabled_)?(?:test_?)?{body}{end}")
     return patterns
+
+
+def _planned(output: str) -> int:
+    """How many checks a TAP program says it has (`1..5`). The output can hold that of several programs."""
+    return sum(int(n) for n in re.findall(r"^1\.\.(\d{1,9})\s*(?:#.*)?$", output, re.MULTILINE))
+
+
+def _broke_off(output: str, listed: int = 0) -> str:
+    """What shows that a TAP program didn't get to its end, or "". `listed` is the number of tests its suite has."""
+    # Meson adds the second one. Its file has a result for each check that ran, and none for the program
+    ended = r"^Bail out!|^\(test program exited with status code -?\d+\)"
+    said = re.search(ended, output, re.IGNORECASE | re.MULTILINE)
+    if said:
+        return f"its output says {said[0]!r}"
+    planned = _planned(output)
+    shown = max(listed, len(re.findall(r"^(?:not )?ok(?=\s|$)", output, re.MULTILINE)))
+    return f"its output shows {shown} of {planned} planned checks" if shown < planned and CUT not in output else ""
+
+
+def _miscounted(suite: ET.Element) -> str:
+    """What doesn't fit in the plan or the numbers of a TAP program that Meson ran, or "".
+
+    Meson reports an error for that, but not in its file, which then doesn't say either if the program crashed."""
+    checks, output = suite.findall("testcase"), suite.findtext("system-out", "")  # Meson reads no TAP from stderr
+    # Meson lists each line `ok 1 text` as a test "1 text", with the suite's name as its class and without a time
+    meson = all(tc.get("classname") == suite.get("name") and tc.get("time") is None for tc in checks)
+    numbers = [re.match(r"\d{0,9}", tc.get("name", ""))[0] for tc in checks]
+    ran = len(re.findall(r"^(?:not )?ok", output, re.MULTILINE))
+    if not (meson and all(numbers) and 0 < ran == len(numbers)):
+        return ""
+    plans = [int(n) for n in re.findall(r"^1\.\.(\d{1,9})", output, re.MULTILINE)]
+    if len(plans) > 1:
+        return f"its output has {len(plans)} plans"
+    if plans and plans != [ran]:
+        return f"its plan 1..{plans[0]} doesn't fit the {ran} checks that ran"
+    last = max(map(int, numbers))
+    return f"its checks are numbered up to {last}, but {ran} ran" if last != ran else ""
 
 
 def _inside(output: str) -> tuple[str, str]:
     """(failed, skipped or "" for neither, a note), from what a test program printed.
 
-    Meson and CTest report a whole program as one passed test, even if it skipped every check. CTest does so even if a
-    check failed, as long as the program ended with 0. TAP says which checks failed, were skipped or are still to do.
-    Known summary lines say whether anything ran; other text is only quoted."""
-    # Colours. XML can't hold the escape character: CTest and Meson write it out, others drop it
-    output = re.sub(r"(?:\[NON-XML-CHAR-0x1B\]|\\x1b)?\[[\d;]*m", "", output)
-    if re.search(r"^1\.\.0\b.*#\s*skip", output, re.IGNORECASE | re.MULTILINE):
-        return "skipped", "the whole program was skipped"
+    CTest, Meson and Bazel report a whole program as one passed test if it ended with 0, even if it skipped every check
+    or one failed or never ran. TAP says how many checks there are, and which ones failed, were skipped or are still to
+    do. Known summary lines say whether anything ran; other text is only quoted."""
     # TAP allows a check without a number, but only a plan (`1..3`) shows that a line `ok` or `not ok` is one
     rest = r"(?=\s|$).*" if re.search(r"^1\.\.\d", output, re.MULTILINE) else r" \d+\b.*"
     checks = re.findall(rf"^[ \t]*(?:not )?ok{rest}", output, re.MULTILINE)
     marked = [bool(re.search(r"#\s*(?:skip|todo)", c, re.IGNORECASE)) for c in checks]
     # An indented line belongs to a subtest, and the line of its parent sums it up
+    own = [mark for c, mark in zip(checks, marked) if c.startswith(("ok", "not"))]
     failed = sum(c.startswith("not") and not mark for c, mark in zip(checks, marked))
     if failed:
         return "failed", f"{failed} of {len(checks)} checks inside it failed (not ok)"
-    skipped = sum(marked)
-    if not skipped:
+    stopped = _broke_off(output)
+    if stopped:
+        return "failed", stopped
+    skip_all = re.search(r"^1\.\.0\b.*#\s*skip", output, re.IGNORECASE | re.MULTILINE)
+    if skip_all or (not checks and re.search(r"^1\.\.0\s*(?:#.*)?$", output, re.MULTILINE)):
+        return "skipped", "the whole program was skipped"
+    planned, skipped, notes = _planned(output), sum(marked), []
+    if skipped:
+        if skipped == len(checks) or 0 < planned <= sum(own):
+            return "skipped", f"all {skipped} checks inside it were skipped"
+        notes.append(f"{skipped} of {len(checks)} checks inside it were skipped")
+    else:
         found = [m.groupdict() for rx in SUMMARIES for m in rx.finditer(output)]
         if found and not checks and all(int(m["ran"] or 0) <= int(m.get("skipped") or 0) for m in found):
             return "skipped", "its output says that no test ran"
         said = re.findall(r"\b[1-9]\d* skipped\b|\[  SKIPPED \] \d+ tests?\b", output)
-        return "", f"its output says {said[-1]!r}" if said else ""
-    if skipped == len(checks):
-        return "skipped", f"all {skipped} checks inside it were skipped"
-    return "", f"{skipped} of {len(checks)} checks inside it were skipped"
+        notes += [f"its output says {said[-1]!r}"] if said else []
+    if CUT in output and (len(own) < planned or checks and not planned):
+        notes.append("CTest cut its output, so a failed check in it may not show")
+    return "", "; ".join(notes)
+
+
+def _printed(element: ET.Element) -> str:
+    """What a test or a suite printed, without colours."""
+    output = "\n".join(e.text or "" for e in element if e.tag in ("system-out", "system-err"))
+    # XML can't hold the escape character: CTest and Meson write it out, Bazel writes `?`, others drop it
+    return re.sub(r"(?:\[NON-XML-CHAR-0x1B\]|\\x1b|\?)?\[[\d;]*m", "", output)
 
 
 def _count(element: ET.Element, *names: str) -> int:
@@ -125,10 +188,9 @@ def _property(tc: ET.Element, name: str) -> list[str]:
     return [p.get("value", "") for p in tc.iter("property") if p.get("name") == name]
 
 
-def _outcome(tc: ET.Element) -> tuple[str, str]:
+def _outcome(tc: ET.Element, output: str) -> tuple[str, str]:
     """(passed, failed or skipped, a note) for one <testcase>."""
     words = {w.lower(): w for w in (tc.get("status"), tc.get("result")) if w}  # GoogleTest writes both
-    output = "\n".join(e.text or "" for e in tc if e.tag in ("system-out", "system-err"))
     inside, note = _inside(output)
     skipped = tc.find("skipped")
     if "xfail" in (skipped.get("type", "") if skipped is not None else "") or "xfail" in words or _property(tc, "fail"):
@@ -169,15 +231,16 @@ def _hidden_failures(
     root: ET.Element, cases: dict[ET.Element, TestCase], named: Callable[[str], set[str]]
 ) -> list[TestCase]:
     """A failed test for each suite that reports a failure which none of its tests has, such as a crash or a failed
-    set-up. It links to what the suite's name and its tests link to."""
+    set-up, and for one whose program didn't get to its end. It links to what the suite's name and its tests link to."""
     found = []
     for suite in root.iter("testsuite"):
         inside = [cases[tc] for tc in suite.iter("testcase")]
         own = suite.find("error") is not None or suite.find("failure") is not None
         counts = ["failures"] if _property(suite, "QTestVersion") else ["failures", "errors"]  # Qt 5 counts messages
-        if own or (_count(suite, *counts) and not any(c.outcome == "failed" for c in inside)):
+        note = "the suite reports a failure that none of its tests shows" if own or _count(suite, *counts) else ""
+        note = note or _broke_off(_printed(suite), len(inside)) or _miscounted(suite)
+        if own or (note and not any(c.outcome == "failed" for c in inside)):
             reqs = {i for c in inside for i in c.requirements} | named(suite.get("name", ""))
-            note = "the suite reports a failure that none of its tests shows"
             found.append(TestCase(f"{suite.get('name', '')}::(suite)", "failed", tuple(sorted(reqs)), note))
     return found
 
@@ -217,6 +280,7 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
     if root.tag not in ("testsuites", "testsuite"):
         raise FormatError(path, [f"not JUnit XML (root element is <{root.tag}>)"])
     by_name = _name_patterns(frozenset(known_ids))
+    unclear = {i for group in look_alikes(known_ids) for i in group}
 
     def named(text: str) -> set[str]:
         text = text.lower()
@@ -231,7 +295,12 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
         suites.update(dict.fromkeys(suite, around))
     counts_assertions = any(_count(tc, "assertions") for tc in root.iter("testcase"))
     doubtful: dict[ET.Element, str] = {}  # tests that only look like a pass, and why
+    programs: dict[ET.Element, str] = {}  # what a program printed, if that is not in its test but in the suite
     for suite in root.iter("testsuite"):
+        # Bazel writes a program as the only test of a suite with the same name
+        listed = suite.findall("testcase")
+        if [tc.get("name") for tc in listed] == [suite.get("name")]:
+            programs[listed[0]] = _printed(suite)
         # Only jest-junit's own root name: doctest and Catch2 count assertions there, pytest leaves out repeated runs
         if root.get("name") == "jest tests":
             why = "its suite lists tests it doesn't count (Jest: test.todo), and this one took 0 s"
@@ -243,7 +312,7 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
     cases: dict[ET.Element, TestCase] = {}
     for tc in root.iter("testcase"):
         name = f"{tc.get('classname', '')}::{tc.get('name', '')}"
-        outcome, note = _outcome(tc)
+        outcome, note = _outcome(tc, "\n".join([_printed(tc), programs.get(tc, "")]))
         if tc in doubtful and outcome == "passed":
             outcome, note = "skipped", doubtful[tc]
         elif outcome == "passed" and tc.get("assertions") == "0":
@@ -253,7 +322,8 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
         reqs = {*_property(tc, REQ_PROPERTY)}
         if not reqs:
             reqs = {i for value in _property(tc, LABELS_PROPERTY) for i in value.split(";") if i in known_ids}
-            reqs |= named(f"{name} {suites.get(tc, '')}")
+            by_text = named(f"{name} {suites.get(tc, '')}")
+            reqs |= by_text - unclear if outcome == "passed" else by_text  # one test can't cover them all
         cases[tc] = TestCase(name, outcome, tuple(sorted(reqs)), note)
     return _parents_of_skipped([*cases.values()]) + _hidden_failures(root, cases, named)
 

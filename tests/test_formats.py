@@ -105,6 +105,7 @@ def test_cross_check_finds_mismatches(tmp_path):
                     "generated_at": "t",
                     "results": [
                         {"requirement": "R-1", "metric": "mae", "value": 1},
+                        {"requirement": "R-1", "metric": "acc", "value": 1},
                         {"requirement": "R-2", "metric": "acc", "value": 1},
                     ],
                 }
@@ -114,6 +115,7 @@ def test_cross_check_finds_mismatches(tmp_path):
     problems = cross_check(reqs, res, [load_pack(PACK)])
     assert any("does not match" in p for p in problems)
     assert any("unknown requirement R-2" in p for p in problems)
+    assert "R-1: more than one result in the same run" in problems
     assert any("aia:art99" in p for p in problems)
 
 
@@ -147,6 +149,13 @@ def test_pack_argument_is_a_file_or_a_bundled_name(capsys):
     assert resolve_pack("cra")[1] is True
     assert main(["validate", "--requirements", str(REQS), "--pack", "no-such-pack"]) == 2
     assert "not a bundled pack (ai-act, cra, example-ai-act)" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("packs", [("ai-act", "cra", "ai-act", "cra"), ("ai-act", "example-ai-act")])
+def test_a_pack_that_is_given_twice_is_read_once(capsys, packs):
+    """Two packs with the same clauses are both read: they were valid in 0.4.1, so they have to stay valid."""
+    assert main(["validate", "--requirements", str(REQS), *(a for p in packs for a in ("--pack", p))]) == 0
+    assert "2 clause pack(s)" in capsys.readouterr().out
 
 
 def test_missing_input_file_is_invalid_input(tmp_path, capsys):
@@ -183,6 +192,13 @@ def test_file_that_is_not_utf8_is_invalid_input(tmp_path, capsys, kind):
     assert f"invalid: {tmp_path / kind}" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("kind", ["requirements", "mapping", "results", "junit", "pack", "previous"])
+def test_a_byte_order_mark_is_no_error(tmp_path, kind):
+    """Some editors and tools on Windows write one at the start of a UTF-8 file."""
+    assert _broken("none", b"", tmp_path) == 1
+    assert _broken(kind, b"\xef\xbb\xbf" + (tmp_path / kind).read_bytes(), tmp_path) == 1
+
+
 def test_cells_that_would_shift_or_hide_a_value_are_errors(tmp_path):
     with pytest.raises(FormatError, match="line 2: more cells than columns"):
         load_requirements(write(tmp_path, "r.csv", "id,impact,likelihood,change,statement\nR-1,1,1,1,Safe, always\n"))
@@ -199,6 +215,14 @@ def test_an_open_quote_is_an_error(tmp_path):
         load_requirements(write(tmp_path, "r.csv", rows))
     with pytest.raises(FormatError, match="line 1: not valid CSV"):
         load_requirements(write(tmp_path, "r.csv", '"id,impact,likelihood,change\nR-1,1,1,1\n'))
+
+
+def test_errors_name_the_line_in_the_file(tmp_path):
+    """Not the number of the row: a cell can hold a line break, and a line can be blank."""
+    rows = 'id,impact,likelihood,change,statement\nR-1,1,1,1,"two\nlines"\n\nR-2,9,1,1,s\nR-3,1,1,1,s,extra\n'
+    with pytest.raises(FormatError) as e:
+        load_requirements(write(tmp_path, "r.csv", rows))
+    assert [p.split(":")[0] for p in e.value.problems] == ["line 6", "line 5 (R-2)"]
 
 
 def test_a_mapped_column_that_is_missing_is_an_error(tmp_path):
@@ -409,5 +433,6 @@ def test_report_format_version_1_keeps_its_fields(tmp_path):
     assert report["requirements"][0].keys() >= {
         *("id", "statement", "status", "value", "metric", "comparator", "threshold", "rationale", "risk", "clauses"),
         *("components", "tests_passed", "tests_failed", "tests_not_run", "failed_tests", "tests", "reason"),
+        *("impact", "likelihood", "change", "value_source"),
     }
     assert report["clauses"][0].keys() >= {"id", "ref", "title", "pack", "pack_status", "requirements"}
