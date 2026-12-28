@@ -251,17 +251,26 @@ def test_a_link_in_the_checkout_cannot_take_the_output_elsewhere(tmp_path, monke
     (repo / "link").symlink_to(other)
     (repo / "c.md").symlink_to(other / "c.md")
     (tmp_path / "mine").symlink_to(other)
+    (tmp_path / "to-link").symlink_to(repo / "link")
+    (tmp_path / "loop").symlink_to("loop")
 
     def code(report_dir, *comment):
         return main([*BASE, "--report-dir", str(report_dir), *(a for c in comment for a in ("--pr-comment", str(c)))])
 
-    for paths in ([repo / "link"], [repo / "link/new"], [out, repo / "c.md"], [out, repo / "link/c.md"]):
+    for paths in (
+        [repo / "link"],
+        [repo / "link/new"],
+        [out, repo / "c.md"],
+        [out, repo / "link/c.md"],
+        [tmp_path / "to-link"],
+    ):
         assert code(*paths) == 2
         assert " is a link, and someone else's branch can bring one" in capsys.readouterr().err
     monkeypatch.chdir(repo / "sub")
     assert code("../link/../new") == 2  # for the system, that is next to `other`
     assert not out.exists() and not [*other.iterdir()] and not (tmp_path / "new").exists()
     assert code("../../mine") == 1  # not in the checkout, so nobody's branch brought it
+    assert report.link_in_checkout(str(tmp_path / "loop/x")) is None  # ends, and the system refuses to write there
     (repo / ".git").rmdir()
     assert code(repo / "link") == 1
     monkeypatch.chdir(repo)

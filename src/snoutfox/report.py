@@ -415,11 +415,16 @@ def link_in_checkout(name: str) -> Path | None:
     Someone else's branch can bring one, and text from the branch would then go to a place that the branch chooses."""
     here = Path.cwd()
     path = here / name
-    for link in (path, *path.parents):
-        if link.is_symlink():
-            folder = Path(os.path.realpath(link.parent))
+    at, rest, links = Path(path.anchor), [*path.parts[1:]], 0
+    while rest and links < 40:  # as Linux does: more links than that are a loop
+        step = rest.pop(0)
+        at = at.parent if step == ".." else at / step
+        if at.is_symlink():
+            folder = Path(os.path.realpath(at.parent))
             if any(os.path.exists(p / ".git") or p == here != p.parent for p in (folder, *folder.parents)):
-                return link
+                return at
+            target = at.parent / os.readlink(at)  # where it leads can go through a link of the branch
+            at, rest, links = Path(target.anchor), [*target.parts[1:], *rest], links + 1
     return None
 
 

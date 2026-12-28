@@ -24,7 +24,7 @@
   <a href="https://github.com/Oktafku/snoutfox/blob/main/LICENSE">Apache-2.0</a>
 </p>
 
-<p align="center"><b>Proof of concept. Not for production use.</b><br>The clause packs are drafts: informative, not legal advice.</p>
+<p align="center"><b>Version 1: stable file formats. No support period is promised.</b><br>The clause packs are drafts: informative, not legal advice.</p>
 
 ## How it works
 
@@ -130,7 +130,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v0.4.2
+      - uses: Oktafku/snoutfox@v1.0.0
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv
@@ -165,7 +165,8 @@ requirement looks wrong, instead of editing it. These are instructions, and an a
 
 ## Limits
 
-- It is a proof of concept, not for production use.
+- Snoutfox reads what your test tool writes. Some tools write a test that checked nothing like a pass, and
+  [not every case can be seen](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#passed-failed-not-run).
 - A report is not a conformity assessment and not a certificate. A person has to read it and decide.
 - The clause packs are drafts. Clause mappings are informative, not legal advice.
 

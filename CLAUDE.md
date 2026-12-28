@@ -1,6 +1,6 @@
 # snoutfox
 
-Snoutfox, proof of concept of an evidence engine: requirements plus test results in, requirement-traced evidence out. What it
+Snoutfox, an evidence engine: requirements plus test results in, requirement-traced evidence out. What it
 does and how to run it: `README.md`. Formats: `docs/formats.md`. Decisions and their sources: `docs/design-log.md`.
 
 Code, docs, examples and commit messages use only public data. Maintainer-only checks live in `CLAUDE.local.md`
