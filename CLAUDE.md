@@ -13,7 +13,7 @@ Code, docs, examples and commit messages use only public data. Maintainer-only c
 - Clause mappings are informative, not legal advice. Cite the primary source (EUR-Lex) for every clause.
 - Builds and runs use uv (`uv sync`, `uv run`, `uv build`; lockfile `uv.lock` is committed).
 - Before every commit: `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest -q`, plus the checks in `CLAUDE.local.md` if you have it.
-  CI also fails if the tests miss a line or a branch of `src/snoutfox/` (how to find it: `CONTRIBUTING.md`).
+  CI also fails if the tests miss a line or a branch of `src/snoutfox/` or `suggest/` (how to find it: `CONTRIBUTING.md`).
 - Docs are part of every change: update `docs/design.md` (data flow, components, judge rules, both diagrams) and
   `docs/formats.md` when behaviour or formats change. Keep the README short: what it is, one picture, install, and links.
   Detail goes to `docs/`. `tests/test_docs.py` catches missing modules, commands and files, and runs the README example;

@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["coverage>=7.10", "pytest>=8"]
 
 [project.scripts]
 snoutfox-suggest = "snoutfox_suggest.cli:main"
@@ -28,3 +28,16 @@ snoutfox = { path = "..", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["src", "."] # "." is for evaluate.py
+omit = ["tests/*"]
+patch = ["subprocess"] # some tests start the command line as a program of its own
+
+[tool.coverage.report]
+fail_under = 100 # the badge in the README of Snoutfox says so
+exclude_lines = [] # as there: nothing is left out
+partial_branches = []
+show_missing = true
+skip_covered = true
