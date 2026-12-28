@@ -80,8 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # An Intel Mac (GitHub keeps them until 2027): macos-latest often has no free machine, and then the run fails.
-        os: [windows-latest, macos-15-intel, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest] # macOS: macos.yml
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

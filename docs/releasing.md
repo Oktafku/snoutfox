@@ -22,6 +22,7 @@ the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. 
 ## Each release
 
 1. Set `version` in `pyproject.toml` (e.g. `0.1.1`), run `uv lock` here and in `suggest/`, and merge that through a pull request.
+   Look at its macOS run too: it is not a required check, because GitHub often has no free Mac. Start it again if it got none.
 2. Check on GitHub that this pull request is merged: a tag made before it doesn't match the version, so nothing reaches PyPI,
    and the tag can't be moved. Then tag the merge commit on `main` and push the tag:
 
