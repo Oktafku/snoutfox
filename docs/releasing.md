@@ -50,6 +50,8 @@ pauses scheduled runs in a public repository after 60 days without activity, so 
 
 A published version can't be replaced on PyPI. If something is wrong, fix it and release the next patch version.
 
+A verdict that gets stricter needs a line in the release notes, because it can turn a green check red.
+
 ## GitHub Marketplace
 
 The listing comes from this repository: `action.yml` at the root gives the name and description, `README.md` the page.

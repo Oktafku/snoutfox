@@ -1,6 +1,6 @@
 # Contributing to Snoutfox
 
-Snoutfox is a proof of concept maintained by Bug Zapper. Issues and pull requests are welcome. Reviews happen as time
+Snoutfox is maintained by Bug Zapper. Issues and pull requests are welcome. Reviews happen as time
 allows, and larger changes are best discussed in an issue first.
 
 ## Ground rules

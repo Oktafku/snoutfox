@@ -1,8 +1,8 @@
 # Information for users
 
 What to know before you use Snoutfox, in the order of the user information list in the Cyber Resilience Act (Regulation
-(EU) 2024/2847, Annex II). Informative, not legal advice: this is a free, open-source proof of concept, and it claims
-no CRA conformity.
+(EU) 2024/2847, Annex II). Informative, not legal advice: this is free, open-source software, and it claims no CRA
+conformity.
 
 ## Who makes it, and how to reach us
 
@@ -20,8 +20,8 @@ Bug Zapper, https://www.bugzapper-testing.com/, info@bugzapper-testing.com. To r
 Linking requirements to test results and writing a report that shows which requirements have passing evidence. It is for
 engineers, on their own computer or in a CI job.
 
-It is not for production use. It does not decide whether a product meets a law or is safe, so have a person read the
-report before a decision depends on it.
+It does not decide whether a product meets a law or is safe. Don't use its result as the only basis for a release or for a
+decision about safety or conformity: a person has to read the report first.
 
 What protects you and your data:
 
@@ -45,9 +45,9 @@ What protects you and your data:
   the file behind it can end up in the report or the log. So read the report before you share it, and in CI, run this job
   without secrets. Up to version 0.4.1, a link could also take the report or the comment file to another place. It could
   overwrite a file there, and in a script or a start file, text from the branch could run as a command. So update, or keep both
-  outside the checkout. From version 0.4.2 on, Snoutfox replaces such a link or stops. But it doesn't notice if the current
-  folder itself lies behind one, or if a link of your own leads to one. So start it in the main folder of the checkout, and use
-  no link of your own for the report folder or the comment file.
+  outside the checkout. From version 0.4.2 on, Snoutfox replaces such a link or stops, and from 1.0.0 on also if a link of
+  your own leads to one. But it doesn't notice if the current folder itself lies behind one. So start it in the main folder of
+  the checkout.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
   changes are recorded, or keep its hash somewhere else.
 - **You print a report file in a job log or a terminal.** It shows text from the input files as written, so Azure Pipelines
@@ -79,8 +79,15 @@ the last two if you don't want the comparison.
 
 ## Support and updates
 
-No support period is promised while this is a proof of concept. Fixes go into the next release; older releases are not
-patched. Nothing updates itself, and the tool doesn't tell you about new versions.
+No support period is promised. We aim to fix security problems and wrong passes that can be seen from the test results, and
+to keep the command line options, the exit codes and the Action's inputs working as in 1.0. Fixes go into the next release;
+older releases are not patched. What stays the same in the file formats is in [formats.md](formats.md#what-stays-the-same).
+
+Snoutfox comes without warranty, and liability is limited as far as the law allows: sections 7 and 8 of the
+[licence](../LICENSE) say how, and nothing on this page changes them. The code is open source, so you can
+keep using and changing it whatever happens.
+
+Nothing updates itself, and the tool doesn't tell you about new versions.
 
 To hear about updates, choose **Watch**, **Custom** on the GitHub repository and tick releases and security alerts. GitHub
 then notifies you. From 0.2.1 on, the release notes say whether a release fixes a security problem. When we publish a

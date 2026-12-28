@@ -1,14 +1,14 @@
 [project]
 name = "snoutfox"
-version = "0.4.2"
-description = "Proof of concept: requirements traceability from JUnit test results to a dated evidence report, with draft, informative CRA and AI Act clause packs"
+version = "1.0.0"
+description = "Requirements traceability from JUnit test results to a dated evidence report, with draft, informative CRA and AI Act clause packs"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = []
 keywords = ["requirements traceability", "test evidence", "traceability", "requirements", "junit", "pytest", "Cyber Resilience Act", "CRA", "AI Act"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Framework :: Pytest",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",

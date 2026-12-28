@@ -1,6 +1,6 @@
 # Security policy
 
-Snoutfox is a proof of concept. Reports are still welcome.
+Reports are welcome, also about older versions.
 
 ## Reporting a vulnerability
 
@@ -18,8 +18,8 @@ reproduce it, and the version or commit you tested.
 ## Supported versions
 
 Fixes go into the next release: a new version on PyPI and a new tag for the GitHub Action
-(`Oktafku/snoutfox@<tag>`). Older releases are not patched, so update to the latest. No support
-period is promised while this is a proof of concept.
+(`Oktafku/snoutfox@<tag>`). Older releases, including 0.x, are not patched, so update to the latest. We aim to fix security
+problems, but no support period is promised.
 
 ## Scope
 

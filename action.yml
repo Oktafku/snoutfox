@@ -1,5 +1,5 @@
 name: Snoutfox requirements traceability
-description: "Proof of concept: links requirements to JUnit test results, writes a dated evidence report, fails the job on gaps."
+description: "Links requirements to JUnit test results, writes a dated evidence report, fails the job on gaps."
 author: Bug Zapper
 branding:
   icon: check-square
