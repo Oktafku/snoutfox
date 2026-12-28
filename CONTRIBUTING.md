@@ -30,7 +30,8 @@ uv run pytest -q
 ```
 
 CI runs the same checks, with the tests on Python 3.11 and 3.13 on Linux and on 3.14 on Linux, Windows and macOS. It also
-runs the examples in `.github/workflows/ci.yml`.
+runs the examples in `.github/workflows/ci.yml`. The macOS tests are in `macos.yml` and run on pull requests only: if the
+run says that no runner was found, GitHub had no free Mac, and it can be started again.
 
 ## Branch names
 
