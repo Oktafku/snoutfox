@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/Oktafku/snoutfox/actions/workflows/ci.yml"><img src="https://github.com/Oktafku/snoutfox/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+  <a href="https://github.com/Oktafku/snoutfox/actions/workflows/coverage.yml"><img src="https://github.com/Oktafku/snoutfox/actions/workflows/coverage.yml/badge.svg?branch=main" alt="Status of the 100% code coverage check on main"></a>
 </p>
 
 <p align="center">

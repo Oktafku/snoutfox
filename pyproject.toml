@@ -24,6 +24,7 @@ Issues = "https://github.com/Oktafku/snoutfox/issues"
 
 [dependency-groups]
 dev = [
+    "coverage>=7.10",
     "pytest>=8",
     "ruff>=0.17.8",
 ]
@@ -47,6 +48,18 @@ include = ["/src", "/tests", "/docs", "/examples", "/skills", "/action.yml", "/R
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-p pytester"
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["snoutfox"]
+patch = ["subprocess"] # some tests start the command line as a program of its own
+
+[tool.coverage.report]
+fail_under = 100 # the README badge says so
+exclude_lines = [] # nothing is left out, not even a line marked `pragma: no cover`
+partial_branches = [] # nor a branch marked `pragma: no branch`
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 120

@@ -35,22 +35,22 @@ def test_examples_load_and_agree():
     assert len(reqs) == 11
     assert reqs[0].risk == reqs[0].impact * reqs[0].likelihood * reqs[0].change
     assert cross_check(reqs, results, [pack]) == []
+    assert load_pack(str(PACK)) == pack  # as text, too, as for the other files
 
 
 def test_requirement_problems_are_all_reported(tmp_path):
     p = write(tmp_path, "r.csv", HEADER + "R-1,s,m,=>,abc,,4,1,1,\n" + "R-1,s,,<=,1,why,1,1,1,\n")
     with pytest.raises(FormatError) as e:
         load_requirements(p)
-    text = " ".join(e.value.problems)
-    for expected in (
-        "comparator",
-        "threshold is not a number",
-        "rationale is empty",
-        "impact must be",
-        "duplicate id",
-        "all or none",
-    ):
-        assert expected in text
+    assert e.value.problems == [
+        "line 2 (R-1): comparator must be one of ['<', '<=', '==', '>', '>=']",
+        "line 2 (R-1): threshold is not a number: 'abc' (use a decimal point)",
+        "line 2 (R-1): rationale is empty (every threshold needs a reason)",
+        "line 2 (R-1): impact must be 1, 2 or 3, got '4'",
+        "line 3 (R-1): duplicate id",
+        "line 3 (R-1): metric, comparator and threshold go together (all or none)",
+    ]
+    assert str(e.value) == f"{p}: {'; '.join(e.value.problems)}"
 
 
 @pytest.mark.parametrize("threshold", ["inf", "-inf", "nan"])
@@ -92,8 +92,25 @@ def test_wrong_schema_version(tmp_path):
         load_results(p)
 
 
+def test_results_problems_are_all_reported(tmp_path):
+    items = [7, {"requirement": "R-1", "metric": "", "value": 1}, {"metric": "m", "value": 1}, {"value": "1"}]
+    doc = {"schema": "evidence-results/9", "release": 1.0, "generated_at": "", "results": items}
+    with pytest.raises(FormatError) as e:
+        load_results(write(tmp_path, "res.json", json.dumps(doc)))
+    assert e.value.problems == [
+        "schema must be 'evidence-results/1'",
+        "release is missing",
+        "generated_at is missing",
+        "results[0]: must be an object",
+        "results[1]: requirement and metric are required",
+        "results[2]: requirement and metric are required",
+        "results[3]: value must be a finite number",
+    ]
+
+
 def test_cross_check_finds_mismatches(tmp_path):
-    reqs = load_requirements(write(tmp_path, "r.csv", HEADER + "R-1,s,acc,>=,0.9,why,1,1,1,aia:art99\n"))
+    rows = "R-1,s,acc,>=,0.9,why,1,1,1,aia:art99\nR-3,s,,,,,1,1,1,aia:art15\n"
+    reqs = load_requirements(write(tmp_path, "r.csv", HEADER + rows))
     res = load_results(
         write(
             tmp_path,
@@ -104,6 +121,8 @@ def test_cross_check_finds_mismatches(tmp_path):
                     "release": "r",
                     "generated_at": "t",
                     "results": [
+                        {"requirement": "R-3", "metric": "acc", "value": 1},
+                        {"requirement": "R-3", "metric": "acc", "value": 1},
                         {"requirement": "R-1", "metric": "mae", "value": 1},
                         {"requirement": "R-1", "metric": "acc", "value": 1},
                         {"requirement": "R-2", "metric": "acc", "value": 1},
@@ -112,17 +131,38 @@ def test_cross_check_finds_mismatches(tmp_path):
             ),
         )
     )
-    problems = cross_check(reqs, res, [load_pack(PACK)])
-    assert any("does not match" in p for p in problems)
-    assert any("unknown requirement R-2" in p for p in problems)
-    assert "R-1: more than one result in the same run" in problems
-    assert any("aia:art99" in p for p in problems)
+    assert cross_check(reqs, res, [load_pack(PACK)]) == [
+        "R-3: has a result but no metric in the requirements",
+        "R-3: has a result but no metric in the requirements",
+        "R-1: result metric 'mae' does not match requirement metric 'acc'",
+        "result for unknown requirement R-2",
+        "R-1: more than one result in the same run",
+        "R-3: more than one result in the same run",
+        "R-1: clause 'aia:art99' is not in the loaded packs (list: `snoutfox clauses PACK`)",
+    ]
 
 
-def test_pack_needs_clauses(tmp_path):
-    p = write(tmp_path, "p.toml", 'schema = "evidence-pack/0"\nid = "x"\ntitle = "t"\nstatus = "draft"\nsource = "s"\n')
+@pytest.mark.parametrize("clauses", ["", "clauses = []", "clauses = 1"])
+def test_pack_needs_clauses(tmp_path, clauses):
+    head = 'schema = "evidence-pack/0"\nid = "x"\ntitle = "t"\nstatus = "draft"\nsource = "s"\n'
     with pytest.raises(FormatError, match="no clauses"):
-        load_pack(p)
+        load_pack(write(tmp_path, "p.toml", head + clauses))
+
+
+def test_pack_problems_are_all_reported(tmp_path):
+    clause = '[[clauses]]\nid = "1"\nref = "r"\ntitle = "t"\n'
+    head = 'schema = "evidence-pack/9"\nid = 1\ntitle = ""\nstatus = "draft"\n'
+    incomplete = clause.replace('"1"', "2") + clause.replace('ref = "r"\n', "") + clause.replace('"t"', '""')
+    with pytest.raises(FormatError) as e:
+        load_pack(write(tmp_path, "p.toml", head + clause + clause + incomplete))
+    assert e.value.problems == [
+        "schema must be 'evidence-pack/1'",
+        "id is missing",
+        "title is missing",
+        "source is missing",
+        "clauses[1]: duplicate id '1'",
+        *(f"clauses[{i}]: id, ref and title are required" for i in (2, 3, 4)),
+    ]
 
 
 def test_cli_validate(capsys, tmp_path):
@@ -142,9 +182,11 @@ def test_shipped_packs_load():
     assert "aia:art10.5" not in aia.clause_ids()  # deleted by Regulation (EU) 2026/1744
 
 
-def test_pack_argument_is_a_file_or_a_bundled_name(capsys):
+def test_pack_argument_is_a_file_or_a_bundled_name(tmp_path, monkeypatch, capsys):
     from snoutfox.formats import resolve_pack
 
+    monkeypatch.chdir(tmp_path)
+    Path("cra").mkdir()  # a folder is no pack
     assert resolve_pack(str(PACK)) == (PACK, False)
     assert resolve_pack("cra")[1] is True
     assert main(["validate", "--requirements", str(REQS), "--pack", "no-such-pack"]) == 2
@@ -189,7 +231,9 @@ def test_file_that_is_not_utf8_is_invalid_input(tmp_path, capsys, kind):
     assert _broken("none", b"", tmp_path) == 1  # the valid set is judged: one gap
     capsys.readouterr()
     assert _broken(kind, b"\xff\xfe\x00", tmp_path) == 2
-    assert f"invalid: {tmp_path / kind}" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert err.startswith(f"invalid: {tmp_path / kind}")
+    assert "can't decode byte 0xff in position 0" in err or kind == "junit"  # XML names its encoding itself
 
 
 @pytest.mark.parametrize("kind", ["requirements", "mapping", "results", "junit", "pack", "previous"])
@@ -206,6 +250,11 @@ def test_cells_that_would_shift_or_hide_a_value_are_errors(tmp_path):
         load_requirements(write(tmp_path, "r.csv", "id,impact,impact,likelihood,change\nR-1,3,1,1,1\n"))
     jira = "id,impact,likelihood,change,Comment,Comment,\nR-1,1,1,1,a,b,\n"  # unused columns may repeat
     assert len(load_requirements(write(tmp_path, "r.csv", jira))) == 1
+
+
+def test_a_requirement_without_an_id_is_an_error(tmp_path):
+    with pytest.raises(FormatError, match=r"line 3 \(no id\): id is empty"):
+        load_requirements(write(tmp_path, "r.csv", "id,impact,likelihood,change\nR-1,1,1,1\n ,1,1,1\n"))
 
 
 def test_an_open_quote_is_an_error(tmp_path):
@@ -238,6 +287,8 @@ def test_a_mapped_column_that_is_missing_is_an_error(tmp_path):
     with pytest.raises(FormatError, match="missing columns: Metric, Op, Limit"):
         load("Key,Metrics,Operator,Limits,Why")
     assert load("Key,Metric,Op,Limits,Why", "threshold = 7\n").threshold == 7  # that is what a default is for
+    with pytest.raises(FormatError, match="more than one column is named 'Key'"):
+        load("Key,Metric,Op,Limit,Why,Key")
 
 
 @pytest.mark.parametrize("name", ["Threshold", " threshold", "THRESHOLD "])
@@ -251,33 +302,72 @@ def test_a_header_that_is_almost_a_known_column_is_an_error(tmp_path, name):
     assert not load_requirements(write(tmp_path, "r.csv", rows), mapping)[0].measured
 
 
+@pytest.mark.parametrize("end", [b"\n", b"\r\n", b"\r"])
+def test_lines_can_end_as_on_any_system(tmp_path, end):
+    p = tmp_path / "r.csv"
+    p.write_bytes(end.join([b"id;impact;likelihood;change;statement", b"R-1;1;1;1;a, b, c, d, e, f", b"R-2;9;1;1;"]))
+    with pytest.raises(FormatError) as e:
+        load_requirements(p)
+    assert e.value.problems == ["line 3 (R-2): impact must be 1, 2 or 3, got '9'"]
+
+
 RESULTS_JSON = '{"schema": "evidence-results/0", "release": "r", "generated_at": "t", "results": [%s]}'
 REPORT_JSON = '{"schema": "evidence-report/0", "requirements": %s}'
+ONLY = '[{"id": "R-1", "status": "pass", "value": 1, "metric": "m", %s}]'
+INCOMPLETE = "requirements are missing or incomplete"
 
 
 @pytest.mark.parametrize(
-    ("kind", "content"),
+    ("kind", "content", "said"),
     [
-        ("requirements", "id,impact,likelihood,change\n" + "x" * 200_000 + ",1,1,1\n"),
-        ("mapping", "columns = 'id'"),
-        ("mapping", "[columns]\nid = 1"),
-        ("mapping", "clause_separator = ''"),
-        ("results", "[" * 200_000),
-        ("results", RESULTS_JSON % '{"requirement": ["R-1"], "metric": "m", "value": 1}'),
-        ("results", RESULTS_JSON % f'{{"requirement": "R-1", "metric": "m", "value": 1{"0" * 400}}}'),
-        ("results", (RESULTS_JSON % "").replace('"r"', r'"\ud800"')),
-        ("junit", '<?xml version="1.0" encoding="nope"?><testsuite/>'),
-        ("pack", 'schema = "evidence-pack/0"\nclauses = ["x"]'),
-        ("previous", '{"schema": "evidence-report/0"}'),
-        ("previous", '{"schema": ["evidence-report/0"], "requirements": []}'),
-        ("previous", REPORT_JSON % '["R-1"]'),
-        ("previous", REPORT_JSON % '[{"id": "R-1", "status": "pass"}]'),
-        ("previous", REPORT_JSON % '[{"id": "R-1", "status": "pass", "value": 1, "metric": "m"}]'),
+        ("requirements", "", "missing columns: id, impact, likelihood, change"),
+        (
+            "requirements",
+            "id,impact,likelihood,change\n" + "x" * 200_000 + ",1,1,1\n",
+            "line 2: not valid CSV: field larger than field limit (131072)\n",
+        ),
+        ("mapping", "columns = id", "not valid TOML: Invalid value (at line 1, column 11)"),
+        ("mapping", "columns = " + "[" * 200_000, "not valid TOML: "),
+        ("mapping", "columns = 'id'", "columns and defaults must be tables"),
+        ("mapping", "defaults = 1", "columns and defaults must be tables"),
+        ("mapping", "[columns]\nid = 1", "column name for 'id' must be text"),
+        ("mapping", "[defaults]\nowner = 'me'", "unknown field 'owner'"),
+        ("mapping", "clause_separator = ''", "clause_separator must be text"),
+        ("mapping", "clause_separator = 1", "clause_separator must be text"),
+        ("results", "", "not valid JSON: Expecting value: line 1 column 1 (char 0)"),
+        ("results", "[" * 200_000, "not valid JSON: "),
+        ("results", "[]", "top level must be an object"),
+        ("results", RESULTS_JSON.replace(', "results": [%s]', ""), "results must be a list"),
+        (
+            "results",
+            RESULTS_JSON % '{"requirement": ["R-1"], "metric": "m", "value": 1}',
+            "results[0]: requirement and metric are required",
+        ),
+        (
+            "results",
+            RESULTS_JSON % f'{{"requirement": "R-1", "metric": "m", "value": 1{"0" * 400}}}',
+            "results[0]: value must be a finite number",
+        ),
+        ("results", (RESULTS_JSON % "").replace('"r"', r'"\ud800"'), "not valid JSON: "),
+        ("junit", '<?xml version="1.0" encoding="nope"?><testsuite/>', "not valid XML: "),
+        ("junit", '<?xml version="1.0" encoding="utf-7"?><testsuite/>', "not valid XML: "),
+        ("pack", 'schema = "evidence-pack/0"\nclauses = ["x"]', "clauses[0]: id, ref and title are required"),
+        ("previous", "[]", "not an 'evidence-report/1' report"),
+        ("previous", '{"schema": ["evidence-report/0"], "requirements": []}', "not an 'evidence-report/1' report"),
+        ("previous", '{"schema": "evidence-report/0"}', INCOMPLETE),
+        ("previous", REPORT_JSON % '["R-1"]', INCOMPLETE),
+        ("previous", REPORT_JSON % '[{"status": "pass", "value": 1}]', INCOMPLETE),
+        ("previous", REPORT_JSON % '[{"id": 1, "status": "pass", "value": 1}]', INCOMPLETE),
+        ("previous", REPORT_JSON % '[{"id": "R-1", "value": 1}]', INCOMPLETE),
+        ("previous", REPORT_JSON % '[{"id": "R-1", "status": "pass"}]', INCOMPLETE),
+        ("previous", REPORT_JSON % ONLY % '"comparator": "<="', INCOMPLETE),
+        ("previous", REPORT_JSON % ONLY % '"threshold": 1', INCOMPLETE),
     ],
 )
-def test_malformed_file_is_invalid_input(tmp_path, capsys, kind, content):
+def test_malformed_file_is_invalid_input(tmp_path, capsys, kind, content, said):
     assert _broken(kind, content.encode(), tmp_path) == 2
-    assert f"invalid: {tmp_path / kind}" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert err.startswith(f"invalid: {tmp_path / kind}") and said in err
 
 
 def test_odd_clauses_in_the_previous_report_do_not_crash(tmp_path):
@@ -293,9 +383,10 @@ def test_missing_previous_report_is_invalid_input(tmp_path, capsys):
     assert "gone.json" in capsys.readouterr().err
 
 
-def test_very_long_release_name_still_gives_a_report(tmp_path):
-    assert _broken("results", (RESULTS_JSON % "").replace('"r"', f'"{"9" * 500}"').encode(), tmp_path) == 1
-    assert len(list((tmp_path / "out").iterdir())) == 3
+@pytest.mark.parametrize(("release", "stem"), [("9" * 500, "9" * 100), ("Release 1.4/RC-2 (é)", "Release_1.4_RC-2_")])
+def test_any_release_name_gives_a_file_name(tmp_path, release, stem):
+    assert _broken("results", (RESULTS_JSON % "").replace('"r"', f'"{release}"').encode(), tmp_path) == 1
+    assert {p.name for p in (tmp_path / "out").iterdir()} == {f"evidence-{stem}.{x}" for x in ("json", "md", "html")}
 
 
 def test_text_that_can_not_be_written_is_invalid_input(tmp_path, capsys):
@@ -368,12 +459,13 @@ def test_message_holds_no_control_characters(capsys):
 def test_csv_with_semicolons_as_excel_writes_it(tmp_path):
     p = tmp_path / "r.csv"
     p.write_text(
-        "id;statement;metric;comparator;threshold;rationale;impact;likelihood;change;clauses\n"
-        'R-1;Fast, and safe;ms;<=;0.5;why;1;1;1;"a:1;a:2"\n',
+        "id;statement;metric;comparator;threshold;rationale;impact;likelihood;change;clauses;component\n"
+        'R-1;Fast, and safe;ms;<=;0.5;why;1;1;1;"a:1 ; ; a:2;";"Pump; ;Valve ;"\n',
         encoding="utf-8",
     )
     (req,) = load_requirements(p)
-    assert (req.statement, req.threshold, req.clauses) == ("Fast, and safe", 0.5, ("a:1", "a:2"))
+    assert (req.statement, req.threshold) == ("Fast, and safe", 0.5)
+    assert (req.clauses, req.components) == (("a:1", "a:2"), ("Pump", "Valve"))
     p.write_text("\ufeff" + p.read_text(encoding="utf-8").replace("0.5", "0,5"), encoding="utf-8")
     with pytest.raises(FormatError, match="threshold is not a number: '0,5' .use a decimal point."):
         load_requirements(p)

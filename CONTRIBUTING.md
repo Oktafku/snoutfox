@@ -33,6 +33,17 @@ CI runs the same checks, with the tests on Python 3.11 and 3.13 on Linux and on 
 runs the examples in `.github/workflows/ci.yml`. The macOS tests are in `macos.yml` and run on pull requests only: if the
 run says that no runner was found, GitHub had no free Mac, and it can be started again.
 
+The tests run every line and every branch of `src/snoutfox/`, with nothing excluded. The add-on in `suggest/` is not
+measured. `coverage.yml` fails if a change leaves one out, and these commands show which one:
+
+```bash
+uv run coverage run -m pytest -q
+uv run coverage combine -q
+uv run coverage report
+```
+
+Coverage only says that a line ran. To check a new test, put a mistake in that line: the test should fail.
+
 ## Branch names
 
 `<type>/<short-topic>`, lower case, words joined by hyphens. Examples: `feat/reqif-import`, `fix/junit-empty-suite`,
