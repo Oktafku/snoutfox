@@ -121,27 +121,47 @@ def _comment(before, after):
 
 
 def test_comment_lists_changes_worst_first():
+    """What it means comes first, then the risk, then the order of the file. Here a higher risk never means worse."""
+    old = {"statement": "s"}
     md = _comment(
-        [_req("A", risk=2), _req("B", "fail"), _req("C"), _req("D"), _req("E"), _req("G", "fail"), _req("H", risk=9)],
         [
-            _req("B"),
+            _req("A", risk=2),
+            _req("B", "fail", risk=8),
+            _req("C", risk=4),
+            _req("E", risk=5) | old,
+            _req("G", "fail", risk=4),
+            _req("H", risk=3),
+            _req("L", risk=1) | old,
+            _req("Q"),
+            _req("D"),
+        ],
+        [
+            _req("B", risk=8),
             _req("A", "fail", risk=2),
-            _req("C", threshold=250),
-            _req("E"),
-            _req("F"),
-            _req("G", "no result"),
-            _req("H", "untested", risk=9),
-            _req("I", "untested"),
+            _req("C", threshold=250, risk=4),
+            _req("L", risk=1) | {"statement": "t"},
+            _req("E", risk=5) | {"statement": "t"},
+            _req("F", risk=9),
+            _req("G", "no result", risk=4),
+            _req("H", "untested", risk=3),
+            _req("I", "untested", risk=6),
+            _req("K", "untested", risk=7),
+            _req("J", "untested", risk=7),
         ],
     )
-    assert "4 open gaps" in md and "`abc1234`" in md
+    assert "6 open gaps, 5 requirements changed or removed" in md
     rows = [line for line in md.splitlines() if line.startswith("|")][2:]
     assert rows == [
         "| Worse | H | pass | untested | H is untested |",
         "| Worse | A | pass | fail | A is fail |",
+        "| Statement changed | E | s | t |  |",
         "| Criterion changed | C | latency_ms <= 100 | latency_ms <= 250 | loop period |",
+        "| Statement changed | L | s | t |  |",
+        "| Removed | Q |  |  |  |",
         "| Removed | D |  |  |  |",
         "| Changed | G | fail | no result | G is no result |",
+        "| New | K |  | untested | K is untested |",
+        "| New | J |  | untested | J is untested |",
         "| New | I |  | untested | I is untested |",
         "| Better | B | fail | pass | B is pass |",
         "| New | F |  | pass | F is pass |",
@@ -156,8 +176,34 @@ def test_comment_without_changes_or_without_a_previous_report():
 
 
 def test_comment_is_capped():
-    md = _comment([_req("A")], [_req("A")] + [_req(f"N{i}") for i in range(COMMENT_ROWS + 7)])
-    assert "7 more in the full report." in md
+    new = [_req(f"N{i}") for i in range(COMMENT_ROWS + 7)]
+    md = _comment([_req("A")], [_req("A")] + new)
+    assert md.count("\n| New | ") == 30 and md.endswith(" |\n\n7 more in the full report.\n")
+    md = _comment([_req("A")], [_req("A")] + new[:COMMENT_ROWS])
+    assert md.count("\n| New | ") == 30 and "more" not in md
+
+
+def test_long_names_notes_and_lists_are_cut(tmp_path):
+    """GitHub limits a summary, too. The HTML report has all of it."""
+    reqs, junit = tmp_path / "r.csv", tmp_path / "j.xml"
+    reqs.write_text("id,impact,likelihood,change\nREQ-1,1,1,1\n", encoding="utf-8")
+    names = [f"{i}-" + "n" * 250 for i in range(10, 42)]
+    noted = f'<testcase classname="t" name="REQ-1 {"n" * 250}" status="{"s" * 250}"/>'
+
+    def reports(failed):
+        cases = "".join(f'<testcase classname="t" name="{name}"><failure/></testcase>' for name in failed)
+        junit.write_text(f"<testsuite>{noted}{cases}</testsuite>", encoding="utf-8")
+        main(["check", "--requirements", str(reqs), "--junit", str(junit), "--report-dir", str(tmp_path)])
+        return [(tmp_path / f"evidence-unversioned.{x}").read_text(encoding="utf-8") for x in ("md", "html")]
+
+    md, html = reports(names)
+    assert re.findall("^- (.*)$", md, re.M) == [
+        *(f"`t::{name[:197]}`" for name in names[:30]),
+        "2 more in the JSON and HTML reports",
+        f"REQ-1: `t::REQ-1 {'n' * 191}` (not run): the result file says '{'s' * 178}",
+    ]
+    assert all(f"<li>t::{name}</li>" in html for name in names)
+    assert " more in the JSON" not in reports(names[:30])[0]
 
 
 def test_comment_fits_what_github_accepts():
@@ -194,6 +240,18 @@ def test_comment_cuts_only_what_is_long_and_the_same():
     assert before.startswith("Stops within 5 ms. The control") and before.endswith("then it stops. It logs this.")
     assert after.startswith("Stops within 9 ms. The control") and after.endswith("then it stops. It shows it.")
     assert len(before) == len(after) == 183 and " … " in before
+
+    text = "Stop,wait," * 20
+    assert shown(text[:179] + "a", text[:179] + "b") == f"{text[:179]}a | {text[:179]}b"  # 180 characters
+    assert shown(text[:180] + "a", text[:180] + "b") == f"…{text[140:180]}a | …{text[140:180]}b"  # one more
+    assert shown(text[:100] + "a", text[:100] + "b" * 90) == f"…{text[60:100]}a | …{text[60:100]}{'b' * 90}"
+    both = "s" * 41 + "a" * 100 + "e" * 41
+    assert shown(both, "new") == f"{both[:90]} … {both[-90:]} | new"
+    cut = f"…{'s' * 40}{'a' * 49} … {'a' * 49}{'e' * 40}…"
+    assert shown(both, both.replace("a", "b")) == f"{cut} | {cut.replace('a', 'b')}"
+    long = f"…{(text * 2)[160:249]} … {text[-90:]}"  # what was added looks like the start and like the end
+    assert shown(text, text * 2) == f"…{text[-40:]} | {long}"
+    assert shown(text * 2, text) == f"{long} | …{text[-40:]}"
 
 
 def test_loosened_threshold_shows_in_every_output(tmp_path):
@@ -249,23 +307,30 @@ def test_a_link_in_the_checkout_cannot_take_the_output_elsewhere(tmp_path, monke
     (repo / "sub").mkdir()
     other.mkdir()
     (repo / "link").symlink_to(other)
+    (repo / "sub/link").symlink_to(other)
     (repo / "c.md").symlink_to(other / "c.md")
     (tmp_path / "mine").symlink_to(other)
     (tmp_path / "to-link").symlink_to(repo / "link")
+    (tmp_path / "to-repo").symlink_to(repo)
     (tmp_path / "loop").symlink_to("loop")
 
     def code(report_dir, *comment):
         return main([*BASE, "--report-dir", str(report_dir), *(a for c in comment for a in ("--pr-comment", str(c)))])
 
-    for paths in (
-        [repo / "link"],
-        [repo / "link/new"],
-        [out, repo / "c.md"],
-        [out, repo / "link/c.md"],
-        [tmp_path / "to-link"],
+    for paths, link, real in (
+        ([repo / "link"], repo / "link", other),
+        ([repo / "link/new"], repo / "link", other / "new"),
+        ([repo / "sub/link"], repo / "sub/link", other),
+        ([out, repo / "c.md"], repo / "c.md", other / "c.md"),
+        ([out, repo / "link/c.md"], repo / "link", other / "c.md"),
+        ([tmp_path / "to-link"], repo / "link", other),
+        ([tmp_path / "to-repo/link"], repo / "link", other),
     ):
         assert code(*paths) == 2
-        assert " is a link, and someone else's branch can bring one" in capsys.readouterr().err
+        assert capsys.readouterr().err == (
+            f"invalid: {paths[-1]}: {link} is a link, and someone else's branch can bring one.\n"
+            f"If it is yours, use {real} instead\n"
+        )
     monkeypatch.chdir(repo / "sub")
     assert code("../link/../new") == 2  # for the system, that is next to `other`
     assert not out.exists() and not [*other.iterdir()] and not (tmp_path / "new").exists()
@@ -338,6 +403,24 @@ def test_markdown_keeps_ordinary_text_readable(tmp_path):
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("- a", r"\- a"),
+        ("+ a", r"\+ a"),
+        ("> a", r"\> a"),
+        ("###### a", r"\###### a"),
+        ("123456789. a", r"123456789\. a"),
+        ("__init__", r"\_\_init\_\_"),
+        ("<B>a</B> <!-- b <?c", "&lt;B>a&lt;/B> &lt;!-- b &lt;?c"),
+        *((ordinary, ordinary) for ordinary in ("a - b + c", "1 > 0 # a", "-5", "a < 5", "R&D, Q&A", "wwwa")),
+    ],
+)
+def test_only_markup_is_escaped(text, shown):
+    md = _comment([_req("A") | {"statement": "old"}], [_req("A") | {"statement": text}])
+    assert f"\n| Statement changed | A | old | {shown} |  |\n" in md
+
+
 def test_an_id_does_not_become_a_heading_or_a_list(tmp_path):
     row = "{},s,1,1,1,,,,why,\n"
     _guard(tmp_path, row.format("A-1"), "".join(row.format(i) for i in ("## 5", "1. a", "22) b", "1.2 c", "#7")))
@@ -396,6 +479,7 @@ def test_html_report_is_self_contained(tmp_path):
     html = (tmp_path / "out/evidence-1.1.0.html").read_text(encoding="utf-8")
     for part in (
         "<title>Evidence report: 1.1.0</title>",
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
         "Release 1.1.0",
         "open gap",
         "Gaps, highest risk first",
@@ -510,13 +594,13 @@ def test_the_source_of_a_value_shows_in_every_report(tmp_path):
     reqs, res = tmp_path / "r.csv", tmp_path / "res.json"
     head = "id,statement,impact,likelihood,change,metric,comparator,threshold,rationale\n"
     reqs.write_text(head + "".join(f"{i},s,1,1,1,mae,<=,5,why\n" for i in "ABCD"), encoding="utf-8")
-    sources = {"A": "eval.py: vehicles [7, 12] <b>", "B": None, "C": ["a.py", 3]}  # its type was never fixed
+    sources = {"A": "eval.py: vehicles [7, 12] <b>", "B": None, "C": ["é.py", 3]}  # its type was never fixed
     values = [{"requirement": i, "metric": "mae", "value": 4, "source": source} for i, source in sources.items()]
     meta = {"schema": "evidence-results/1", "release": "r", "generated_at": "t", "results": values}
     res.write_text(json.dumps(meta), encoding="utf-8")
     main(["check", "--requirements", str(reqs), "--results", str(res), "--report-dir", str(tmp_path)])
     rep, md, html = ((tmp_path / f"evidence-r.{x}").read_text(encoding="utf-8") for x in ("json", "md", "html"))
-    assert [q["value_source"] for q in json.loads(rep)["requirements"]] == [sources["A"], None, '["a.py", 3]', None]
+    assert [q["value_source"] for q in json.loads(rep)["requirements"]] == [sources["A"], None, '["é.py", 3]', None]
     assert r"| why | 4 (eval.py: vehicles \[7, 12] &lt;b>) | 0/0/0 |" in md and "| why | 4 | 0/0/0 |" in md
     assert "<small>Value from eval.py: vehicles [7, 12] &lt;b&gt;</small>" in html and html.count("Value from") == 2
 
@@ -557,5 +641,12 @@ def test_the_version_comes_from_the_source_tree_when_run_from_there(tmp_path, mo
     assert report._tool_version() == project["version"]
     monkeypatch.setattr(report, "__file__", str(tmp_path / "src/snoutfox/report.py"))
     assert report._tool_version() == "installed"
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "gateway"\nversion = "9.9.9"\n', encoding="utf-8")
-    assert report._tool_version() == "installed"
+    for other in ('[project]\nname = "gateway"\nversion = "9.9.9"\n', "[tool.ruff]\n"):
+        (tmp_path / "pyproject.toml").write_text(other, encoding="utf-8")
+        assert report._tool_version() == "installed"
+
+
+def test_the_version_is_unknown_for_a_copy_that_was_not_installed(tmp_path, monkeypatch):
+    monkeypatch.setattr(report, "__file__", str(tmp_path / "src/snoutfox/report.py"))
+    monkeypatch.setattr(sys, "path", [])
+    assert report._tool_version() == "unknown"
