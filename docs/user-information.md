@@ -18,8 +18,8 @@ Bug Zapper, https://www.bugzapper-testing.com/, info@bugzapper-testing.com. To r
 ## What it is for
 
 Linking requirements to test results and writing a report that shows which requirements have passing evidence. From version
-1.1.0 on, it can also list test results that only look like a pass (`snoutfox scan`). It is for engineers, on their own computer
-or in a CI job.
+1.1.0 on, it can also list test results that only look like a pass (`snoutfox scan`) and check a report against its input files
+again (`snoutfox recheck`). It is for engineers, on their own computer or in a CI job.
 
 It does not decide whether a product meets a law or is safe. Don't use its result as the only basis for a release or for a
 decision about safety or conformity: a person has to read the report first.
@@ -51,7 +51,8 @@ What protects you and your data:
   your own leads to one. But it doesn't notice if the current folder itself lies behind one. So start it in the main folder of
   the checkout.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
-  changes are recorded, or keep its hash somewhere else.
+  changes are recorded, or keep its hash somewhere else. `snoutfox recheck` shows whether the report still fits its input files,
+  but someone can change both together.
 - **You print a report file in a job log or a terminal.** It shows text from the input files as written, so Azure Pipelines
   or TeamCity can read some of it as a command. Open the file instead, or keep it as an artifact.
 - **Your requirements are confidential.** The report holds their full text, unencrypted, the names of the linked tests and of
@@ -130,7 +131,7 @@ To update:
 The report's JSON format is in [`formats.md`](formats.md), with what stays the same between versions.
 Act on the exit code: 0 means no gaps, 1 at least one gap (or a changed or removed requirement, if you use
 `--fail-on-requirement-change`), 2 invalid input. Treat 2 as a failure, never as a pass. For `snoutfox scan`, 1 means that it
-lists a test that only looks like a pass.
+lists a test that only looks like a pass, and for `snoutfox recheck`, that the report and the files don't fit together.
 
 ## What it is built from
 

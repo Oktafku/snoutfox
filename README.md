@@ -111,6 +111,10 @@ Gaps, highest risk first:
 One dated record per release, as HTML, Markdown and JSON. It holds every requirement with its limit, reason, value and tests,
 and the SHA-256 of each input file. Give it the last release's report with `--previous` and it also lists what changed.
 
+Later, `snoutfox recheck evidence-1.4.json archive/` says whether the report still fits the input files in that folder and
+whether they give the same verdicts. So keep these files too.
+[What that shows, and what it can't](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#check-a-report-again-snoutfox-recheck).
+
 The picture shows [public vehicle telemetry](https://github.com/Oktafku/snoutfox/blob/main/examples/telemetry/README.md) with
 a simulated fault. "EU AI Act 3/3" means that requirements name all three clauses of a small example pack, not that they are
 met. The [full sample report](https://www.bugzapper-testing.com/snoutfox/tuftlynx-report.html) comes from

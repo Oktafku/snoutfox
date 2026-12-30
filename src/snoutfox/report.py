@@ -23,7 +23,7 @@ STATUSES = ("pass", *GAPS)
 COMMENT_ROWS, COMMENT_CELL = 30, 180
 
 
-def _tool_version() -> str:
+def tool_version() -> str:
     source = Path(__file__).parents[2] / "pyproject.toml"  # there when run from the source tree, as the Action does
     project = load_toml(source).get("project", {}) if source.is_file() else {}
     if project.get("name") == "snoutfox":
@@ -47,7 +47,7 @@ def build_report(
     """`release` and `commit` fill in what the results file doesn't say."""
     report = {
         "schema": REPORT_SCHEMA,
-        "tool": {"name": "snoutfox", "version": _tool_version()},
+        "tool": {"name": "snoutfox", "version": tool_version()},
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "release": results.release if results else release or "unversioned",
         "results_generated_at": results.generated_at if results else None,

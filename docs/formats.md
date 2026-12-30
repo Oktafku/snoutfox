@@ -324,6 +324,43 @@ It doesn't say that a point is met. It also can't know which points of Part I (2
 assessment to say (Article 13(3) and (4)). The introductory wording of Part I (2) is on the page only if a requirement names it.
 Without points of Annex I in the report there is no such page, and one that an earlier report left under that name is deleted.
 
+### Check a report again (`snoutfox recheck`)
+
+From version 1.1.0 on, `snoutfox recheck evidence-1.4.json archive/` says whether a report still fits the files it was made from.
+It looks for each input in that folder and its subfolders by file name and SHA-256, so the files may have moved. Without a folder
+it takes the current one. It doesn't open the paths that the report names, because a report from someone else could name any file
+of your computer. Then it judges the files again and compares the result with the report and its pages:
+
+```text
+same files: 7 of 7, by SHA-256
+same requirements and verdicts: 2 pass, 0 fail, 0 no result, 1 untested
+same pages: evidence-1.4.md, evidence-1.4.html, evidence-1.4.cra.html
+not checked, because the files don't say it: date, release, commit
+```
+
+The exit code is 0 if all of it is the same, also for a report with gaps. It is 1 if something differs, which the output names,
+and 2 for invalid input.
+
+Keep the input files with the report, byte for byte, or there is nothing to check later:
+
+- The GitHub Action uploads only the report, so the input files need an upload step of their own.
+- Git can change line ends when it checks out a file (`core.autocrlf`), and then the SHA-256 differs.
+- Input that came from a pipe is gone after the check.
+
+What it can't show:
+
+- **That the report is honest.** It has no signature. Whoever changes the files and writes a new report gets a pair that fits. If
+  that matters, keep the report or its SHA-256 where changes are recorded.
+- **That nothing was left out.** It looks for the files that the report lists. If a result file was never given to `check`,
+  `recheck` doesn't name it, even if it is in the folder.
+- **What only the report says:** when it was written, and the comparison with an earlier report (`--previous`). A release and a
+  commit are confirmed only if they come from the results file, not if they were given on the command line. The last line of the
+  output names what was not checked.
+- **The wording of another version.** If another version of Snoutfox wrote the report, its reasons, test lists, clause list,
+  bundled packs and pages are not compared. A later version can also judge more strictly. For the full comparison, run the version
+  that wrote the report, for example `uvx snoutfox@1.1.0 recheck evidence-1.4.json archive/`. Versions before 1.1.0 don't have
+  the command.
+
 ## Cross-checks (`snoutfox validate` and `snoutfox check`)
 
 - every result points to a known requirement and the same metric;

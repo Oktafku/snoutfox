@@ -53,7 +53,8 @@ GitHub lists the runs of a tag with the same name too. Until there is one, or af
 the comment says there is nothing to compare with. It says the same, and the run shows a warning, if that artifact holds more
 than one report, because Snoutfox can't know which one is the last. Up to version 0.4.1, the Action uploaded everything in
 `report-dir`, so an older artifact can hold several. Now it uploads only the report that it wrote, and other files in the folder
-need an upload step of their own.
+need an upload step of their own. So do the input files, if you want to
+[check the report again](formats.md#check-a-report-again-snoutfox-recheck) later.
 
 The comment cuts long texts to the place where they changed. The full report, linked below the table, has them whole.
 
