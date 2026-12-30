@@ -49,7 +49,7 @@ What protects you and your data:
   overwrite a file there, and in a script or a start file, text from the branch could run as a command. So update, or keep both
   outside the checkout. From version 0.4.2 on, Snoutfox replaces such a link or stops, and from 1.0.0 on also if a link of
   your own leads to one. But it doesn't notice if the current folder itself lies behind one. So start it in the main folder of
-  the checkout.
+  the checkout. From version 1.1.0 on, the Action uploads only what Snoutfox says it wrote, and nothing after an error.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
   changes are recorded, or keep its hash somewhere else. `snoutfox recheck` shows whether the report still fits its input files,
   but someone can change both together.

@@ -148,14 +148,13 @@ runs:
         if [ "$COMMENT" = true ]; then args+=(--pr-comment "$RUNNER_TEMP/snoutfox-comment.md"); fi
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--junit "$f"); fi; done <<< "$IN_JUNIT"
         while IFS= read -r f; do if [ -n "$f" ]; then args+=(--pack "$f"); fi; done <<< "$IN_PACK"
-        old=$(cksum "$IN_REPORT_DIR"/evidence-*.md 2>/dev/null) || true  # earlier reports stay out of the job summary
         # Input text in the log must not work as a workflow command.
         token=$(python3 -I -c 'import secrets; print(secrets.token_hex(16))')
         echo "::stop-commands::$token"
         set +e
         # From the Action's own folder: nothing to download. -P: a file in the user's folder can't replace a module.
-        PYTHONPATH="$ACTION_PATH/src" python3 -P -m snoutfox.cli "${args[@]}"
-        code=$?
+        PYTHONPATH="$ACTION_PATH/src" python3 -P -m snoutfox.cli "${args[@]}" | tee "$RUNNER_TEMP/snoutfox-said.txt"
+        code=${PIPESTATUS[0]}
         set -e
         echo "::$token::"
         if [ "$STRICT" = true ] && [ -z "$IN_PREVIOUS" ] && [ "$code" = 0 ]; then
@@ -163,12 +162,14 @@ runs:
           code=1
         fi
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-        for md in "$IN_REPORT_DIR"/evidence-*.md; do
-          if [ -f "$md" ] && [ ! -L "$md" ] && [[ "$old" != *"$(cksum "$md")"* ]]; then
-            cat "$md" >> "$GITHUB_STEP_SUMMARY"
-            echo "report=${md%.md}" >> "$GITHUB_OUTPUT"
-          fi
-        done
+        # The report is what Snoutfox says it wrote, not what is in the folder: a branch can bring files there
+        IFS= read -r said < "$RUNNER_TEMP/snoutfox-said.txt" || said=""  # "wrote out/evidence-1.4.json"
+        if [ "$code" != 2 ] && [[ "$said" == "wrote "* ]]; then
+          name=${said##*[ /\\]}  # with `report-dir: .` there is no folder in front of it
+          report="$IN_REPORT_DIR/${name%.json*}"
+          cat "$report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "report=$report" >> "$GITHUB_OUTPUT"
+        fi
         exit 0
     - name: Upload report
       if: inputs.artifact-name != '' && steps.check.outputs.report != ''

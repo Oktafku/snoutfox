@@ -130,11 +130,12 @@ together.
   clause reaches the engine only after a person has put it in the `clauses` column.
 - `action.yml` (GitHub Action) is a thin wrapper: it runs `snoutfox check` from the action's own checkout, without
   installing or downloading anything, appends the Markdown report to the job summary, uploads the files of the report and
-  passes the exit code on. On a pull request it also downloads the base branch's last report
-  (artifact of the newest push run of the same workflow that has one and whose commit is on that branch) as `--previous`,
-  and posts or updates one comment with the text the engine wrote. If that artifact holds more than one report, it uses none
-  and says so. It judges and compares nothing itself. Missing permissions never fail the job, except with
-  `fail-on-requirement-change`, which fails when there is no earlier report. `tests/test_action.py` runs its shell steps with a stand-in for `gh`.
+  passes the exit code on. Which report that is, it takes from what Snoutfox says it wrote, not from what is in the folder. On a
+  pull request it also downloads the base branch's last report (artifact of the newest push run of the same workflow that has one
+  and whose commit is on that branch) as `--previous`, and posts or updates one comment with the text the engine wrote. If that
+  artifact holds more than one report, it uses none and says so. It judges and compares nothing itself. Missing permissions never
+  fail the job, except with `fail-on-requirement-change`, which fails when there is no earlier report. `tests/test_action.py`
+  runs its shell steps with a stand-in for `gh`.
 - `skills/snoutfox/SKILL.md` holds instructions for AI coding agents and no code. Nothing in the package reads it. It can only
   ask an agent to leave requirements alone; the diff on the pull request is what shows whether it did.
 - The report JSON is the evidence record and the input for the next release's diff; the Markdown is a rendering of
