@@ -94,7 +94,8 @@ Gaps, highest risk first:
 - **Working towards the Cyber Resilience Act or the AI Act?** With `--pack cra` or `--pack ai-act`, the report
   lists the clauses your requirements name. Naming a clause does not mean it is met. Both packs are
   [drafts](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#3-clause-pack-toml), informative only.
-  `snoutfox clauses cra` lists the clause IDs.
+  `snoutfox clauses cra` lists the clause IDs, and `--pack cra` adds
+  [a page with the tests for each point of Annex I](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#tests-by-point-of-cra-annex-i).
 - **Only checking the files?** `snoutfox validate` reads the inputs and judges nothing.
 
 ## The report

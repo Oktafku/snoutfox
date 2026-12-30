@@ -259,7 +259,10 @@ def main(argv: list[str] | None = None) -> int:
             help="clause pack: a TOML file or a bundled pack (ai-act, cra, example-ai-act); repeatable",
         )
         if name == "check":
-            p.add_argument("--report-dir", help="write evidence-<release>.json, .md and .html here")
+            p.add_argument(
+                "--report-dir",
+                help="write evidence-<release>.json, .md and .html here, with the pack cra also .cra.html",
+            )
             p.add_argument("--release", help="release name for the report, if there is no results file")
             p.add_argument("--commit", help="commit for the report, if the results file has none")
             p.add_argument("--previous", help="earlier report JSON to diff against (needs --report-dir)")

@@ -17,7 +17,7 @@ flowchart LR
     E{{"snoutfox check"}} --> F["Per requirement:<br/>pass / fail / no result / untested"]
     E --> G["Gaps ranked by risk<br/>(impact x likelihood x change)"]
     E --> H["Exit code for CI:<br/>0 clean, 1 gaps (or changed<br/>requirements, if you ask), 2 bad input"]
-    E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last report"]
+    E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last report.<br/>With the CRA pack also a page<br/>with the tests by point of Annex I"]
     E --> C2["Pull request comment:<br/>what got worse, better, new,<br/>or has a changed criterion"]
     P["Last release's report, or the<br/>base branch's on a pull request"] -.-> E
     B --> S{{"snoutfox scan"}} --> T["Tests that look fine,<br/>but are not a pass"]
@@ -73,7 +73,7 @@ flowchart LR
     PREV[previous report JSON] -.-> REP
     REP --> HTML[htmlreport]
     REP --> OUT[evidence-release.json<br/>evidence-release.md]
-    HTML --> OUTH[evidence-release.html]
+    HTML --> OUTH[evidence-release.html<br/>evidence-release.cra.html]
     REP --> COM[pull request comment<br/>Markdown]
 ```
 
@@ -82,8 +82,8 @@ flowchart LR
 | `formats` | Load and validate requirements (with an optional column mapping), results, clause packs and the links file; resolve a pack argument to a file or a pack bundled in `src/snoutfox/packs/`; cross-check them. Reads every input file once and keeps the SHA-256 of what it read, so the report names the bytes that were judged | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`, links per ID; a list of every problem found |
 | `junit` | Find the JUnit files behind files, folders and patterns; link each test case to requirement IDs (property `req`, else a CTest label or a known ID in the class, test or suite name, plus the links file); see tests that a tool reports as passed although they did not run, broke off or had a failed check inside, and failures that only a suite reports ([rules](formats.md#5-junit-xml---junit-and-links-file---links-optional)) | JUnit XML, links per ID | `TestCase` (name, outcome, requirement IDs, note if the result needs a second look, and whether the file shows it as fine) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
-| `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report (status, criterion, other requirement edits, added, removed); render Markdown and the short pull request comment; write JSON, Markdown and HTML next to the last report, then move all three into place | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md` and `.html` |
-| `htmlreport` | Render the report JSON as one self-contained HTML page: headline and status bar (one slice per requirement, fails at the right end), changes, gaps, failed tests without a requirement, requirements with their linked tests (folded), a bar per component, clause-coverage cells, provenance, and a "powered by Bug Zapper" footer. Inline CSS and the bundled SVG marks (`src/snoutfox/assets/`) only, no JavaScript and nothing fetched. Light or dark follows the browser, and an Auto / Light / Dark switch (CSS `:has`) overrides it; print is always light on A4 | report dict | HTML text |
+| `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report (status, criterion, other requirement edits, added, removed); render Markdown and the short pull request comment; write JSON, Markdown and HTML next to the last report, then move them into place | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md`, `.html` and, with points of CRA Annex I, `.cra.html` |
+| `htmlreport` | Render the report JSON as self-contained HTML pages. The report: headline and status bar (one slice per requirement, fails at the right end), changes, gaps, failed tests without a requirement, requirements with their linked tests (folded), a bar per component, clause-coverage cells, provenance, and a "powered by Bug Zapper" footer. The CRA test index: a bar with one slice per point of Annex I, and under each point the requirements that name it, with their tests. Inline CSS and the bundled SVG marks (`src/snoutfox/assets/`) only, no JavaScript and nothing fetched. Light or dark follows the browser, and an Auto / Light / Dark switch (CSS `:has`) overrides it; print is always light on A4 | report dict | HTML text |
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
 | `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/1` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
@@ -116,14 +116,14 @@ For `scan`, `1` means that a test looks fine but is not a pass.
   external entities.
 - The engine has no network access and no ALM or issue-tracker connectors. The engine reads exported files.
 - The Markdown report and the pull request comment escape input text (`_cell` in `report`), because GitHub renders them.
-- The HTML report escapes every input value (`html.escape`) and loads nothing from outside the file, so it can be
+- The HTML pages escape every input value (`html.escape`) and load nothing from outside the file, so they can be
   opened offline, attached to a ticket or printed to PDF.
 - `suggest/` is a separate, optional package (`snoutfox-suggest`) with its own dependencies. It imports the loaders from
   `formats`; nothing in `src/snoutfox/` imports it. It writes a review file and never edits the requirements, so a
   clause reaches the engine only after a person has put it in the `clauses` column.
 - `action.yml` (GitHub Action) is a thin wrapper: it runs `snoutfox check` from the action's own checkout, without
-  installing or downloading anything, appends the Markdown report to the job summary, uploads the three files of the
-  report and passes the exit code on. On a pull request it also downloads the base branch's last report
+  installing or downloading anything, appends the Markdown report to the job summary, uploads the files of the report and
+  passes the exit code on. On a pull request it also downloads the base branch's last report
   (artifact of the newest push run of the same workflow that has one and whose commit is on that branch) as `--previous`,
   and posts or updates one comment with the text the engine wrote. If that artifact holds more than one report, it uses none
   and says so. It judges and compares nothing itself. Missing permissions never fail the job, except with

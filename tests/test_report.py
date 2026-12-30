@@ -281,6 +281,7 @@ def test_a_report_replaces_the_files_of_the_last_one_and_follows_no_link(tmp_pat
     _, _, md = run(tmp_path, 84, "1.0.0")
     assert other.read_text(encoding="utf-8") == "not a report" and "# Evidence report: 1.0.0" in md
 
+    (out / "evidence-1.0.0.cra.html").write_text("The last report had the CRA pack", encoding="utf-8")
     before = {p.name: p.read_bytes() for p in out.iterdir()}
     write_text = Path.write_text
 
@@ -293,7 +294,7 @@ def test_a_report_replaces_the_files_of_the_last_one_and_follows_no_link(tmp_pat
     capsys.readouterr()
     assert main(BASE + ["--release", "1.0.0", "--report-dir", str(out)]) == 2
     assert capsys.readouterr().err == "invalid: No space left on device\n"
-    assert {p.name: p.read_bytes() for p in out.iterdir()} == before and len(before) == 3  # the last report, whole
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before and len(before) == 4  # the last report, whole
     monkeypatch.undo()
     (out / "evidence-2.0.0.md").mkdir()
     assert main(BASE + ["--release", "2.0.0", "--report-dir", str(out)]) == 2

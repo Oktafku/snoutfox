@@ -4,8 +4,8 @@ Start from the workflow in the [README](../README.md#in-ci-github-actions). This
 and the check for changed requirements. What ends up on GitHub, and who can read it:
 [user information](user-information.md#what-the-action-puts-on-github).
 
-The step writes the report to `snoutfox-report/`, adds the Markdown report to the job summary, uploads its three files as
-the `snoutfox-evidence` artifact and fails when there is a gap (exit 1) or invalid input (exit 2). Python 3.11+ must be on the
+The step writes the report to `snoutfox-report/`, adds the Markdown report to the job summary, uploads its files as the
+`snoutfox-evidence` artifact and fails when there is a gap (exit 1) or invalid input (exit 2). Python 3.11+ must be on the
 runner (it is on `ubuntu-latest`; else use `actions/setup-python` first). Snoutfox runs from the Action's own folder, so
 from version 0.4.1 on nothing is installed or downloaded for it.
 

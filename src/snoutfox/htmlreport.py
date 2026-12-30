@@ -1,4 +1,4 @@
-"""HTML rendering of the evidence report: one self-contained page, no JavaScript, nothing loaded from outside."""
+"""HTML pages of the evidence report: self-contained, no JavaScript, nothing loaded from outside."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ h1 em{{font-style:normal;background:#C8F03C;color:#0E1A2B;padding:0 .12em}}
 .legend b{{color:var(--ink);font-size:15px;margin-right:4px}}
 .legend i{{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}}
 .side{{font-size:12.5px;color:var(--mut);border-left:1px solid var(--rule);padding-left:16px}}
-.side p{{margin:0 0 16px}}.side b{{color:var(--ink)}}
+.side p{{margin:0 0 16px}}.side b{{color:var(--ink)}}.side a{{color:var(--acc)}}
 h2{{font-size:22px;letter-spacing:-.02em;margin:52px 0 4px;font-weight:600}}
 h2+.lbl{{display:block;margin-bottom:18px}}
 .gap{{display:grid;grid-template-columns:90px minmax(0,1fr);gap:20px;padding:18px 0;border-top:1px solid var(--rule)}}
@@ -68,6 +68,8 @@ td{{padding:11px 10px 11px 0;border-bottom:1px solid var(--rule);vertical-align:
 td.num,th.num{{text-align:right;font-variant-numeric:tabular-nums}}td.id{{white-space:nowrap}}
 td small{{display:block;color:var(--mut)}}
 tr:target{{background:color-mix(in srgb,var(--acc) 14%,transparent)}}
+.point th{{font:600 15px/1.4 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink);text-transform:none;
+  padding-top:28px;border-bottom:1px solid var(--ink)}}.point small{{display:block;font-weight:400;color:var(--mut)}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px 24px}}
 .grid b{{font-size:13px}}.grid .sbar{{height:8px;margin:6px 0 4px}}
 .cells{{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}}
@@ -84,7 +86,7 @@ footer{{grid-column:1/-1;margin-top:56px;padding-top:16px;border-top:1.5px solid
   footer{{flex-direction:column;align-items:flex-start}}}}
 @page{{size:A4;margin:14mm}}
 @media print{{:root,:root:not(:has(#theme-light:checked)),:root:has(#theme-dark:checked){{{LIGHT}}}
-  .page{{padding:0;max-width:none}}.theme{{display:none}}h2{{break-after:avoid}}tr,.gap{{break-inside:avoid}}
+  .page{{padding:0;max-width:none}}.theme{{display:none}}h2,.point{{break-after:avoid}}tr,.gap{{break-inside:avoid}}
   .sbar,.legend i,.cells i{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   thead{{display:table-header-group}}.table{{overflow:visible}}
   details::details-content{{content-visibility:visible;height:auto}}}}
@@ -135,8 +137,8 @@ def _bar(reqs: list[dict]) -> str:
     return f'<div class="sbar">{slices}</div>'
 
 
-def _tests(tests: list[dict]) -> str:
-    """The linked tests by name, folded: a requirement can have hundreds."""
+def _tests(tests: list[dict], shown: str = "") -> str:
+    """The linked tests by name, folded unless `shown` is " open": a requirement can have hundreds."""
     if not tests:
         return ""
     items = "".join(
@@ -144,7 +146,7 @@ def _tests(tests: list[dict]) -> str:
     )
     summary = f"{len(tests)} linked test{'s' if len(tests) > 1 else ''}"
     summary += " (with a note)" if any(t["note"] for t in tests) else ""
-    return f'<details class="tests mono"><summary>{summary}</summary><ul>{items}</ul></details>'
+    return f'<details class="tests mono"{shown}><summary>{summary}</summary><ul>{items}</ul></details>'
 
 
 def _table(name: str, head: list[str], rows: list[str], numeric: frozenset[int] = frozenset()) -> str:
@@ -258,6 +260,49 @@ def _clauses(clauses: list[dict]) -> str:
     )
 
 
+def _provenance(r: dict) -> str:
+    rows = [
+        f'<tr><td>{_e(i["role"])}</td><td class="mono">{_e(i["path"])}</td>'
+        f'<td class="mono hash">{_e(i["sha256"])}</td></tr>'
+        for i in r["inputs"]
+    ]
+    title = '<h2>Provenance</h2><span class="lbl">SHA-256 of every input</span>'
+    return title + _table("Provenance", ["Input", "File", "SHA-256"], rows)
+
+
+def _page(r: dict, name: str, intro: str, side: str, parts: list[str]) -> str:
+    meta = f"{_e(r['generated_at'])} · {_e(r['tool']['name'])} {_e(r['tool']['version'])}"
+    meta += f" · commit {_e(r['commit'])}" if r["commit"] else ""
+    meta += f" · results from {_e(r['results_generated_at'])}" if r["results_generated_at"] else ""
+    return (
+        "\n".join(
+            [
+                "<!DOCTYPE html>",
+                '<html lang="en"><head><meta charset="utf-8">',
+                '<meta name="viewport" content="width=device-width, initial-scale=1">',
+                f"<title>{name}: {_e(r['release'])}</title><style>{CSS}</style></head>",
+                '<body><div class="page">',
+                f'<div class="top full"><div class="brand">{_svg("snoutfox-symbol.svg")}<b>Snoutfox</b>'
+                f'<span class="lbl">{name}</span></div>'
+                f'<div class="meta"><div class="lbl">Release {_e(r["release"])}<br>{meta}</div>'
+                f"{THEME_SWITCH}</div></div>",
+                f"<div>{intro}</div>",
+                f'<aside class="side">{side}</aside>',
+                '<div class="full">',
+                *parts,
+                _provenance(r),
+                "</div>",
+                "<footer><span>Rendered from the report JSON, which is the evidence record. "
+                "Clause mappings are informative, not legal advice.</span>"
+                '<a class="powered" href="https://www.bugzapper-testing.com/"><span>Snoutfox, powered by</span>'
+                f"{_svg('bugzapper-lockup.svg')}</a></footer>",
+                "</div></body></html>",
+            ]
+        )
+        + "\n"
+    )
+
+
 def render_html(r: dict) -> str:
     s, reqs, n_gaps = r["summary"], r["requirements"], len(r["gaps"])
     if n_gaps:
@@ -269,9 +314,6 @@ def render_html(r: dict) -> str:
     loose = r["unlinked_failed_tests"]
     lede += f" {len(loose)} failed test(s) are linked to no requirement." if loose else ""
     lede += " One slice per requirement; fails sit at the right end of the bar."
-    meta = f"{_e(r['generated_at'])} · {_e(r['tool']['name'])} {_e(r['tool']['version'])}"
-    meta += f" · commit {_e(r['commit'])}" if r["commit"] else ""
-    meta += f" · results from {_e(r['results_generated_at'])}" if r["results_generated_at"] else ""
     legend = "".join(f'<span class="k {_cls(k)}"><i></i><b>{s[k]}</b>{escape(k)}</span>' for k in STATUS_ORDER)
     rows = [
         f'<tr id="req-{_e(q["id"])}"><td class="mono id">{_e(q["id"])}</td><td>{_e(q["statement"])}'
@@ -284,44 +326,86 @@ def render_html(r: dict) -> str:
         f'<td class="s-{_cls(q["status"])}">{_e(q["status"])}</td></tr>'
         for q in reqs
     ]
-    prov = [
-        f'<tr><td>{_e(i["role"])}</td><td class="mono">{_e(i["path"])}</td>'
-        f'<td class="mono hash">{_e(i["sha256"])}</td></tr>'
-        for i in r["inputs"]
-    ]
     head = ["ID", "Requirement and reason", "Criterion", "Value", "Tests pass/fail/not run", "Risk", "Status"]
-    return (
-        "\n".join(
-            [
-                "<!DOCTYPE html>",
-                '<html lang="en"><head><meta charset="utf-8">',
-                '<meta name="viewport" content="width=device-width, initial-scale=1">',
-                f"<title>Evidence report: {_e(r['release'])}</title><style>{CSS}</style></head>",
-                '<body><div class="page">',
-                f'<div class="top full"><div class="brand">{_svg("snoutfox-symbol.svg")}<b>Snoutfox</b>'
-                '<span class="lbl">Evidence report</span></div>'
-                f'<div class="meta"><div class="lbl">Release {_e(r["release"])}<br>{meta}</div>'
-                f"{THEME_SWITCH}</div></div>",
-                f'<div><h1>{headline}</h1><p class="lede">{lede}</p>{_bar(reqs)}'
-                f'<div class="legend">{legend}</div></div>',
-                f'<aside class="side">{_side(r)}</aside>',
-                '<div class="full"><h2>Gaps, highest risk first</h2>'
-                '<span class="lbl">Risk = impact × likelihood × change, 1 to 27</span>',
-                _gaps(r),
-                _unlinked(loose),
-                f'<h2>All requirements</h2><span class="lbl">{len(reqs)} rows</span>',
-                _table("All requirements", head, rows, frozenset({3, 4, 5})),
-                _components(reqs),
-                _clauses(r["clauses"]),
-                '<h2>Provenance</h2><span class="lbl">SHA-256 of every input</span>',
-                _table("Provenance", ["Input", "File", "SHA-256"], prov),
-                "</div>",
-                "<footer><span>Rendered from the report JSON, which is the evidence record. "
-                "Clause mappings are informative, not legal advice.</span>"
-                '<a class="powered" href="https://www.bugzapper-testing.com/"><span>Snoutfox, powered by</span>'
-                f"{_svg('bugzapper-lockup.svg')}</a></footer>",
-                "</div></body></html>",
-            ]
+    return _page(
+        r,
+        "Evidence report",
+        f'<h1>{headline}</h1><p class="lede">{lede}</p>{_bar(reqs)}<div class="legend">{legend}</div>',
+        _side(r),
+        [
+            '<h2>Gaps, highest risk first</h2><span class="lbl">Risk = impact × likelihood × change, 1 to 27</span>',
+            _gaps(r),
+            _unlinked(loose),
+            f'<h2>All requirements</h2><span class="lbl">{len(reqs)} rows</span>',
+            _table("All requirements", head, rows, frozenset({3, 4, 5})),
+            _components(reqs),
+            _clauses(r["clauses"]),
+        ],
+    )
+
+
+CRA_NOTES = """\
+<p><span class="lbl">What it is for</span><br>Annex VII, point 6 of the
+<a href="https://eur-lex.europa.eu/eli/reg/2024/2847/oj">Cyber Resilience Act</a> asks for reports of the tests carried
+out to verify conformity with the applicable requirements of Annex I. This page helps to find them and doesn't replace
+them.</p>
+<p><span class="lbl">What it does not say</span><br>A pass is about the requirement and its tests, not about the point.
+Which points of Part I (2) apply is for the manufacturer's risk assessment to say (Article 13(3)). For a point that does
+not apply, the technical documentation needs a clear justification (Article 13(4)).</p>
+<p><span class="lbl">Not on this page</span><br>Requirements that name no point of Annex I: {elsewhere} of {all}. The
+full report lists every requirement.</p>
+<p>Titles can be short labels from the clause pack instead of the wording of the law. Pack status: {status}.
+Informative, not legal advice.</p>"""
+CRA_POINTS = {
+    "pass": "where every requirement that names the point passes",
+    "fail": "with a gap",
+    "untested": "that no requirement names",
+}
+
+
+def render_cra_index(r: dict) -> str:
+    """The tests by point of CRA Annex I, or "" if the report has no such points."""
+    # The entry p1.2 only introduces the points (2)(a) to (m), so nothing is missing if no requirement names it
+    points = [c for c in r["clauses"] if c["id"].startswith("cra:annex1.")]
+    points = [c for c in points if c["requirements"] or c["id"] != "cra:annex1.p1.2"]
+    if not points:
+        return ""
+    by_id = {q["id"]: q for q in r["requirements"]}
+    elsewhere = by_id.keys() - {q["id"] for c in points for q in c["requirements"]}
+    kinds, bar, rows = [], "", []
+    for c in points:
+        reqs = [by_id[q["id"]] for q in c["requirements"]]
+        kind = "fail" if any(q["status"] in GAPS for q in reqs) else "pass" if reqs else "untested"
+        kinds.append(kind)
+        i, ref, title, said = _e(c["id"]), _e(c["ref"]), _e(c["title"]), CRA_POINTS[kind]
+        bar += f'<a class="{kind}" href="#{i}" title="{ref}: {said}" aria-label="{ref}: {said}"></a>'
+        rows.append(
+            f'<tr class="point" id="{i}"><th colspan="5" scope="colgroup">{ref}<small>{title}</small></th></tr>'
         )
-        + "\n"
+        rows += [
+            f'<tr><td class="mono id">{_e(q["id"])}</td>'
+            f"<td>{_e(q['statement'])}<small>{_e(q['reason'])}</small>{_tests(q['tests'], ' open')}</td>"
+            f'<td class="mono">{_crit(q)}</td><td class="num mono">{_value(q)}</td>'
+            f'<td class="s-{_cls(q["status"])}">{_e(q["status"])}</td></tr>'
+            for q in reqs
+        ]
+        if not reqs:
+            rows.append('<tr><td colspan="5">No requirement names this point.</td></tr>')
+    legend = "".join(
+        f'<span class="k {k}"><i></i><b>{kinds.count(k)}</b>{said}</span>' for k, said in CRA_POINTS.items()
+    )
+    head = ["ID", "Requirement, reason and tests", "Criterion", "Value", "Status"]
+    return _page(
+        r,
+        "CRA test index",
+        '<h1>Tests by point of Annex I</h1><p class="lede">The tests for each point, their results and the gaps. '
+        "One slice per point, in the order of the law.</p>"
+        f'<span class="lbl">Points of Annex I</span><div class="sbar">{bar}</div><div class="legend">{legend}</div>',
+        CRA_NOTES.format(elsewhere=len(elsewhere), all=len(by_id), status=_e(points[0]["pack_status"])),
+        [
+            '<h2>All points</h2><span class="lbl">A requirement that names several points is listed under each of them'
+            "</span>",
+            _table("All points", head, rows, frozenset({3})),
+            _unlinked(r["unlinked_failed_tests"]),
+        ],
     )

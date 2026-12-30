@@ -277,7 +277,7 @@ Some such tests can't be told from a real pass in a result file. The cases we kn
 `evidence-<release>.json` (schema `evidence-report/1`), `evidence-<release>.md` and `evidence-<release>.html` are written from
 the same data. The Markdown gives the number of linked tests and names those with a note; the other two name them all. The HTML
 file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows the reader's light or dark setting, has an
-Auto / Light / Dark switch and prints light on A4. From version 0.4.2 on, all three files are written before they replace those
+Auto / Light / Dark switch and prints light on A4. From version 0.4.2 on, all files are written before they replace those
 of the last report, and a link with one of these names is replaced, not followed. If the path given for the report folder
 goes through a link in the Git checkout or below the current folder, Snoutfox stops with an error, because someone else's branch
 can bring such a link. If it is yours, name the place behind it instead.
@@ -311,6 +311,18 @@ invisible space so that nobody is notified. Diagram labels use character codes f
 except letters, digits, spaces and `_ . -`. On the command line, each message stays on one line, control characters become spaces, and "##[", "##vso[",
 "##teamcity[" or a leading "::" is split, because terminals and CI services read them as commands. The Action also
 switches GitHub's commands off while the check runs.
+
+### Tests by point of CRA Annex I
+
+From version 1.1.0 on, a report with the pack `cra` comes with one more page, `evidence-<release>.cra.html`. It has the same data,
+sorted by the points of Annex I of the Cyber Resilience Act: each point with the requirements that name it, their tests, results
+and gaps, and the points that no requirement names. [Annex VII, point 6](https://eur-lex.europa.eu/eli/reg/2024/2847/oj) asks for
+reports of the tests carried out to verify conformity with Annex I. This page helps to put them together and doesn't replace
+them.
+
+It doesn't say that a point is met. It also can't know which points of Part I (2) apply: that is for the manufacturer's risk
+assessment to say (Article 13(3) and (4)). The introductory wording of Part I (2) is on the page only if a requirement names it.
+Without points of Annex I in the report there is no such page, and one that an earlier report left under that name is deleted.
 
 ## Cross-checks (`snoutfox validate` and `snoutfox check`)
 

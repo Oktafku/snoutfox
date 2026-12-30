@@ -254,7 +254,7 @@ def test_the_action_uploads_only_the_report_it_wrote(tmp_path):
     assert _check(tmp_path) == "exit-code=0\nreport=out/evidence-unversioned\n"
     upload = (ROOT / "action.yml").read_text(encoding="utf-8").split("- name: Upload report\n")[1].split("- name: ")[0]
     paths = [line.strip() for line in upload.split("path: |\n")[1].strip().splitlines()]
-    assert paths == [f"${{{{ steps.check.outputs.report }}}}.{ext}" for ext in ("json", "md", "html")]
+    assert paths == [f"${{{{ steps.check.outputs.report }}}}.{ext}" for ext in ("json", "md", "html", "cra.html")]
     assert "&& steps.check.outputs.report != ''" in upload  # else it would look for `.json`
 
 

@@ -72,7 +72,7 @@ Everyone who can read the repository can see these. In a public repository, that
 | What | Where | How to turn it off |
 |---|---|---|
 | The Markdown report | Job summary | Can't be turned off; run the command line tool in a step of your own instead |
-| The report as JSON, Markdown and HTML (up to version 0.4.1, everything in the report folder) | Artifact `snoutfox-evidence` | `artifact-name: ""`, which also ends the comparison on pull requests |
+| The report as JSON, Markdown and HTML, with the pack `cra` also the page by points of Annex I (up to version 0.4.1, everything in the report folder) | Artifact `snoutfox-evidence` | `artifact-name: ""`, which also ends the comparison on pull requests |
 | The number of open gaps, the names of failed tests without a requirement, what changed in requirements and results, with old and new text, and the release and commit of the earlier report | One comment on the pull request | `pr-diff: "false"` |
 | Gaps, test names (failed, not run, passed with a note, or the first one if none is linked), the `status` or `result` word of a test that counts as failed or not run, IDs of changed requirements and of those that a test name can't tell apart, and messages about invalid input, which can quote file paths, test names and values from your files | Job log | Can't be turned off |
 
