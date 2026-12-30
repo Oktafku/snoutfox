@@ -13,7 +13,7 @@ from os.path import commonprefix
 from pathlib import Path
 
 from .formats import SHA256, FormatError, Pack, Results, load_json, load_toml
-from .htmlreport import render_html
+from .htmlreport import render_cra_index, render_html
 from .judge import GAPS, Verdict, exact, ranked_gaps, rounded
 
 REPORT_SCHEMA = "evidence-report/1"
@@ -23,7 +23,7 @@ STATUSES = ("pass", *GAPS)
 COMMENT_ROWS, COMMENT_CELL = 30, 180
 
 
-def _tool_version() -> str:
+def tool_version() -> str:
     source = Path(__file__).parents[2] / "pyproject.toml"  # there when run from the source tree, as the Action does
     project = load_toml(source).get("project", {}) if source.is_file() else {}
     if project.get("name") == "snoutfox":
@@ -47,7 +47,7 @@ def build_report(
     """`release` and `commit` fill in what the results file doesn't say."""
     report = {
         "schema": REPORT_SCHEMA,
-        "tool": {"name": "snoutfox", "version": _tool_version()},
+        "tool": {"name": "snoutfox", "version": tool_version()},
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "release": results.release if results else release or "unversioned",
         "results_generated_at": results.generated_at if results else None,
@@ -428,21 +428,29 @@ def link_in_checkout(name: str) -> Path | None:
     return None
 
 
-def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path, Path]:
+def pages(report: dict) -> dict[str, str]:
+    """The files for people: what each one's name ends in, and its text, or "" if the report has no such page."""
+    return {".md": render_markdown(report), ".html": render_html(report), ".cra.html": render_cra_index(report)}
+
+
+def write_report(report: dict, out_dir: str | Path) -> list[Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     stem = "evidence-" + (re.sub(r"[^A-Za-z0-9._-]+", "_", report["release"]) or "unversioned")[:100]
-    paths = [out / f"{stem}.{ext}" for ext in ("json", "md", "html")]
-    texts = json.dumps(report, indent=2) + "\n", render_markdown(report), render_html(report)
+    texts = {f"{stem}.json": json.dumps(report, indent=2) + "\n"}
+    texts |= {stem + end: text for end, text in pages(report).items()}
     # Written next to the last report, then moved over it: a full disk leaves no mix of two reports, and a link is
     # replaced, not followed. Not in a folder from `tempfile`: on Windows, its files stay closed to other users
     new = out / f".snoutfox-{secrets.token_hex(4)}"
     new.mkdir()
     try:
-        for path, text in zip(paths, texts):
-            (new / path.name).write_text(text, encoding="utf-8")
-        for path in paths:
-            (new / path.name).replace(path)
+        for name, text in texts.items():
+            (new / name).write_text(text, encoding="utf-8")
+        for name, text in texts.items():
+            if text:
+                (new / name).replace(out / name)
+            else:  # a page that this report doesn't have, but an earlier one could have left
+                (out / name).unlink(missing_ok=True)
     finally:
         shutil.rmtree(new, ignore_errors=True)
-    return tuple(paths)
+    return [out / name for name, text in texts.items() if text]

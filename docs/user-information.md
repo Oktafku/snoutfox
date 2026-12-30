@@ -17,8 +17,9 @@ Bug Zapper, https://www.bugzapper-testing.com/, info@bugzapper-testing.com. To r
 
 ## What it is for
 
-Linking requirements to test results and writing a report that shows which requirements have passing evidence. It is for
-engineers, on their own computer or in a CI job.
+Linking requirements to test results and writing a report that shows which requirements have passing evidence. From version
+1.1.0 on, it can also list test results that only look like a pass (`snoutfox scan`) and check a report against its input files
+again (`snoutfox recheck`). It is for engineers, on their own computer or in a CI job.
 
 It does not decide whether a product meets a law or is safe. Don't use its result as the only basis for a release or for a
 decision about safety or conformity: a person has to read the report first.
@@ -40,6 +41,7 @@ What protects you and your data:
   honest. Protect the job that makes these files.
 - **A test tool hides that nothing was tested.** Some tools write a test that did not run, or checked nothing, like a pass.
   Snoutfox recognises the cases listed in [`formats.md`](formats.md#passed-failed-not-run), which also names the ones it can't see.
+  So if `snoutfox scan` finds nothing, that doesn't mean that every test checked something.
 - **Old test results are still in the folder.** Snoutfox can't tell them from new ones. Empty the folder before each test run.
 - **You run Snoutfox on a branch of someone you don't trust.** The branch can bring links. If an input file is one, text from
   the file behind it can end up in the report or the log. So read the report before you share it, and in CI, run this job
@@ -47,16 +49,17 @@ What protects you and your data:
   overwrite a file there, and in a script or a start file, text from the branch could run as a command. So update, or keep both
   outside the checkout. From version 0.4.2 on, Snoutfox replaces such a link or stops, and from 1.0.0 on also if a link of
   your own leads to one. But it doesn't notice if the current folder itself lies behind one. So start it in the main folder of
-  the checkout.
+  the checkout. From version 1.1.0 on, the Action uploads only what Snoutfox says it wrote, and nothing after an error.
 - **Someone can change the report afterwards.** The report has no signature. If that matters to you, keep it where
-  changes are recorded, or keep its hash somewhere else.
+  changes are recorded, or keep its hash somewhere else. `snoutfox recheck` shows whether the report still fits its input files,
+  but someone can change both together.
 - **You print a report file in a job log or a terminal.** It shows text from the input files as written, so Azure Pipelines
   or TeamCity can read some of it as a command. Open the file instead, or keep it as an artifact.
 - **Your requirements are confidential.** The report holds their full text, unencrypted, the names of the linked tests and of
-  failed tests without a requirement, the `status` or `result` word of a test that counts as not run, the `source` text of each
-  measured value, the path of every input file (for a folder or a pattern, of each file found in it), the release name and the
-  commit. Test names can contain test data: pytest, for example, puts parameter values in them. The Action puts the report on
-  GitHub (next section).
+  failed tests without a requirement, the `status` or `result` word of a test that counts as failed or not run, the `source`
+  text of each measured value, the path of every input file (for a folder or a pattern, of each file found in it), the release
+  name and the commit. Test names can contain test data: pytest, for example, puts parameter values in them. The Action puts the
+  report on GitHub (next section).
 - **The Action runs on pull requests from forks.** Use the `pull_request` trigger, not `pull_request_target`, so that code
   from a fork runs without write access and without your secrets. In a private repository, check that the
   settings for pull requests from forks don't give them either.
@@ -70,9 +73,9 @@ Everyone who can read the repository can see these. In a public repository, that
 | What | Where | How to turn it off |
 |---|---|---|
 | The Markdown report | Job summary | Can't be turned off; run the command line tool in a step of your own instead |
-| The report as JSON, Markdown and HTML (up to version 0.4.1, everything in the report folder) | Artifact `snoutfox-evidence` | `artifact-name: ""`, which also ends the comparison on pull requests |
+| The report as JSON, Markdown and HTML, with the pack `cra` also the page by points of Annex I (up to version 0.4.1, everything in the report folder) | Artifact `snoutfox-evidence` | `artifact-name: ""`, which also ends the comparison on pull requests |
 | The number of open gaps, the names of failed tests without a requirement, what changed in requirements and results, with old and new text, and the release and commit of the earlier report | One comment on the pull request | `pr-diff: "false"` |
-| Gaps, test names (failed, not run, passed with a note, or the first one if none is linked), the `status` or `result` word of a test that counts as not run, IDs of changed requirements and of those that a test name can't tell apart, and messages about invalid input, which can quote file paths, test names and values from your files | Job log | Can't be turned off |
+| Gaps, test names (failed, not run, passed with a note, or the first one if none is linked), the `status` or `result` word of a test that counts as failed or not run, IDs of changed requirements and of those that a test name can't tell apart, and messages about invalid input, which can quote file paths, test names and values from your files | Job log | Can't be turned off |
 
 It needs `contents: read`, `actions: read` to find the earlier report, and `pull-requests: write` for the comment. Leave out
 the last two if you don't want the comparison.
@@ -127,7 +130,8 @@ To update:
 
 The report's JSON format is in [`formats.md`](formats.md), with what stays the same between versions.
 Act on the exit code: 0 means no gaps, 1 at least one gap (or a changed or removed requirement, if you use
-`--fail-on-requirement-change`), 2 invalid input. Treat 2 as a failure, never as a pass.
+`--fail-on-requirement-change`), 2 invalid input. Treat 2 as a failure, never as a pass. For `snoutfox scan`, 1 means that it
+lists a test that only looks like a pass, and for `snoutfox recheck`, that the report and the files don't fit together.
 
 ## What it is built from
 

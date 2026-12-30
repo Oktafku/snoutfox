@@ -1,4 +1,5 @@
-"""Command line: `validate` checks the input files, `check` judges them and writes the report, `clauses` lists IDs."""
+"""Command line: `validate` checks the input files, `check` judges them and writes the report, `clauses` lists IDs,
+`scan` finds tests that only look like a pass, and `recheck` compares a report with its input files."""
 
 from __future__ import annotations
 
@@ -19,15 +20,19 @@ from .formats import (
     resolve_pack,
 )
 from .judge import GAPS, PASS, UNTESTED, judge, ranked_gaps
-from .junit import apply_links, find_junit, load_junit, look_alikes, unlinked_failures
+from .junit import NotJUnit, apply_links, find_junit, load_junit, look_alikes, unlinked_failures
+from .recheck import SINGLE, compare_pages, differences, find_inputs, load_report
 from .report import (
     build_report,
     link_in_checkout,
     load_previous,
     render_comment,
     requirement_changes,
+    tool_version,
     write_report,
 )
+
+KNOWN_LIMITS = "https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#passed-failed-not-run"
 
 
 def _say(text: str, file=None) -> None:
@@ -180,6 +185,100 @@ def _check(args: argparse.Namespace) -> int:
     return 1 if gaps or (touched and args.fail_on_requirement_change) else 0
 
 
+def _scan(args: argparse.Namespace) -> int:
+    read, other = {}, []
+    try:
+        for f in find_junit(args.paths, "path"):
+            try:
+                read[f] = load_junit(f, set())
+            except NotJUnit as e:
+                other.append(e)
+        if not read:
+            raise other[0]
+    except FormatError as e:
+        _say(f"invalid: {e}", file=sys.stderr)
+        return 2
+    found = [(f, t) for f, tests in read.items() for t in tests]
+    counts = [sum(t.outcome == o for _, t in found) for o in ("passed", "failed", "skipped")]
+    _say("{} test(s) in {} file(s): {} passed, {} failed, {} not run".format(len(found), len(read), *counts))
+    if other:
+        _say(f"{len(other)} other file(s) left out, first: {other[0]}")
+    what = {"failed": "failed test", "skipped": "not run"}
+    listed = [f"{f}: no test in this file" for f, tests in read.items() if not tests]
+    listed += [f"{f}: {what[t.outcome]}: {t.name}: {t.note}" for f, t in found if t.looks_fine and t.outcome in what]
+    noted = [f"{f}: {t.name}: {t.note}" for f, t in found if t.outcome == "passed" and t.note]
+    print()
+    _say("Look fine in the results, but are not a pass:" if listed else "Found no test that only looks like a pass.")
+    for line in listed:
+        _say(f"  {line}")
+    if noted:
+        print()
+        _say("Passed, with a note, for a person to look at:")
+        for line in noted:
+            _say(f"  {line}")
+    print()
+    _say(f"Some such tests can't be told from a real pass in a result file. The cases we know: {KNOWN_LIMITS}")
+    return 1 if listed else 0
+
+
+def _judge_again(report: dict, files: list[Path]) -> tuple[dict, list[str]] | None:
+    """The report that its input files give now, and what they can't confirm. None after printing problems."""
+    given = {role: None for role in SINGLE} | {"junit": [], "pack": []}
+    for i, file in zip(report["inputs"], files):
+        if i["role"] in SINGLE:
+            given[i["role"]] = str(file)
+        else:
+            given[i["role"]].append(str(file))
+    loaded = _load(argparse.Namespace(**given))
+    if loaded is None:
+        return None
+    reqs, results, packs, tests, _ = loaded
+    inputs = [(i["role"], i["path"], file) for i, file in zip(report["inputs"], files)]
+    release, commit = report.get("release"), report.get("commit")  # the results file wins, if it has them
+    loose = [t.name for t in unlinked_failures(tests)]
+    again = build_report(judge(reqs, results, tests), results, packs, inputs, None, release, commit, loose)
+    unsaid = ["date"] if results else ["date", "release"]
+    unsaid += ["commit"] if commit and not (results and results.commit) else []
+    unsaid += ["comparison with an earlier report"] if report.get("diff") else []
+    return again, unsaid
+
+
+def _same(what: str, detail: str, problems: list[str]) -> bool:
+    _say(f"not the same {what}:" if problems else f"same {what}: {detail}")
+    for p in problems:
+        _say(f"  {p}")
+    return not problems
+
+
+def _recheck(args: argparse.Namespace) -> int:
+    path = Path(args.report)
+    try:
+        report = load_report(path)
+        files, problems = find_inputs(report, Path(args.folder))
+        wrote, this = report["tool"]["version"], tool_version()
+        n = len(files)
+        if wrote != this:
+            what = "its reasons, test lists, clause list, bundled packs and pages"
+            _say(f"Snoutfox {wrote} wrote this report and this is {this}, so {what} are not compared.")
+            n -= sum(i["path"].startswith("bundled:") for i in report["inputs"])
+        if not _same("files", f"{n} of {n}, by SHA-256", problems):
+            return 1
+        judged = _judge_again(report, files)
+        if judged is None:
+            return 2
+        again, unsaid = judged
+        counts = ", ".join(f"{n} {s}" for s, n in again["summary"].items())
+        same = _same("requirements and verdicts", counts, differences(report, again))
+        if same and wrote == this and (pages := compare_pages(path, report)):
+            same = _same("pages", ", ".join(pages), [name for name in pages if not pages[name]])
+    except FormatError as e:
+        _say(f"invalid: {e}", file=sys.stderr)
+        return 2
+    if same:
+        _say(f"not checked, because the files don't say it: {', '.join(unsaid)}")
+    return 0 if same else 1
+
+
 def _clauses(args: argparse.Namespace) -> int:
     try:
         pack = load_pack(resolve_pack(args.pack)[0])
@@ -220,7 +319,10 @@ def main(argv: list[str] | None = None) -> int:
             help="clause pack: a TOML file or a bundled pack (ai-act, cra, example-ai-act); repeatable",
         )
         if name == "check":
-            p.add_argument("--report-dir", help="write evidence-<release>.json, .md and .html here")
+            p.add_argument(
+                "--report-dir",
+                help="write evidence-<release>.json, .md and .html here, with the pack cra also .cra.html",
+            )
             p.add_argument("--release", help="release name for the report, if there is no results file")
             p.add_argument("--commit", help="commit for the report, if the results file has none")
             p.add_argument("--previous", help="earlier report JSON to diff against (needs --report-dir)")
@@ -231,6 +333,13 @@ def main(argv: list[str] | None = None) -> int:
                 help="also exit 1 when a requirement in --previous was changed or removed",
             )
         p.set_defaults(func=func)
+    p = sub.add_parser("scan", help="list tests that only look like a pass; needs no requirements; exit 1 on any")
+    p.add_argument("paths", nargs="+", help="JUnit XML: files, folders or patterns such as 'reports/*.xml'")
+    p.set_defaults(func=_scan)
+    p = sub.add_parser("recheck", help="confirm that a report fits its input files; exit 1 if it does not")
+    p.add_argument("report", help="the report as JSON, evidence-<release>.json")
+    p.add_argument("folder", nargs="?", default=".", help="where its input files are, also in subfolders (default: .)")
+    p.set_defaults(func=_recheck)
     p = sub.add_parser("clauses", help="list the clause IDs of a pack, for the requirements' clauses column")
     p.add_argument("pack", help="a TOML file or a bundled pack (ai-act, cra, example-ai-act)")
     p.set_defaults(func=_clauses)

@@ -175,10 +175,10 @@ text, everything else is taken literally. A name that no test has is invalid inp
 
 A test counts as failed if it has `<failure>` or `<error>`, or `fail`, `failed`, `failure`, `error` or `broken` as its `status` or
 `result`. It counts as not run if it has `<skipped>`, or any other word there that doesn't say that it ran (`run`, `completed`,
-`pass`, `passed`, `ok`, `success`, `successful`, `succeeded`, `true`). The report quotes that word. Up to 0.4.0, a word that
-Snoutfox didn't know was ignored. So a scenario that Behave calls `untested` was a pass if Behave ran with `--no-skipped`,
-which leaves `<skipped>` out. A test that counts as not run is never a pass, and the reason in the report says how many
-there are.
+`pass`, `passed`, `ok`, `success`, `successful`, `succeeded`, `true`). The report quotes that word, and from version 1.1.0 on
+also the word of a test that failed without `<failure>` or `<error>`. Up to 0.4.0, a word that Snoutfox didn't know was
+ignored. So a scenario that Behave calls `untested` was a pass if Behave ran with `--no-skipped`, which leaves `<skipped>` out.
+A test that counts as not run is never a pass, and the reason in the report says how many there are.
 
 Some tools write a test like a pass although nothing was checked, or lose a failure. From version 0.4.0 on:
 
@@ -250,12 +250,34 @@ pull request comment and the command line list these tests by name, because the 
 package that doesn't compile, or a class whose set-up fails, is reported under a name without an ID. Known failures are
 not listed. Go reports a failed subtest and its parent, so the parent is left out.
 
+### Results without requirements (`snoutfox scan`)
+
+From version 1.1.0 on, `snoutfox scan reports/` applies these rules to result files alone, without a requirements file. It takes
+files, folders and patterns, as `--junit` does. XML files of another kind, such as a coverage report, are left out and counted.
+This is what it says about three programs that CTest reports as passed:
+
+```text
+3 test(s) in 1 file(s): 1 passed, 1 failed, 1 not run
+
+Look fine in the results, but are not a pass:
+  reports/ctest.xml: failed test: parser::parser: 1 of 3 checks inside it failed (not ok)
+  reports/ctest.xml: not run: radio::radio: the whole program was skipped
+
+Some such tests can't be told from a real pass in a result file. The cases we know: https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#passed-failed-not-run
+```
+
+- The first list holds the tests that count as failed or not run although the file has no `<failure>`, `<error>` or `<skipped>`
+  for them, the known failures, and the files without any test. A second list holds the passed tests with a note.
+- A test that the file itself shows as failed or skipped is only counted, because your test tool shows it too.
+- The exit code is 1 if the first list has an entry, else 0, and 2 for invalid input. 0 doesn't mean that every test checked
+  something: what Snoutfox can't see ([above](#passed-failed-not-run)), it can't see here either.
+
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 
 `evidence-<release>.json` (schema `evidence-report/1`), `evidence-<release>.md` and `evidence-<release>.html` are written from
 the same data. The Markdown gives the number of linked tests and names those with a note; the other two name them all. The HTML
 file is self-contained (inline CSS and SVG, no JavaScript, nothing fetched), follows the reader's light or dark setting, has an
-Auto / Light / Dark switch and prints light on A4. From version 0.4.2 on, all three files are written before they replace those
+Auto / Light / Dark switch and prints light on A4. From version 0.4.2 on, all files are written before they replace those
 of the last report, and a link with one of these names is replaced, not followed. If the path given for the report folder
 goes through a link in the Git checkout or below the current folder, Snoutfox stops with an error, because someone else's branch
 can bring such a link. If it is yours, name the place behind it instead.
@@ -289,6 +311,58 @@ invisible space so that nobody is notified. Diagram labels use character codes f
 except letters, digits, spaces and `_ . -`. On the command line, each message stays on one line, control characters become spaces, and "##[", "##vso[",
 "##teamcity[" or a leading "::" is split, because terminals and CI services read them as commands. The Action also
 switches GitHub's commands off while the check runs.
+
+### Tests by point of CRA Annex I
+
+From version 1.1.0 on, a report with the pack `cra` comes with one more page, `evidence-<release>.cra.html`. It has the same data,
+sorted by the points of Annex I of the Cyber Resilience Act: each point with the requirements that name it, their tests, results
+and gaps, and the points that no requirement names. [Annex VII, point 6](https://eur-lex.europa.eu/eli/reg/2024/2847/oj) asks for
+reports of the tests carried out to verify conformity with Annex I. This page helps to put them together and doesn't replace
+them.
+
+The bar at the top has one slice per point, in the colours of the report. If the requirements that name a point differ, the worst
+one counts: fail, then no result, then untested. An empty slice is a point that no requirement names.
+
+It doesn't say that a point is met. It also can't know which points of Part I (2) apply: that is for the manufacturer's risk
+assessment to say (Article 13(3) and (4)). The introductory wording of Part I (2) is on the page only if a requirement names it.
+Without points of Annex I in the report there is no such page, and one that an earlier report left under that name is deleted.
+
+### Check a report again (`snoutfox recheck`)
+
+From version 1.1.0 on, `snoutfox recheck evidence-1.4.json archive/` says whether a report still fits the files it was made from.
+It looks for each input in that folder and its subfolders by file name and SHA-256, so the files may have moved. Without a folder
+it takes the current one. It doesn't open the paths that the report names, because a report from someone else could name any file
+of your computer. Then it judges the files again and compares the result with the report and its pages:
+
+```text
+same files: 7 of 7, by SHA-256
+same requirements and verdicts: 2 pass, 0 fail, 0 no result, 1 untested
+same pages: evidence-1.4.md, evidence-1.4.html, evidence-1.4.cra.html
+not checked, because the files don't say it: date, release, commit
+```
+
+The exit code is 0 if all of it is the same, also for a report with gaps. It is 1 if something differs, which the output names,
+and 2 for invalid input.
+
+Keep the input files with the report, byte for byte, or there is nothing to check later:
+
+- The GitHub Action uploads only the report, so the input files need an upload step of their own.
+- Git can change line ends when it checks out a file (`core.autocrlf`), and then the SHA-256 differs.
+- Input that came from a pipe is gone after the check.
+
+What it can't show:
+
+- **That the report is honest.** It has no signature. Whoever changes the files and writes a new report gets a pair that fits. If
+  that matters, keep the report or its SHA-256 where changes are recorded.
+- **That nothing was left out.** It looks for the files that the report lists. If a result file was never given to `check`,
+  `recheck` doesn't name it, even if it is in the folder.
+- **What only the report says:** when it was written, and the comparison with an earlier report (`--previous`). A release and a
+  commit are confirmed only if they come from the results file, not if they were given on the command line. The last line of the
+  output names what was not checked.
+- **The wording of another version.** If another version of Snoutfox wrote the report, its reasons, test lists, clause list,
+  bundled packs and pages are not compared. A later version can also judge more strictly. For the full comparison, run the version
+  that wrote the report, for example `uvx snoutfox@1.1.0 recheck evidence-1.4.json archive/`. Versions before 1.1.0 don't have
+  the command.
 
 ## Cross-checks (`snoutfox validate` and `snoutfox check`)
 

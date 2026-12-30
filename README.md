@@ -49,7 +49,11 @@
 pip install snoutfox          # Python 3.11+, no runtime dependencies
 ```
 
-To try it, save this as `requirements.csv`:
+You can start without requirements. `snoutfox scan reports/` reads the JUnit files in a folder and lists tests that look fine
+there although they did not run, broke off, had a failed check inside or are known to fail.
+[What it can and can't see](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#passed-failed-not-run).
+
+To try the whole check, save this as `requirements.csv`:
 
 ```csv
 id,statement,impact,likelihood,change
@@ -90,7 +94,8 @@ Gaps, highest risk first:
 - **Working towards the Cyber Resilience Act or the AI Act?** With `--pack cra` or `--pack ai-act`, the report
   lists the clauses your requirements name. Naming a clause does not mean it is met. Both packs are
   [drafts](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#3-clause-pack-toml), informative only.
-  `snoutfox clauses cra` lists the clause IDs.
+  `snoutfox clauses cra` lists the clause IDs, and `--pack cra` adds
+  [a page with the tests for each point of Annex I](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#tests-by-point-of-cra-annex-i).
 - **Only checking the files?** `snoutfox validate` reads the inputs and judges nothing.
 
 ## The report
@@ -105,6 +110,10 @@ Gaps, highest risk first:
 
 One dated record per release, as HTML, Markdown and JSON. It holds every requirement with its limit, reason, value and tests,
 and the SHA-256 of each input file. Give it the last release's report with `--previous` and it also lists what changed.
+
+Later, `snoutfox recheck evidence-1.4.json archive/` says whether the report still fits the input files in that folder and
+whether they give the same verdicts. So keep these files too.
+[What that shows, and what it can't](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#check-a-report-again-snoutfox-recheck).
 
 The picture shows [public vehicle telemetry](https://github.com/Oktafku/snoutfox/blob/main/examples/telemetry/README.md) with
 a simulated fault. "EU AI Act 3/3" means that requirements name all three clauses of a small example pack, not that they are
@@ -131,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v1.0.0
+      - uses: Oktafku/snoutfox@v1.1.0
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv

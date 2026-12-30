@@ -254,9 +254,32 @@ def test_the_action_uploads_only_the_report_it_wrote(tmp_path):
     assert _check(tmp_path) == "exit-code=0\nreport=out/evidence-unversioned\n"
     upload = (ROOT / "action.yml").read_text(encoding="utf-8").split("- name: Upload report\n")[1].split("- name: ")[0]
     paths = [line.strip() for line in upload.split("path: |\n")[1].strip().splitlines()]
-    assert paths == [f"${{{{ steps.check.outputs.report }}}}.{ext}" for ext in ("json", "md", "html")]
+    assert paths == [f"${{{{ steps.check.outputs.report }}}}.{ext}" for ext in ("json", "md", "html", "cra.html")]
     assert "&& steps.check.outputs.report != ''" in upload  # else it would look for `.json`
+
+
+@pytest.mark.parametrize("folder", [".", "my dir"])
+def test_the_report_is_found_in_any_folder(tmp_path, folder):
+    assert _check(tmp_path, IN_REPORT_DIR=folder) == f"exit-code=0\nreport={folder}/evidence-unversioned\n"
+    assert (tmp_path / "summary").read_text(encoding="utf-8").startswith("# Evidence report")
 
 
 def test_nothing_is_uploaded_if_the_input_is_invalid(tmp_path):
     assert _check(tmp_path, IN_PACK="no-such-pack") == "exit-code=2\n"
+
+
+@pytest.mark.parametrize(("page", "pack"), [("html", ""), ("cra.html", "cra"), ("cra.html", "")])
+def test_nothing_is_uploaded_if_only_a_part_of_the_report_was_written(tmp_path, page, pack):
+    """A folder stands in place of a page, so Snoutfox stops halfway."""
+    (tmp_path / "out" / f"evidence-unversioned.{page}").mkdir(parents=True)
+    assert _check(tmp_path, IN_PACK=pack) == "exit-code=2\n"
+    assert not (tmp_path / "summary").exists()
+
+
+def test_a_file_that_a_branch_brought_is_never_taken_for_the_report(tmp_path):
+    """However many there are."""
+    (tmp_path / "out").mkdir()
+    for n in range(9000):
+        (tmp_path / "out" / f"evidence-{n:0240}.md").write_text("not a report", encoding="utf-8")
+    assert _check(tmp_path) == "exit-code=0\nreport=out/evidence-unversioned\n"
+    assert "not a report" not in (tmp_path / "summary").read_text(encoding="utf-8")

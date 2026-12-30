@@ -44,14 +44,19 @@ class TestCase:
     outcome: str  # passed | failed | skipped
     requirements: tuple[str, ...]
     note: str = ""  # why this result is weaker than it looks, for a person to read
+    looks_fine: bool = False  # it has no <failure>, <error> or <skipped> in the file, or it is a known failure
 
 
-def find_junit(given: list[str]) -> list[Path]:
+class NotJUnit(FormatError):
+    """An XML file of another kind. A results folder often holds one, such as a coverage report."""
+
+
+def find_junit(given: list[str], argument: str = "--junit") -> list[Path]:
     """The files behind each argument (a file, a folder or a pattern like reports/*.xml), each file once."""
     files: dict[Path, Path] = {}
     for arg in given:
         if not arg:  # to Path, "" is the current folder
-            raise FormatError(Path("--junit"), ["an empty name (a variable that isn't set?)"])
+            raise FormatError(Path(argument), ["an empty name (a variable that isn't set?)"])
         path = Path(arg)
         if path.is_dir():
             found = sorted(path.rglob("*.xml"))
@@ -197,8 +202,11 @@ def _outcome(tc: ET.Element, output: str) -> tuple[str, str]:
         return "failed", KNOWN_FAILURE  # pytest; Qt Test 5; Playwright's test.fail()
     if inside == "failed":
         return "failed", note
-    if tc.find("failure") is not None or tc.find("error") is not None or FAILED & words.keys():
+    if tc.find("failure") is not None or tc.find("error") is not None:
         return "failed", ""
+    failed = [words[w] for w in words if w in FAILED]
+    if failed:
+        return "failed", f"the result file says {failed[0]!r}"
     if skipped is not None or inside == "skipped":
         return "skipped", note
     other = [words[w] for w in words if w not in RAN]
@@ -241,7 +249,7 @@ def _hidden_failures(
         note = note or _broke_off(_printed(suite), len(inside)) or _miscounted(suite)
         if own or (note and not any(c.outcome == "failed" for c in inside)):
             reqs = {i for c in inside for i in c.requirements} | named(suite.get("name", ""))
-            found.append(TestCase(f"{suite.get('name', '')}::(suite)", "failed", tuple(sorted(reqs)), note))
+            found.append(TestCase(f"{suite.get('name', '')}::(suite)", "failed", tuple(sorted(reqs)), note, True))
     return found
 
 
@@ -278,7 +286,7 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
     except (ET.ParseError, LookupError, ValueError) as e:  # the last two: an encoding Python can't read
         raise FormatError(path, [f"not valid XML: {e}"]) from None
     if root.tag not in ("testsuites", "testsuite"):
-        raise FormatError(path, [f"not JUnit XML (root element is <{root.tag}>)"])
+        raise NotJUnit(path, [f"not JUnit XML (root element is <{root.tag}>)"])
     by_name = _name_patterns(frozenset(known_ids))
     unclear = {i for group in look_alikes(known_ids) for i in group}
 
@@ -324,7 +332,9 @@ def load_junit(path: str | Path, known_ids: set[str]) -> list[TestCase]:
             reqs = {i for value in _property(tc, LABELS_PROPERTY) for i in value.split(";") if i in known_ids}
             by_text = named(f"{name} {suites.get(tc, '')}")
             reqs |= by_text - unclear if outcome == "passed" else by_text  # one test can't cover them all
-        cases[tc] = TestCase(name, outcome, tuple(sorted(reqs)), note)
+        shown = [tag for tag in ("failure", "error", "skipped") if tc.find(tag) is not None]
+        looks_fine = not shown or (shown == ["skipped"] and note == KNOWN_FAILURE)
+        cases[tc] = TestCase(name, outcome, tuple(sorted(reqs)), note, looks_fine)
     return _parents_of_skipped([*cases.values()]) + _hidden_failures(root, cases, named)
 
 

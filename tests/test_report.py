@@ -281,6 +281,7 @@ def test_a_report_replaces_the_files_of_the_last_one_and_follows_no_link(tmp_pat
     _, _, md = run(tmp_path, 84, "1.0.0")
     assert other.read_text(encoding="utf-8") == "not a report" and "# Evidence report: 1.0.0" in md
 
+    (out / "evidence-1.0.0.cra.html").write_text("The last report had the CRA pack", encoding="utf-8")
     before = {p.name: p.read_bytes() for p in out.iterdir()}
     write_text = Path.write_text
 
@@ -293,7 +294,7 @@ def test_a_report_replaces_the_files_of_the_last_one_and_follows_no_link(tmp_pat
     capsys.readouterr()
     assert main(BASE + ["--release", "1.0.0", "--report-dir", str(out)]) == 2
     assert capsys.readouterr().err == "invalid: No space left on device\n"
-    assert {p.name: p.read_bytes() for p in out.iterdir()} == before and len(before) == 3  # the last report, whole
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before and len(before) == 4  # the last report, whole
     monkeypatch.undo()
     (out / "evidence-2.0.0.md").mkdir()
     assert main(BASE + ["--release", "2.0.0", "--report-dir", str(out)]) == 2
@@ -638,15 +639,15 @@ def test_the_version_comes_from_the_source_tree_when_run_from_there(tmp_path, mo
     monkeypatch.setattr(report, "version", lambda name: "installed")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     monkeypatch.setattr(report, "__file__", str(ROOT / "src/snoutfox/report.py"))
-    assert report._tool_version() == project["version"]
+    assert report.tool_version() == project["version"]
     monkeypatch.setattr(report, "__file__", str(tmp_path / "src/snoutfox/report.py"))
-    assert report._tool_version() == "installed"
+    assert report.tool_version() == "installed"
     for other in ('[project]\nname = "gateway"\nversion = "9.9.9"\n', "[tool.ruff]\n"):
         (tmp_path / "pyproject.toml").write_text(other, encoding="utf-8")
-        assert report._tool_version() == "installed"
+        assert report.tool_version() == "installed"
 
 
 def test_the_version_is_unknown_for_a_copy_that_was_not_installed(tmp_path, monkeypatch):
     monkeypatch.setattr(report, "__file__", str(tmp_path / "src/snoutfox/report.py"))
     monkeypatch.setattr(sys, "path", [])
-    assert report._tool_version() == "unknown"
+    assert report.tool_version() == "unknown"
