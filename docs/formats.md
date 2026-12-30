@@ -175,10 +175,10 @@ text, everything else is taken literally. A name that no test has is invalid inp
 
 A test counts as failed if it has `<failure>` or `<error>`, or `fail`, `failed`, `failure`, `error` or `broken` as its `status` or
 `result`. It counts as not run if it has `<skipped>`, or any other word there that doesn't say that it ran (`run`, `completed`,
-`pass`, `passed`, `ok`, `success`, `successful`, `succeeded`, `true`). The report quotes that word. Up to 0.4.0, a word that
-Snoutfox didn't know was ignored. So a scenario that Behave calls `untested` was a pass if Behave ran with `--no-skipped`,
-which leaves `<skipped>` out. A test that counts as not run is never a pass, and the reason in the report says how many
-there are.
+`pass`, `passed`, `ok`, `success`, `successful`, `succeeded`, `true`). The report quotes that word, and from version 1.1.0 on
+also the word of a test that failed without `<failure>` or `<error>`. Up to 0.4.0, a word that Snoutfox didn't know was
+ignored. So a scenario that Behave calls `untested` was a pass if Behave ran with `--no-skipped`, which leaves `<skipped>` out.
+A test that counts as not run is never a pass, and the reason in the report says how many there are.
 
 Some tools write a test like a pass although nothing was checked, or lose a failure. From version 0.4.0 on:
 
@@ -249,6 +249,28 @@ A failed test that is linked to no requirement changes no verdict and not the ex
 pull request comment and the command line list these tests by name, because the link can be missing due to the failure itself: a
 package that doesn't compile, or a class whose set-up fails, is reported under a name without an ID. Known failures are
 not listed. Go reports a failed subtest and its parent, so the parent is left out.
+
+### Results without requirements (`snoutfox scan`)
+
+From version 1.1.0 on, `snoutfox scan reports/` applies these rules to result files alone, without a requirements file. It takes
+files, folders and patterns, as `--junit` does. XML files of another kind, such as a coverage report, are left out and counted.
+This is what it says about three programs that CTest reports as passed:
+
+```text
+3 test(s) in 1 file(s): 1 passed, 1 failed, 1 not run
+
+Look fine in the results, but are not a pass:
+  reports/ctest.xml: failed test: parser::parser: 1 of 3 checks inside it failed (not ok)
+  reports/ctest.xml: not run: radio::radio: the whole program was skipped
+
+Some such tests can't be told from a real pass in a result file. The cases we know: https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#passed-failed-not-run
+```
+
+- The first list holds the tests that count as failed or not run although the file has no `<failure>`, `<error>` or `<skipped>`
+  for them, the known failures, and the files without any test. A second list holds the passed tests with a note.
+- A test that the file itself shows as failed or skipped is only counted, because your test tool shows it too.
+- The exit code is 1 if the first list has an entry, else 0, and 2 for invalid input. 0 doesn't mean that every test checked
+  something: what Snoutfox can't see ([above](#passed-failed-not-run)), it can't see here either.
 
 ## 6. Report (output of `snoutfox check --report-dir DIR`)
 

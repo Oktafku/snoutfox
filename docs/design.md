@@ -20,6 +20,7 @@ flowchart LR
     E --> R["Dated report (JSON, Markdown, HTML):<br/>clause coverage, input hashes,<br/>changes since the last report"]
     E --> C2["Pull request comment:<br/>what got worse, better, new,<br/>or has a changed criterion"]
     P["Last release's report, or the<br/>base branch's on a pull request"] -.-> E
+    B --> S{{"snoutfox scan"}} --> T["Tests that look fine,<br/>but are not a pass"]
 ```
 
 1. **Requirements** say what must hold. A *measured* requirement has a metric, a threshold and the reason for it
@@ -33,6 +34,9 @@ flowchart LR
 4. **`snoutfox check`** joins everything and fails the pipeline when evidence is missing or a requirement fails.
 5. **The report** (`--report-dir`) is the evidence record for the release. Pass last release's report JSON with `--previous`
    to list what changed, including requirements that were reworded, removed or given a looser threshold.
+
+`snoutfox scan` needs only the test results: it applies the same rules to them and lists what looks fine there, but is not a
+pass.
 
 ## Components
 
@@ -76,14 +80,14 @@ flowchart LR
 | Module | Job | Reads | Gives |
 |---|---|---|---|
 | `formats` | Load and validate requirements (with an optional column mapping), results, clause packs and the links file; resolve a pack argument to a file or a pack bundled in `src/snoutfox/packs/`; cross-check them. Reads every input file once and keeps the SHA-256 of what it read, so the report names the bytes that were judged | CSV, TOML, JSON | `Requirement`, `Results`, `Pack`, links per ID; a list of every problem found |
-| `junit` | Find the JUnit files behind files, folders and patterns; link each test case to requirement IDs (property `req`, else a CTest label or a known ID in the class, test or suite name, plus the links file); see tests that a tool reports as passed although they did not run, broke off or had a failed check inside, and failures that only a suite reports ([rules](formats.md#5-junit-xml---junit-and-links-file---links-optional)) | JUnit XML, links per ID | `TestCase` (name, outcome, requirement IDs, note if the result needs a second look) |
+| `junit` | Find the JUnit files behind files, folders and patterns; link each test case to requirement IDs (property `req`, else a CTest label or a known ID in the class, test or suite name, plus the links file); see tests that a tool reports as passed although they did not run, broke off or had a failed check inside, and failures that only a suite reports ([rules](formats.md#5-junit-xml---junit-and-links-file---links-optional)) | JUnit XML, links per ID | `TestCase` (name, outcome, requirement IDs, note if the result needs a second look, and whether the file shows it as fine) |
 | `judge` | Decide pass / fail / no result / untested per requirement; sort the gaps by risk | the objects above | `Verdict` list, ranked gaps |
 | `report` | Build the report: verdicts, ranked gaps, requirements by component (Mermaid boxes + table), clause coverage, provenance (SHA-256 of every input, release, commit, tool version); diff against a previous report (status, criterion, other requirement edits, added, removed); render Markdown and the short pull request comment; write JSON, Markdown and HTML next to the last report, then move all three into place | verdicts, packs, input paths, previous report JSON | `evidence-<release>.json`, `.md` and `.html` |
 | `htmlreport` | Render the report JSON as one self-contained HTML page: headline and status bar (one slice per requirement, fails at the right end), changes, gaps, failed tests without a requirement, requirements with their linked tests (folded), a bar per component, clause-coverage cells, provenance, and a "powered by Bug Zapper" footer. Inline CSS and the bundled SVG marks (`src/snoutfox/assets/`) only, no JavaScript and nothing fetched. Light or dark follows the browser, and an Auto / Light / Dark switch (CSS `:has`) overrides it; print is always light on A4 | report dict | HTML text |
 | `checks` | Metric helpers for ML components: MAE, accuracy, metric per data slice and the worst slice, robustness drop under a declared perturbation, PSI drift. They return numbers; the judge decides | plain Python sequences, a predict function | one float (or slice label and float) |
 | `results` | `ResultsWriter`: collect measured values in evaluation code and write `evidence-results/1` | requirement ID, metric name, value | results JSON |
 | `pytest_plugin` | `@pytest.mark.req("ID")` writes the ID into pytest's JUnit XML | pytest markers | `<property name="req">` |
-| `cli` | `snoutfox validate`, `snoutfox clauses` (lists a pack's clause IDs) and `snoutfox check` (with `--report-dir`, `--release`, `--commit`, `--previous`, `--pr-comment`, `--fail-on-requirement-change`); exit codes for CI. Says what to do when no test links or when a test name can't tell two IDs apart, and lists linked tests with a note and failed tests without a requirement. A missing input file is invalid input (2), and so is a report folder or comment file behind a link in the checkout | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
+| `cli` | `snoutfox validate`, `snoutfox clauses` (lists a pack's clause IDs) and `snoutfox check` (with `--report-dir`, `--release`, `--commit`, `--previous`, `--pr-comment`, `--fail-on-requirement-change`) and `snoutfox scan` (tests that look fine in the result files, but are not a pass); exit codes for CI. Says what to do when no test links or when a test name can't tell two IDs apart, and lists linked tests with a note and failed tests without a requirement. A missing input file is invalid input (2), and so is a report folder or comment file behind a link in the checkout | command-line arguments | text summary, report files; exit 0 / 1 / 2 |
 
 ## Rules the judge applies
 
@@ -102,6 +106,8 @@ untested, then by ID.
 ## Exit codes
 
 `0` valid and no gaps · `1` at least one gap, or a changed or removed requirement with `--fail-on-requirement-change` (`check` only) · `2` input files invalid or inconsistent.
+
+For `scan`, `1` means that a test looks fine but is not a pass.
 
 ## Boundaries
 

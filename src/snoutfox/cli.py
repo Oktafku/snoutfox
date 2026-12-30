@@ -1,4 +1,5 @@
-"""Command line: `validate` checks the input files, `check` judges them and writes the report, `clauses` lists IDs."""
+"""Command line: `validate` checks the input files, `check` judges them and writes the report, `clauses` lists IDs,
+`scan` finds tests that only look like a pass."""
 
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from .formats import (
     resolve_pack,
 )
 from .judge import GAPS, PASS, UNTESTED, judge, ranked_gaps
-from .junit import apply_links, find_junit, load_junit, look_alikes, unlinked_failures
+from .junit import NotJUnit, apply_links, find_junit, load_junit, look_alikes, unlinked_failures
 from .report import (
     build_report,
     link_in_checkout,
@@ -28,6 +29,8 @@ from .report import (
     requirement_changes,
     write_report,
 )
+
+KNOWN_LIMITS = "https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#passed-failed-not-run"
 
 
 def _say(text: str, file=None) -> None:
@@ -180,6 +183,42 @@ def _check(args: argparse.Namespace) -> int:
     return 1 if gaps or (touched and args.fail_on_requirement_change) else 0
 
 
+def _scan(args: argparse.Namespace) -> int:
+    read, other = {}, []
+    try:
+        for f in find_junit(args.paths, "path"):
+            try:
+                read[f] = load_junit(f, set())
+            except NotJUnit as e:
+                other.append(e)
+        if not read:
+            raise other[0]
+    except FormatError as e:
+        _say(f"invalid: {e}", file=sys.stderr)
+        return 2
+    found = [(f, t) for f, tests in read.items() for t in tests]
+    counts = [sum(t.outcome == o for _, t in found) for o in ("passed", "failed", "skipped")]
+    _say("{} test(s) in {} file(s): {} passed, {} failed, {} not run".format(len(found), len(read), *counts))
+    if other:
+        _say(f"{len(other)} other file(s) left out, first: {other[0]}")
+    what = {"failed": "failed test", "skipped": "not run"}
+    listed = [f"{f}: no test in this file" for f, tests in read.items() if not tests]
+    listed += [f"{f}: {what[t.outcome]}: {t.name}: {t.note}" for f, t in found if t.looks_fine and t.outcome in what]
+    noted = [f"{f}: {t.name}: {t.note}" for f, t in found if t.outcome == "passed" and t.note]
+    print()
+    _say("Look fine in the results, but are not a pass:" if listed else "Found no test that only looks like a pass.")
+    for line in listed:
+        _say(f"  {line}")
+    if noted:
+        print()
+        _say("Passed, with a note, for a person to look at:")
+        for line in noted:
+            _say(f"  {line}")
+    print()
+    _say(f"Some such tests can't be told from a real pass in a result file. The cases we know: {KNOWN_LIMITS}")
+    return 1 if listed else 0
+
+
 def _clauses(args: argparse.Namespace) -> int:
     try:
         pack = load_pack(resolve_pack(args.pack)[0])
@@ -231,6 +270,9 @@ def main(argv: list[str] | None = None) -> int:
                 help="also exit 1 when a requirement in --previous was changed or removed",
             )
         p.set_defaults(func=func)
+    p = sub.add_parser("scan", help="list tests that only look like a pass; needs no requirements; exit 1 on any")
+    p.add_argument("paths", nargs="+", help="JUnit XML: files, folders or patterns such as 'reports/*.xml'")
+    p.set_defaults(func=_scan)
     p = sub.add_parser("clauses", help="list the clause IDs of a pack, for the requirements' clauses column")
     p.add_argument("pack", help="a TOML file or a bundled pack (ai-act, cra, example-ai-act)")
     p.set_defaults(func=_clauses)

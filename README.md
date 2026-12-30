@@ -49,7 +49,11 @@
 pip install snoutfox          # Python 3.11+, no runtime dependencies
 ```
 
-To try it, save this as `requirements.csv`:
+You can start without requirements. `snoutfox scan reports/` reads the JUnit files in a folder and lists tests that look fine
+there although they did not run, broke off, had a failed check inside or are known to fail.
+[What it can and can't see](https://github.com/Oktafku/snoutfox/blob/main/docs/formats.md#passed-failed-not-run).
+
+To try the whole check, save this as `requirements.csv`:
 
 ```csv
 id,statement,impact,likelihood,change
