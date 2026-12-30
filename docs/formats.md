@@ -320,6 +320,9 @@ and gaps, and the points that no requirement names. [Annex VII, point 6](https:/
 reports of the tests carried out to verify conformity with Annex I. This page helps to put them together and doesn't replace
 them.
 
+The bar at the top has one slice per point, in the colours of the report. If the requirements that name a point differ, the worst
+one counts: fail, then no result, then untested. An empty slice is a point that no requirement names.
+
 It doesn't say that a point is met. It also can't know which points of Part I (2) apply: that is for the manufacturer's risk
 assessment to say (Article 13(3) and (4)). The introductory wording of Part I (2) is on the page only if a requirement names it.
 Without points of Annex I in the report there is no such page, and one that an earlier report left under that name is deleted.

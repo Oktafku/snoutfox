@@ -45,6 +45,8 @@ h1 em{{font-style:normal;background:#C8F03C;color:#0E1A2B;padding:0 .12em}}
 .sbar a{{flex:1;background:var(--pass)}}.sbar a:hover{{filter:brightness(1.15)}}
 .sbar .fail,.k.fail i{{background:var(--fail)}}.sbar .noresult,.k.noresult i{{background:var(--nr)}}
 .sbar .untested,.k.untested i{{background:var(--ut)}}.k.pass i{{background:var(--pass)}}
+.sbar .none,.k.none i{{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ut)}}
+.sbar .none:first-child{{border-radius:7px 0 0 7px}}.sbar .none:last-child{{border-radius:0 7px 7px 0}}
 .legend{{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--mut)}}
 .legend b{{color:var(--ink);font-size:15px;margin-right:4px}}
 .legend i{{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}}
@@ -358,8 +360,10 @@ full report lists every requirement.</p>
 Informative, not legal advice.</p>"""
 CRA_POINTS = {
     "pass": "where every requirement that names the point passes",
-    "fail": "with a gap",
-    "untested": "that no requirement names",
+    "fail": "with a failed requirement",
+    "no result": "where the worst is a requirement that has no result",
+    "untested": "where the worst is an untested requirement",
+    "none": "that no requirement names",
 }
 
 
@@ -375,10 +379,10 @@ def render_cra_index(r: dict) -> str:
     kinds, bar, rows = [], "", []
     for c in points:
         reqs = [by_id[q["id"]] for q in c["requirements"]]
-        kind = "fail" if any(q["status"] in GAPS for q in reqs) else "pass" if reqs else "untested"
+        kind = next((s for s in (*GAPS, "pass") if s in {q["status"] for q in reqs}), "none")  # the worst one
         kinds.append(kind)
         i, ref, title, said = _e(c["id"]), _e(c["ref"]), _e(c["title"]), CRA_POINTS[kind]
-        bar += f'<a class="{kind}" href="#{i}" title="{ref}: {said}" aria-label="{ref}: {said}"></a>'
+        bar += f'<a class="{_cls(kind)}" href="#{i}" title="{ref}: {said}" aria-label="{ref}: {said}"></a>'
         rows.append(
             f'<tr class="point" id="{i}"><th colspan="5" scope="colgroup">{ref}<small>{title}</small></th></tr>'
         )
@@ -392,14 +396,14 @@ def render_cra_index(r: dict) -> str:
         if not reqs:
             rows.append('<tr><td colspan="5">No requirement names this point.</td></tr>')
     legend = "".join(
-        f'<span class="k {k}"><i></i><b>{kinds.count(k)}</b>{said}</span>' for k, said in CRA_POINTS.items()
+        f'<span class="k {_cls(k)}"><i></i><b>{kinds.count(k)}</b>{said}</span>' for k, said in CRA_POINTS.items()
     )
     head = ["ID", "Requirement, reason and tests", "Criterion", "Value", "Status"]
     return _page(
         r,
         "CRA test index",
         '<h1>Tests by point of Annex I</h1><p class="lede">The tests for each point, their results and the gaps. '
-        "One slice per point, in the order of the law.</p>"
+        "One slice per point, in the order of the law and in the colour of the worst requirement that names it.</p>"
         f'<span class="lbl">Points of Annex I</span><div class="sbar">{bar}</div><div class="legend">{legend}</div>',
         CRA_NOTES.format(elsewhere=len(elsewhere), all=len(by_id), status=_e(points[0]["pack_status"])),
         [

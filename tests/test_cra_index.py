@@ -62,8 +62,11 @@ def test_the_tests_are_sorted_by_the_points_of_annex_i(capsys):
         · results from 2026-12-28T10:00:00Z Auto Light Dark
 
         Tests by point of Annex I
-        The tests for each point, their results and the gaps. One slice per point, in the order of the law.
-        Points of Annex I 1 where every requirement that names the point passes 2 with a gap 1 that no requirement names
+        The tests for each point, their results and the gaps. One slice per point, in the order of the law and in the
+        colour of the worst requirement that names it.
+        Points of Annex I 1 where every requirement that names the point passes 0 with a failed requirement
+        0 where the worst is a requirement that has no result 2 where the worst is an untested requirement
+        1 that no requirement names
 
         What it is for
         Annex VII, point 6 of the Cyber Resilience Act asks for reports of the tests carried out to verify conformity
@@ -110,23 +113,41 @@ def test_the_tests_are_sorted_by_the_points_of_annex_i(capsys):
     text = Path("evidence-2.0.cra.html").read_text(encoding="utf-8")
     assert Page(text).words == expected.split()
     assert re.findall('<a class="(.+?)" href="#cra:annex1.(.+?)" title="(.+?)" aria-label="(.+?)"></a>', text) == [
-        ("fail", "p1.2d", *["Annex I, Part I, point (2)(d): with a gap"] * 2),
-        ("fail", "p1.2l", *["Annex I, Part I, point (2)(l): with a gap"] * 2),
-        ("untested", "p2.1", *["Annex I, Part II, point (1): that no requirement names"] * 2),
+        ("untested", "p1.2d", *["Annex I, Part I, point (2)(d): where the worst is an untested requirement"] * 2),
+        ("untested", "p1.2l", *["Annex I, Part I, point (2)(l): where the worst is an untested requirement"] * 2),
+        ("none", "p2.1", *["Annex I, Part II, point (1): that no requirement names"] * 2),
         ("pass", "p2.2", *["Annex I, Part II, point (2): where every requirement that names the point passes"] * 2),
     ]
     assert re.findall('<tr class="point" id="cra:annex1.(.+?)">', text) == ["p1.2d", "p1.2l", "p2.1", "p2.2"]
-    # The colours: a slice, its entry in the legend and the status in the table use the same three
-    assert re.findall(r'<span class="k (.+?)"><i></i><b>(\d)', text) == [
-        ("pass", "1"),
-        ("fail", "2"),
-        ("untested", "1"),
-    ]
     assert '<td class="num mono">12.5</td><td class="s-pass">pass</td></tr>' in text
     # The tests are what this page is for, so here they are not folded
     folded = '<details class="tests mono"><summary>2 linked tests (with a note)'
     assert folded in Path("evidence-2.0.html").read_text(encoding="utf-8")
     assert folded.replace('mono"', 'mono" open') in text
+
+
+def test_a_point_has_the_colour_of_its_worst_requirement():
+    """A failed test must not look like a missing one. The bar, its legend and the table use the same colours."""
+    r = FILES["r.csv"].replace("cra:annex1.p1.2d\n", "cra:annex1.p1.2d;cra:annex1.p2.1\n")  # REQ-1 fails
+    r = r.replace("cra:annex1.p1.2l\n", "cra:annex1.p1.2l;cra:annex1.p2.2\n")  # REQ-2 is untested
+    r = r.replace("cra:annex1.p2.2\nREQ-4", "cra:annex1.p2.1;cra:annex1.p2.2\nREQ-4")  # REQ-3 has no result
+    Path("r.csv").write_text(r.replace("1,1,1,\n", "1,1,1,cra:annex1.p1.2l\n"), encoding="utf-8")  # REQ-4 passes
+    j = FILES["j.xml"].replace("<flakyFailure/>", "<failure/>").replace('name="other"><failure/>', 'name="REQ-4 has">')
+    Path("j.xml").write_text(j, encoding="utf-8")
+    Path("res.json").write_text(re.sub(r"\[.*\]", "[]", FILES["res.json"], flags=re.S), encoding="utf-8")
+    assert main([*CHECK, "--pack", "cra.toml"]) == 1
+    text = Path("evidence-2.0.cra.html").read_text(encoding="utf-8")
+    assert re.findall('<a class="(.+?)" href="#cra:annex1.(.+?)"', text) == [
+        ("fail", "p1.2d"),  # one failed, one untested
+        ("untested", "p1.2l"),  # one untested, one passed
+        ("fail", "p2.1"),  # one failed, one without a result
+        ("noresult", "p2.2"),  # one without a result, one untested
+    ]
+    counts = [("pass", "0"), ("fail", "2"), ("noresult", "1"), ("untested", "1"), ("none", "0")]
+    assert re.findall(r'<span class="k (.+?)"><i></i><b>(\d)', text) == counts
+    for kind in ("fail", "noresult", "untested"):
+        assert f".sbar .{kind},.k.{kind} i{{" in text and f'<td class="s-{kind}">' in text and f".s-{kind}{{" in text
+    assert ".sbar .none,.k.none i{" in text
 
 
 def test_the_bundled_pack_gives_every_point_in_the_order_of_the_law():
