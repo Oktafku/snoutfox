@@ -45,11 +45,14 @@ h1 em{{font-style:normal;background:#C8F03C;color:#0E1A2B;padding:0 .12em}}
 .sbar a{{flex:1;background:var(--pass)}}.sbar a:hover{{filter:brightness(1.15)}}
 .sbar .fail,.k.fail i{{background:var(--fail)}}.sbar .noresult,.k.noresult i{{background:var(--nr)}}
 .sbar .untested,.k.untested i{{background:var(--ut)}}.k.pass i{{background:var(--pass)}}
-.sbar .none,.k.none i{{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ut)}}
-.sbar .none:first-child{{border-radius:7px 0 0 7px}}.sbar .none:last-child{{border-radius:0 7px 7px 0}}
+.sbar .norequirement,.k.norequirement i{{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ut)}}
+.sbar .norequirement:first-child{{border-radius:7px 0 0 7px}}
+.sbar .norequirement:last-child{{border-radius:0 7px 7px 0}}
 .legend{{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--mut)}}
 .legend b{{color:var(--ink);font-size:15px;margin-right:4px}}
 .legend i{{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}}
+.key{{gap:12px 14px;margin:0 0 12px}}.key div{{flex:1 0 120px}}.key dt{{color:var(--ink);white-space:nowrap}}
+.key dd{{margin:0;line-height:1.45}}.key+p{{font-size:13px;color:var(--mut);margin:0 0 20px}}
 .side{{font-size:12.5px;color:var(--mut);border-left:1px solid var(--rule);padding-left:16px}}
 .side p{{margin:0 0 16px}}.side b{{color:var(--ink)}}.side a{{color:var(--acc)}}
 h2{{font-size:22px;letter-spacing:-.02em;margin:52px 0 4px;font-weight:600}}
@@ -358,12 +361,12 @@ not apply, the technical documentation needs a clear justification (Article 13(4
 full report lists every requirement.</p>
 <p>Titles can be short labels from the clause pack instead of the wording of the law. Pack status: {status}.
 Informative, not legal advice.</p>"""
-CRA_POINTS = {
-    "pass": "where every requirement that names the point passes",
-    "fail": "with a failed requirement",
-    "no result": "where the worst is a requirement that has no result",
-    "untested": "where the worst is an untested requirement",
-    "none": "that no requirement names",
+CRA_POINTS = {  # the worst first: a point has the first of these that fits
+    "fail": "A test failed or a value missed its limit.",
+    "no result": "A measured value is missing.",
+    "untested": "Nothing was tested or measured for a requirement.",
+    "pass": "Every requirement that names the point passes.",
+    "no requirement": "No requirement names the point.",
 }
 
 
@@ -379,7 +382,7 @@ def render_cra_index(r: dict) -> str:
     kinds, bar, rows = [], "", []
     for c in points:
         reqs = [by_id[q["id"]] for q in c["requirements"]]
-        kind = next((s for s in (*GAPS, "pass") if s in {q["status"] for q in reqs}), "none")  # the worst one
+        kind = next((s for s in CRA_POINTS if s in {q["status"] for q in reqs}), "no requirement")
         kinds.append(kind)
         i, ref, title, said = _e(c["id"]), _e(c["ref"]), _e(c["title"]), CRA_POINTS[kind]
         bar += f'<a class="{_cls(kind)}" href="#{i}" title="{ref}: {said}" aria-label="{ref}: {said}"></a>'
@@ -396,15 +399,17 @@ def render_cra_index(r: dict) -> str:
         if not reqs:
             rows.append('<tr><td colspan="5">No requirement names this point.</td></tr>')
     legend = "".join(
-        f'<span class="k {_cls(k)}"><i></i><b>{kinds.count(k)}</b>{said}</span>' for k, said in CRA_POINTS.items()
+        f'<div class="k {_cls(k)}"><dt><i></i><b>{kinds.count(k)}</b>{k}</dt><dd>{said}</dd></div>'
+        for k, said in CRA_POINTS.items()
     )
     head = ["ID", "Requirement, reason and tests", "Criterion", "Value", "Status"]
     return _page(
         r,
         "CRA test index",
-        '<h1>Tests by point of Annex I</h1><p class="lede">The tests for each point, their results and the gaps. '
-        "One slice per point, in the order of the law and in the colour of the worst requirement that names it.</p>"
-        f'<span class="lbl">Points of Annex I</span><div class="sbar">{bar}</div><div class="legend">{legend}</div>',
+        '<h1>Tests by point of Annex I</h1><p class="lede">The tests for each point, their results and the gaps.</p>'
+        f'<span class="lbl">Test status per point, in the order of the law</span><div class="sbar">{bar}</div>'
+        f'<dl class="legend key">{legend}</dl>'
+        "<p>If the requirements that name a point differ, the worst status counts.</p>",
         CRA_NOTES.format(elsewhere=len(elsewhere), all=len(by_id), status=_e(points[0]["pack_status"])),
         [
             '<h2>All points</h2><span class="lbl">A requirement that names several points is listed under each of them'

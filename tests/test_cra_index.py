@@ -62,11 +62,14 @@ def test_the_tests_are_sorted_by_the_points_of_annex_i(capsys):
         · results from 2026-12-28T10:00:00Z Auto Light Dark
 
         Tests by point of Annex I
-        The tests for each point, their results and the gaps. One slice per point, in the order of the law and in the
-        colour of the worst requirement that names it.
-        Points of Annex I 1 where every requirement that names the point passes 0 with a failed requirement
-        0 where the worst is a requirement that has no result 2 where the worst is an untested requirement
-        1 that no requirement names
+        The tests for each point, their results and the gaps.
+        Test status per point, in the order of the law
+        0 fail A test failed or a value missed its limit.
+        0 no result A measured value is missing.
+        2 untested Nothing was tested or measured for a requirement.
+        1 pass Every requirement that names the point passes.
+        1 no requirement No requirement names the point.
+        If the requirements that name a point differ, the worst status counts.
 
         What it is for
         Annex VII, point 6 of the Cyber Resilience Act asks for reports of the tests carried out to verify conformity
@@ -112,11 +115,12 @@ def test_the_tests_are_sorted_by_the_points_of_annex_i(capsys):
     """
     text = Path("evidence-2.0.cra.html").read_text(encoding="utf-8")
     assert Page(text).words == expected.split()
+    untested = "Nothing was tested or measured for a requirement."
     assert re.findall('<a class="(.+?)" href="#cra:annex1.(.+?)" title="(.+?)" aria-label="(.+?)"></a>', text) == [
-        ("untested", "p1.2d", *["Annex I, Part I, point (2)(d): where the worst is an untested requirement"] * 2),
-        ("untested", "p1.2l", *["Annex I, Part I, point (2)(l): where the worst is an untested requirement"] * 2),
-        ("none", "p2.1", *["Annex I, Part II, point (1): that no requirement names"] * 2),
-        ("pass", "p2.2", *["Annex I, Part II, point (2): where every requirement that names the point passes"] * 2),
+        ("untested", "p1.2d", *[f"Annex I, Part I, point (2)(d): {untested}"] * 2),
+        ("untested", "p1.2l", *[f"Annex I, Part I, point (2)(l): {untested}"] * 2),
+        ("norequirement", "p2.1", *["Annex I, Part II, point (1): No requirement names the point."] * 2),
+        ("pass", "p2.2", *["Annex I, Part II, point (2): Every requirement that names the point passes."] * 2),
     ]
     assert re.findall('<tr class="point" id="cra:annex1.(.+?)">', text) == ["p1.2d", "p1.2l", "p2.1", "p2.2"]
     assert '<td class="num mono">12.5</td><td class="s-pass">pass</td></tr>' in text
@@ -143,11 +147,11 @@ def test_a_point_has_the_colour_of_its_worst_requirement():
         ("fail", "p2.1"),  # one failed, one without a result
         ("noresult", "p2.2"),  # one without a result, one untested
     ]
-    counts = [("pass", "0"), ("fail", "2"), ("noresult", "1"), ("untested", "1"), ("none", "0")]
-    assert re.findall(r'<span class="k (.+?)"><i></i><b>(\d)', text) == counts
+    counts = [("fail", "2"), ("noresult", "1"), ("untested", "1"), ("pass", "0"), ("norequirement", "0")]
+    assert re.findall(r'<div class="k (.+?)"><dt><i></i><b>(\d)', text) == counts
     for kind in ("fail", "noresult", "untested"):
         assert f".sbar .{kind},.k.{kind} i{{" in text and f'<td class="s-{kind}">' in text and f".s-{kind}{{" in text
-    assert ".sbar .none,.k.none i{" in text
+    assert ".sbar .norequirement,.k.norequirement i{" in text
 
 
 def test_the_bundled_pack_gives_every_point_in_the_order_of_the_law():
