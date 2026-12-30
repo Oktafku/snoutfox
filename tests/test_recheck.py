@@ -404,7 +404,7 @@ def test_a_bundled_pack_does_not_stand_in_for_a_file_with_its_name(capsys):
     assert main(["check", *args, "--release", "1.4", "--report-dir", "out"]) == 1
     Path("in/cra.toml").unlink()
     capsys.readouterr()
-    assert recheck(capsys) == (1, ["not the same files:", "  in/cra.toml: not found"])
+    assert recheck(capsys) == (1, ["not the same files:", f"  {Path('in/cra.toml')}: not found"])
 
 
 @pytest.mark.parametrize("version", [None, "0.9.9"])
