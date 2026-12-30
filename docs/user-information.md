@@ -12,7 +12,7 @@ Bug Zapper, https://www.bugzapper-testing.com/, info@bugzapper-testing.com. To r
 ## Which version you have
 
 - Command line: `pip show snoutfox`.
-- GitHub Action: the tag or commit after `Oktafku/snoutfox@` in your workflow.
+- GitHub Action: the tag or commit after `Oktafku/snoutfox@` in your workflow. With `@v1`, look at the report.
 - A report: the version is at the top, next to the date, and under `tool` in the JSON file.
 
 ## What it is for
@@ -90,7 +90,9 @@ Snoutfox comes without warranty, and liability is limited as far as the law allo
 [licence](../LICENSE) say how, and nothing on this page changes them. The code is open source, so you can
 keep using and changing it whatever happens.
 
-Nothing updates itself, and the tool doesn't tell you about new versions.
+The command line tool doesn't update itself or tell you about new versions. The Action does update itself if your workflow
+says `Oktafku/snoutfox@v1`: each run then uses the latest 1.x release. To turn that off, put the full commit hash of a release
+in place of `v1`. Otherwise a stricter release can turn a green check red without a change on your side.
 
 To hear about updates, choose **Watch**, **Custom** on the GitHub repository and tick releases and security alerts. GitHub
 then notifies you. From 0.2.1 on, the release notes say whether a release fixes a security problem. When we publish a
@@ -99,8 +101,8 @@ then notifies you. From 0.2.1 on, the release notes say whether a release fixes 
 To update:
 
 - Command line: `pip install --upgrade snoutfox`.
-- Action: change the version after `Oktafku/snoutfox@`. A tag can be moved, so use the full commit hash of the release if
-  you want to be sure that the code stays the same.
+- Action: with `@v1` there is nothing to do for a 1.x release. Otherwise change the version after `Oktafku/snoutfox@`. A tag
+  can be moved, so use the full commit hash of the release if you want to be sure that the code stays the same.
 
 ## Setting it up safely
 

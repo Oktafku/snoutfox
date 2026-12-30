@@ -9,6 +9,17 @@ The step writes the report to `snoutfox-report/`, adds the Markdown report to th
 runner (it is on `ubuntu-latest`; else use `actions/setup-python` first). Snoutfox runs from the Action's own folder, so
 from version 0.4.1 on nothing is installed or downloaded for it.
 
+## Which version runs
+
+`Oktafku/snoutfox@v1` is the latest 1.x release. `v1` is a branch that moves to each 1.x release once it is on PyPI, so fixes
+in 1.x reach you without a change in your workflow. It won't move to 2.0, and older releases are not patched. A release can also
+turn a green check red, if it judges a test more strictly or refuses a file or path that it accepted before. The release notes
+say so, and each report names the version that wrote it.
+
+To decide yourself when to update, put the full commit hash of a [release](https://github.com/Oktafku/snoutfox/releases)
+after the `@`. GitHub calls that
+[the safest choice](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsuses).
+
 ## Inputs
 
 `links`, `release`, `commit`, and folders and patterns in `junit`, need version 0.3.1 or newer.
@@ -84,7 +95,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 # ...
-      - uses: Oktafku/snoutfox@v1.1.0
+      - uses: Oktafku/snoutfox@v1
         with:
           # ...
           fail-on-requirement-change: ${{ !contains(github.event.pull_request.labels.*.name, 'requirements-accepted') }}
