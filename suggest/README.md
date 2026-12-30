@@ -97,9 +97,10 @@ model on another machine and copy it over. With `--embedder`, this section holds
 
 Good enough to save some searching, not to be trusted on its own.
 
-- **One project with a careful mapping** ([Tuftlynx](https://github.com/Oktafku/tuftlynx), 46 requirements): 3 of 21
-  points were open. To test the matching, each of the 18 mapped points was also looked up: a requirement that belongs to
-  it was among the three closest for 16.
+- **One project with a careful mapping** ([Tuftlynx](https://github.com/Oktafku/tuftlynx) at commit 42aaa46, 49
+  requirements): 1 of 21 points was open. To test the matching, the mapping was hidden and all points were looked up
+  again: for 18 of the 20 mapped points, a requirement that belongs to them was among the three closest. Of the 60
+  suggestions for these points, 22 matched the mapping.
 - **Test names only:** on Tuftlynx and two other open-source projects (their test names read from the source), 26 of the
   63 rows had a match. In one reading, 14 of those 26 had a fitting test among them, so expect about half to be wrong.
 - **Synthetic examples:** with one example per clause hidden, the clause found its own among the three closest for 138 of

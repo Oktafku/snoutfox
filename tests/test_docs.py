@@ -3,6 +3,7 @@
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,20 @@ def test_readme_links_point_to_files_in_the_repo():
     assert paths
     missing = sorted(p for p in paths if not (ROOT / p).exists())
     assert not missing, f"linked in README.md but not in the repo: {missing}"
+
+
+@pytest.mark.skipif(not (ROOT / ".github").exists(), reason="the source package has only a part of the repo")
+@pytest.mark.skipif(sys.platform == "win32", reason="the bash that Windows finds may be another system")
+def test_a_release_moves_the_branch_that_the_docs_tell_people_to_use():
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    script = release.split("- name: move v1 to this release")[1].split("run: ")[1].splitlines()[0]
+    env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_REF_NAME": f"v{version}", "GITHUB_SHA": "c0ffee"}
+    said = subprocess.run(["bash", "-c", f'gh() {{ echo "$*"; }}; {script}'], env=env, capture_output=True, text=True)
+    moved = re.fullmatch(r"api -X PATCH repos/o/r/git/refs/heads/(\S+) -f sha=c0ffee\n", said.stdout)[1]
+    docs = [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]
+    used = {ref for d in docs for ref in re.findall(r"uses: Oktafku/snoutfox@(\S+)", d.read_text(encoding="utf-8"))}
+    assert used == {moved}
 
 
 def test_readme_example_gives_the_output_it_shows(tmp_path, monkeypatch, capsys):

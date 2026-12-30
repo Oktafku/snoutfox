@@ -1,7 +1,7 @@
 # Releasing
 
 For the maintainer. A release is one version tag: it publishes the package to PyPI, creates the GitHub release with
-the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. The workflow is
+the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>` and `Oktafku/snoutfox@v1`. The workflow is
 `.github/workflows/release.yml`; it uses PyPI trusted publishing, so no API token is stored anywhere.
 
 ## One-time setup
@@ -18,6 +18,9 @@ the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. 
    do the first release soon after.
 3. **GitHub environment.** Repository → Settings → Environments → New environment `pypi`. Optional but recommended:
    add yourself as a required reviewer, so every upload waits for your click, and limit deployment to tags `v*`.
+4. **Branch `v1`.** Workflows with `Oktafku/snoutfox@v1` run what is on it. Create it at the latest 1.x release: open the tag on
+   GitHub, type `v1` into the list of branches and choose "Create branch". Then add a branch rule for it that blocks force
+   pushes and deletion. Version 2.0 needs a branch `v2` in the same way, before the release.
 
 ## Each release
 
@@ -34,8 +37,10 @@ the built files and makes the GitHub Action usable as `Oktafku/snoutfox@<tag>`. 
 
 3. The `release` workflow checks that the tag equals `v` + the version, runs the tests, builds, checks that the
    installed wheel runs with its bundled packs, makes the component list (SBOM, CycloneDX JSON), then (after your approval, if you set a reviewer) uploads to PyPI and
-   creates the GitHub release with generated notes, the built files and the component list.
+   creates the GitHub release with generated notes, the built files and the component list. Last, it moves `v1` to the release.
+   That only works forward: if the tag is not based on the release before it, the step fails and `v1` stays where it is.
 4. Check: `pip install snoutfox==0.1.0` in a fresh environment, then `snoutfox validate --requirements <file> --pack cra`.
+   Also check that the branch `v1` is at the release.
 5. Edit the release notes: start with "Security update: yes" (with the severity) or "Security update: no", because
    [`user-information.md`](user-information.md) tells users to look there. If yes, publish a
    [security advisory](https://github.com/Oktafku/snoutfox/security/advisories/new) once the release is out.
@@ -51,7 +56,8 @@ pauses scheduled runs in a public repository after 60 days without activity, so 
 
 A published version can't be replaced on PyPI. If something is wrong, fix it and release the next patch version.
 
-A verdict that gets stricter needs a line in the release notes, because it can turn a green check red.
+A verdict that gets stricter needs a line in the release notes, because it can turn a green check red. With `@v1` that
+happens without a change in the user's workflow.
 
 ## GitHub Marketplace
 

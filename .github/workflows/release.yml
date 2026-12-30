@@ -77,3 +77,7 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: move v1 to this release # the branch that Oktafku/snoutfox@v1 runs. Without force, so it only moves forward
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/${GITHUB_REF_NAME%%.*}" -f sha="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}

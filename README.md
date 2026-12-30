@@ -140,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v1.1.0
+      - uses: Oktafku/snoutfox@v1    # the latest 1.x release
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv
@@ -150,7 +150,8 @@ jobs:
 ```
 
 The step fails when there is a gap, adds the report to the job summary and uploads it as an artifact. On a pull request it
-keeps one comment up to date. [All inputs and details](https://github.com/Oktafku/snoutfox/blob/main/docs/github-action.md).
+keeps one comment up to date.
+[All inputs, and how to stay on one version](https://github.com/Oktafku/snoutfox/blob/main/docs/github-action.md).
 
 ### It also shows when a requirement changed
 

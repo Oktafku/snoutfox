@@ -18,8 +18,8 @@ reproduce it, and the version or commit you tested.
 ## Supported versions
 
 Fixes go into the next release: a new version on PyPI and a new tag for the GitHub Action
-(`Oktafku/snoutfox@<tag>`). Older releases, including 0.x, are not patched, so update to the latest. We aim to fix security
-problems, but no support period is promised.
+(`Oktafku/snoutfox@<tag>`), which `Oktafku/snoutfox@v1` then runs if it is a 1.x release. Older releases, including 0.x, are not
+patched, so update to the latest. We aim to fix security problems, but no support period is promised.
 
 ## Scope
 
