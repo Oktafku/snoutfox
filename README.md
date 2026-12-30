@@ -140,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pytest snoutfox && pytest --junitxml=junit.xml
-      - uses: Oktafku/snoutfox@v1.0.0
+      - uses: Oktafku/snoutfox@v1.1.0
         if: ${{ !cancelled() }}      # report failed tests too
         with:
           requirements: requirements.csv

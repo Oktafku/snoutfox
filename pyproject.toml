@@ -1,6 +1,6 @@
 [project]
 name = "snoutfox"
-version = "1.0.0"
+version = "1.1.0"
 description = "Requirements traceability from JUnit test results to a dated evidence report, with draft, informative CRA and AI Act clause packs"
 readme = "README.md"
 license = "Apache-2.0"
